@@ -1,11 +1,8 @@
 class_name GartenTheme
 extends RefCounted
 
-# Moderne Akzentfarben für den Gartenplaner
-const AKZENT_GRUEN: Color = Color("#3eb875")
-const AKZENT_GRUEN_HOVER: Color = Color("#4ecc86")
-const AKZENT_GRUEN_DUNKEL: Color = Color("#2a8c57")
-
+# Semantische Farben für den Pflanzenkalender & Lösch-Aktionen
+# (UI-Grundfarben und Hauptakzent kommen direkt aus ThemeManager!)
 const AKZENT_VORZUCHT: Color = Color("#8f7cf5")
 const AKZENT_AUSSAAT: Color = Color("#f0a23a")
 const AKZENT_ERNTE: Color = Color("#46c26e")
@@ -15,64 +12,69 @@ const AKZENT_GEFAHR_HOVER: Color = Color("#ef6767")
 
 
 static func basis_bg() -> Color:
-	return RenderingServer.get_default_clear_color()
+	return ThemeManager.color_bg_dark
 
 
 static func ist_hell() -> bool:
-	return basis_bg().get_luminance() > 0.55
+	return ThemeManager.color_bg_dark.get_luminance() > 0.55
 
 
 static func panel_farbe() -> Color:
-	var bg: Color = basis_bg()
-	if ist_hell():
-		return Color(1.0, 1.0, 1.0, 0.98)
-	return bg.lightened(0.065)
+	return ThemeManager.color_bg_panel
 
 
 static func karte_farbe() -> Color:
-	var bg: Color = basis_bg()
-	if ist_hell():
-		return Color("#f4f6f8")
-	return bg.lightened(0.11)
+	return ThemeManager.color_surface
 
 
 static func karte_hover_farbe() -> Color:
-	var bg: Color = basis_bg()
-	if ist_hell():
-		return Color("#e8edf2")
-	return bg.lightened(0.17)
+	return ThemeManager.color_surface_hover
+
+
+static func karte_aktiv_farbe() -> Color:
+	return ThemeManager.color_surface_active
 
 
 static func rand_farbe() -> Color:
-	var bg: Color = basis_bg()
-	if ist_hell():
-		return Color("#d5dce3")
-	return bg.lightened(0.18)
+	# Falls in einem Theme (z. B. Blau) border == panel, leicht aufhellen damit Rahmen sichtbar bleiben
+	if ThemeManager.color_border.is_equal_approx(ThemeManager.color_bg_panel):
+		return ThemeManager.color_surface
+	return ThemeManager.color_border
 
 
 static func text_primaer() -> Color:
-	if ist_hell():
-		return Color("#16202a")
-	return Color("#eef2f6")
+	return ThemeManager.color_text_primary
 
 
 static func text_sekundaer() -> Color:
-	if ist_hell():
-		return Color("#5c6a78")
-	return Color("#96a3b0")
+	return ThemeManager.color_text_secondary
+
+
+static func akzent() -> Color:
+	return ThemeManager.color_accent
+
+
+static func akzent_hover() -> Color:
+	var a: Color = ThemeManager.color_accent
+	return a.darkened(0.10) if ist_hell() else a.lightened(0.14)
+
+
+static func akzent_dunkel() -> Color:
+	return ThemeManager.color_accent.darkened(0.22)
+
+
+static func akzent_text() -> Color:
+	return Color("#0f172a") if ThemeManager.color_accent.get_luminance() > 0.42 else Color("#f8fafc")
 
 
 static func canvas_bg() -> Color:
-	var bg: Color = basis_bg()
-	if ist_hell():
-		return Color("#e3e9e4")
-	return bg.darkened(0.22)
+	return ThemeManager.color_bg_dark
 
 
 static func box(
 	hintergrund: Color,
 	rand: Color = Color.TRANSPARENT,
-	radius: int = 8,
+	radius: int = 6,
 	rand_breite: int = 1,
 	pad_x: int = 10,
 	pad_y: int = 8
@@ -93,13 +95,13 @@ static func box(
 static func schatten_box(
 	hintergrund: Color,
 	rand: Color,
-	radius: int = 12,
+	radius: int = 8,
 	schatten_groesse: int = 18,
 	pad_x: int = 14,
 	pad_y: int = 12
 ) -> StyleBoxFlat:
 	var s: StyleBoxFlat = box(hintergrund, rand, radius, 1, pad_x, pad_y)
-	s.shadow_color = Color(0.0, 0.0, 0.0, 0.28 if not ist_hell() else 0.14)
+	s.shadow_color = Color(0.0, 0.0, 0.0, 0.30 if not ist_hell() else 0.14)
 	s.shadow_size = schatten_groesse
 	s.shadow_offset = Vector2(0.0, 6.0)
 	return s
@@ -108,26 +110,34 @@ static func schatten_box(
 static func style_button(
 	btn: Button,
 	typ: String = "neutral",
-	radius: int = 8,
+	radius: int = 6,
 	pad_x: int = 12,
 	pad_y: int = 7,
 	schrift_groesse: int = 15
 ) -> void:
+	var akz: Color = akzent()
+	var akz_hov: Color = akzent_hover()
+	var akz_dk: Color = akzent_dunkel()
+
 	var normal_bg: Color = karte_farbe()
 	var hover_bg: Color = karte_hover_farbe()
-	var press_bg: Color = karte_hover_farbe().lightened(0.06)
+	var press_bg: Color = karte_aktiv_farbe()
 	var border_col: Color = rand_farbe()
+	var border_hover: Color = akz
 	var text_col: Color = text_primaer()
-	var border_hover: Color = AKZENT_GRUEN
+	var hover_text_col: Color = text_primaer()
+	var press_text_col: Color = text_primaer()
 
 	match typ:
 		"primaer":
-			normal_bg = AKZENT_GRUEN
-			hover_bg = AKZENT_GRUEN_HOVER
-			press_bg = AKZENT_GRUEN_DUNKEL
-			border_col = AKZENT_GRUEN_DUNKEL
+			normal_bg = akz
+			hover_bg = akz_hov
+			press_bg = akz_dk
+			border_col = akz_dk
 			border_hover = Color(1.0, 1.0, 1.0, 0.35)
-			text_col = Color("#0c1f14")
+			text_col = akzent_text()
+			hover_text_col = akzent_text()
+			press_text_col = akzent_text()
 		"gefahr":
 			normal_bg = Color(AKZENT_GEFAHR.r, AKZENT_GEFAHR.g, AKZENT_GEFAHR.b, 0.18)
 			hover_bg = AKZENT_GEFAHR
@@ -135,25 +145,27 @@ static func style_button(
 			border_col = Color(AKZENT_GEFAHR.r, AKZENT_GEFAHR.g, AKZENT_GEFAHR.b, 0.55)
 			border_hover = AKZENT_GEFAHR_HOVER
 			text_col = Color("#ffdede") if not ist_hell() else Color("#9e1c1c")
+			hover_text_col = Color.WHITE
+			press_text_col = Color.WHITE
 		"werkzeug_aktiv":
-			normal_bg = Color(AKZENT_GRUEN.r, AKZENT_GRUEN.g, AKZENT_GRUEN.b, 0.22)
-			hover_bg = Color(AKZENT_GRUEN.r, AKZENT_GRUEN.g, AKZENT_GRUEN.b, 0.30)
-			press_bg = Color(AKZENT_GRUEN.r, AKZENT_GRUEN.g, AKZENT_GRUEN.b, 0.36)
-			border_col = AKZENT_GRUEN
-			border_hover = AKZENT_GRUEN_HOVER
-			text_col = text_primaer()
+			normal_bg = Color(akz.r, akz.g, akz.b, 0.22)
+			hover_bg = Color(akz.r, akz.g, akz.b, 0.32)
+			press_bg = Color(akz.r, akz.g, akz.b, 0.38)
+			border_col = akz
+			border_hover = akz_hov
 		"ghost":
 			normal_bg = Color(0.0, 0.0, 0.0, 0.0)
 			hover_bg = karte_hover_farbe()
-			press_bg = karte_farbe()
+			press_bg = karte_aktiv_farbe()
 			border_col = Color(0.0, 0.0, 0.0, 0.0)
 			border_hover = rand_farbe()
-			text_col = text_primaer()
 		_:
 			pass
 
 	var sb_norm: StyleBoxFlat = box(normal_bg, border_col, radius, 1, pad_x, pad_y)
+	sb_norm.border_width_bottom = 2 if typ == "neutral" else 1
 	var sb_hover: StyleBoxFlat = box(hover_bg, border_hover, radius, 1, pad_x, pad_y)
+	sb_hover.border_width_bottom = 2 if typ == "neutral" else 1
 	var sb_press: StyleBoxFlat = box(press_bg, border_hover, radius, 1, pad_x, pad_y)
 	var sb_dis: StyleBoxFlat = box(Color(normal_bg.r, normal_bg.g, normal_bg.b, 0.35), Color(border_col.r, border_col.g, border_col.b, 0.25), radius, 1, pad_x, pad_y)
 
@@ -163,8 +175,8 @@ static func style_button(
 	btn.add_theme_stylebox_override("focus", sb_hover)
 	btn.add_theme_stylebox_override("disabled", sb_dis)
 	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE if typ == "gefahr" else text_col)
-	btn.add_theme_color_override("font_pressed_color", Color.WHITE if typ == "gefahr" else text_col)
+	btn.add_theme_color_override("font_hover_color", hover_text_col)
+	btn.add_theme_color_override("font_pressed_color", press_text_col)
 	btn.add_theme_color_override("font_focus_color", text_col)
 	btn.add_theme_color_override("font_disabled_color", text_sekundaer())
 	btn.add_theme_font_size_override("font_size", schrift_groesse)
@@ -172,9 +184,9 @@ static func style_button(
 
 
 static func style_input(ctrl: Control, pad_x: int = 10, pad_y: int = 6, schrift_groesse: int = 15) -> void:
-	var bg: Color = basis_bg().darkened(0.1) if not ist_hell() else Color("#ffffff")
-	var sb_norm: StyleBoxFlat = box(bg, rand_farbe(), 7, 1, pad_x, pad_y)
-	var sb_focus: StyleBoxFlat = box(bg, AKZENT_GRUEN, 7, 1, pad_x, pad_y)
+	var bg: Color = ThemeManager.color_bg_dark
+	var sb_norm: StyleBoxFlat = box(bg, rand_farbe(), 4, 1, pad_x, pad_y)
+	var sb_focus: StyleBoxFlat = box(bg, akzent(), 4, 1, pad_x, pad_y)
 	ctrl.add_theme_stylebox_override("normal", sb_norm)
 	ctrl.add_theme_stylebox_override("focus", sb_focus)
 	ctrl.add_theme_color_override("font_color", text_primaer())
@@ -197,15 +209,15 @@ static func mache_sektion_titel(text: String) -> Label:
 	return lbl
 
 
-static func mache_badge(text: String, akzent: Color) -> PanelContainer:
+static func mache_badge(text: String, badge_farbe: Color) -> PanelContainer:
 	var pc: PanelContainer = PanelContainer.new()
 	pc.add_theme_stylebox_override(
 		"panel",
-		box(Color(akzent.r, akzent.g, akzent.b, 0.18), Color(akzent.r, akzent.g, akzent.b, 0.48), 99, 1, 9, 3)
+		box(Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.18), Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.48), 99, 1, 9, 3)
 	)
 	var lbl: Label = Label.new()
 	lbl.text = text
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", akzent.lightened(0.28) if not ist_hell() else akzent.darkened(0.25))
+	lbl.add_theme_color_override("font_color", badge_farbe.lightened(0.28) if not ist_hell() else badge_farbe.darkened(0.25))
 	pc.add_child(lbl)
 	return pc

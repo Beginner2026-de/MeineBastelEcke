@@ -1,71 +1,97 @@
 extends Node
 
+signal theme_changed(index: int)
+
+var current_theme_index: int = 0
+var color_bg_dark: Color = Color("#111213")
+var color_bg_panel: Color = Color("#1b1c1e")
+var color_surface: Color = Color("#242528")
+var color_surface_hover: Color = Color("#35373b")
+var color_surface_active: Color = Color("#4b4d51")
+var color_accent: Color = Color("#5e81ac")
+var color_border: Color = Color("#2e3034")
+var color_text_primary: Color = Color("#e5e9f0")
+var color_text_secondary: Color = Color("#888c94")
+var font_size_base: int = 20
+
 func GetColorForThemesByIndex(index : int) -> void:
 	print("Index theme: ", index)
+	current_theme_index = index
 	# --- ERWEITERTE FARBPALETTE ---
 	# Hintergründe
-	var color_bg_dark: Color        # Tiefste Ebene (z. B. Spiel-Hintergrund, App-Hintergrund)
-	var color_bg_panel: Color       # Anhebung für Panels, Containers, Fenster
+	var _bg_dark: Color        # Tiefste Ebene (z. B. Spiel-Hintergrund, App-Hintergrund)
+	var _bg_panel: Color       # Anhebung für Panels, Containers, Fenster
 
 	# Interaktive Elemente (Buttons, Inputs, Slider)
-	var color_surface: Color        # Normaler Zustand von Buttons / Feldern
-	var color_surface_hover: Color  # Hover-Zustand (Maus bewegt sich darüber)
-	var color_surface_active: Color # Pressed / Fokus-Zustand (Aktiv geklickt)
+	var _surface: Color        # Normaler Zustand von Buttons / Feldern
+	var _surface_hover: Color  # Hover-Zustand (Maus bewegt sich darüber)
+	var _surface_active: Color # Pressed / Fokus-Zustand (Aktiv geklickt)
 	var button_content_margins: float = 10
 	# Akzente & Highlights
-	var color_accent: Color         # Haupt-Akzentfarbe (z. B. ausgewählte Tabs, Slider-Grabber, Rahmen)
-	var color_border: Color         # Subtile Ränder zur Abgrenzung von Elementen
+	var _accent: Color         # Haupt-Akzentfarbe (z. B. ausgewählte Tabs, Slider-Grabber, Rahmen)
+	var _border: Color         # Subtile Ränder zur Abgrenzung von Elementen
 
 	# Typografie / Text-Hierarchie
-	var color_text_primary: Color   # Haupttext (Überschriften, wichtige Labels) - bester Kontrast
-	var color_text_secondary: Color # Sekundärer Text (Untertitel, Platzhalter, Beschreibungen)
+	var _text_primary: Color   # Haupttext (Überschriften, wichtige Labels) - bester Kontrast
+	var _text_secondary: Color # Sekundärer Text (Untertitel, Platzhalter, Beschreibungen)
 	var font_size_neu: int = 20
 
 	match index:
 		0: # --- DUNKEL / SCHWARZ (Dark Mode) ---
-			color_bg_dark        = Color("#111213") # Tiefschwarz
-			color_bg_panel       = Color("#1b1c1e") # Leicht angehobenes Panel
-			color_surface        = Color("#242528") # Button normal
-			color_surface_hover  = Color("#35373b") # Button hover
-			color_surface_active = Color("#4b4d51") # Button pressed
-			color_accent         = Color("#5e81ac") # Kühles Blau als Akzent
-			color_border         = Color("#2e3034") # Subtiler Rand
-			color_text_primary   = Color("#e5e9f0") # Sehr helles Weiß-Grau für Haupttext
-			color_text_secondary = Color("#888c94") # Gedämpftes Grau für Sekundärtext
+			_bg_dark        = Color("#111213") # Tiefschwarz
+			_bg_panel       = Color("#1b1c1e") # Leicht angehobenes Panel
+			_surface        = Color("#242528") # Button normal
+			_surface_hover  = Color("#35373b") # Button hover
+			_surface_active = Color("#4b4d51") # Button pressed
+			_accent         = Color("#5e81ac") # Kühles Blau als Akzent
+			_border         = Color("#2e3034") # Subtiler Rand
+			_text_primary   = Color("#e5e9f0") # Sehr helles Weiß-Grau für Haupttext
+			_text_secondary = Color("#888c94") # Gedämpftes Grau für Sekundärtext
 
 		1: # --- HELL / WEISS (Light Mode) ---
-			color_bg_dark        = Color("#f0f2f5") # Softes Hellgrau als Hintergrund
-			color_bg_panel       = Color("#ffffff") # Reines Weiß für Fenster/Panels
-			color_surface        = Color("#e4e7eb") # Hellgrau für Buttons
-			color_surface_hover  = Color("#d0d5dd") # Dunkleres Grau für Hover
-			color_surface_active = Color("#b8c0cc") # Noch dunkler für Pressed
-			color_accent         = Color("#1a73e8") # Material-Blau als Akzent
-			color_border         = Color("#d1d5db") # Abgrenzungsränder
-			color_text_primary   = Color("#111827") # Fast Schwarz für beste Lesbarkeit
-			color_text_secondary = Color("#6b7280") # Mittleres Grau für Nebeninformationen
+			_bg_dark        = Color("#f0f2f5") # Softes Hellgrau als Hintergrund
+			_bg_panel       = Color("#ffffff") # Reines Weiß für Fenster/Panels
+			_surface        = Color("#e4e7eb") # Hellgrau für Buttons
+			_surface_hover  = Color("#d0d5dd") # Dunkleres Grau für Hover
+			_surface_active = Color("#b8c0cc") # Noch dunkler für Pressed
+			_accent         = Color("#1a73e8") # Material-Blau als Akzent
+			_border         = Color("#d1d5db") # Abgrenzungsränder
+			_text_primary   = Color("#111827") # Fast Schwarz für beste Lesbarkeit
+			_text_secondary = Color("#6b7280") # Mittleres Grau für Nebeninformationen
 
 		2: # --- BRAUN / ERDE (Warm Cozy Mode) ---
-			color_bg_dark        = Color("#1f1917") # Dunkles Schokoladenbraun
-			color_bg_panel       = Color("#2b221f") # Angenehmes Erdbraun
-			color_surface        = Color("#3d302c") # Terracotta-Basis
-			color_surface_hover  = Color("#52423c") # Helligkeitsgewinn bei Hover
-			color_surface_active = Color("#69554d") # Aktivierte Fläche
-			color_accent         = Color("#d97724") # Warmes Amber/Orange
-			color_border         = Color("#4a3b36") # Rahmen im Ton
-			color_text_primary   = Color("#f5ebd9") # Cremeweiß / Beige
-			color_text_secondary = Color("#a89a8b") # Gedämpftes Sandgrau
+			_bg_dark        = Color("#1f1917") # Dunkles Schokoladenbraun
+			_bg_panel       = Color("#2b221f") # Angenehmes Erdbraun
+			_surface        = Color("#3d302c") # Terracotta-Basis
+			_surface_hover  = Color("#52423c") # Helligkeitsgewinn bei Hover
+			_surface_active = Color("#69554d") # Aktivierte Fläche
+			_accent         = Color("#d97724") # Warmes Amber/Orange
+			_border         = Color("#4a3b36") # Rahmen im Ton
+			_text_primary   = Color("#f5ebd9") # Cremeweiß / Beige
+			_text_secondary = Color("#a89a8b") # Gedämpftes Sandgrau
 
 		3: # --- BLAU (Modern Tech Mode) ---
-			color_bg_dark        = Color("#0f172a") # Tiefes Nachtblau
-			color_bg_panel       = Color("#1e293b") # Angehobenes Blau-Grau
-			color_surface        = Color("#334155") # Interaktionsfläche
-			color_surface_hover  = Color("#475569") # Hover
-			color_surface_active = Color("#64748b") # Pressed
-			color_accent         = Color("#38bdf8") # Cyan / Neonblau
-			color_border         = Color("#1e293b") # Trennlinie
-			color_text_primary   = Color("#f8fafc") # Strahlend Hellblau-Weiß
-			color_text_secondary = Color("#94a3b8") # Gedämpftes Blau-Grau
-	
+			_bg_dark        = Color("#0f172a") # Tiefes Nachtblau
+			_bg_panel       = Color("#1e293b") # Angehobenes Blau-Grau
+			_surface        = Color("#334155") # Interaktionsfläche
+			_surface_hover  = Color("#475569") # Hover
+			_surface_active = Color("#64748b") # Pressed
+			_accent         = Color("#38bdf8") # Cyan / Neonblau
+			_border         = Color("#1e293b") # Trennlinie
+			_text_primary   = Color("#f8fafc") # Strahlend Hellblau-Weiß
+			_text_secondary = Color("#94a3b8") # Gedämpftes Blau-Grau
+
+	color_bg_dark        = _bg_dark
+	color_bg_panel       = _bg_panel
+	color_surface        = _surface
+	color_surface_hover  = _surface_hover
+	color_surface_active = _surface_active
+	color_accent         = _accent
+	color_border         = _border
+	color_text_primary   = _text_primary
+	color_text_secondary = _text_secondary
+	font_size_base       = font_size_neu
+
 	apply_colors_to_theme(color_bg_dark,
 						color_bg_panel,
 						color_surface,
@@ -77,6 +103,7 @@ func GetColorForThemesByIndex(index : int) -> void:
 						color_text_secondary,
 						button_content_margins,
 						font_size_neu)
+	theme_changed.emit(index)
 
 
 func apply_colors_to_theme(color_bg_dark: Color,

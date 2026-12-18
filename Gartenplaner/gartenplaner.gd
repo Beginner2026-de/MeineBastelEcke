@@ -50,7 +50,30 @@ func _ready() -> void:
 	_baue_linke_leiste()
 	_baue_rechte_leiste()
 	_aktualisiere_status_hinweis()
+	ThemeManager.theme_changed.connect(_on_theme_changed)
 	# Nach erstem Layout-Frame automatisch sauber einpassen
+	call_deferred("_initial_einpassen")
+
+
+func _exit_tree() -> void:
+	if ThemeManager.theme_changed.is_connected(_on_theme_changed):
+		ThemeManager.theme_changed.disconnect(_on_theme_changed)
+
+
+func _on_theme_changed(_index: int) -> void:
+	var alte_kinder: Array[Node] = get_children()
+	for child: Node in alte_kinder:
+		remove_child(child)
+		child.queue_free()
+	_werkzeug_buttons.clear()
+	_pflanze_palette_vbox = null
+	_beet_auswahl_btn = null
+	_baue_layout()
+	_verbinde_canvas_signale()
+	_aktualisiere_header()
+	_baue_linke_leiste()
+	_baue_rechte_leiste()
+	_aktualisiere_status_hinweis()
 	call_deferred("_initial_einpassen")
 
 
@@ -106,7 +129,7 @@ func _baue_layout() -> void:
 	var brand_dot: PanelContainer = PanelContainer.new()
 	brand_dot.custom_minimum_size = Vector2(12.0, 26.0)
 	brand_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	brand_dot.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.AKZENT_GRUEN, Color.TRANSPARENT, 6, 0, 0, 0))
+	brand_dot.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.akzent(), Color.TRANSPARENT, 6, 0, 0, 0))
 	header.add_child(brand_dot)
 
 	var app_lbl: Label = Label.new()
@@ -122,7 +145,7 @@ func _baue_layout() -> void:
 	groesse_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	groesse_pill.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 99, 1, 10, 4))
 	_groesse_badge_lbl = Label.new()
-	GartenTheme.style_label(_groesse_badge_lbl, 12, false, GartenTheme.AKZENT_GRUEN)
+	GartenTheme.style_label(_groesse_badge_lbl, 12, false, GartenTheme.akzent())
 	groesse_pill.add_child(_groesse_badge_lbl)
 	header.add_child(groesse_pill)
 
@@ -274,9 +297,9 @@ func _baue_layout() -> void:
 	_toast_panel = PanelContainer.new()
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_panel.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.AKZENT_GRUEN, 99, 14, 18, 8))
+	_toast_panel.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.akzent(), 99, 14, 18, 8))
 	_toast_lbl = Label.new()
-	GartenTheme.style_label(_toast_lbl, 13, false, GartenTheme.AKZENT_GRUEN)
+	GartenTheme.style_label(_toast_lbl, 13, false, GartenTheme.akzent())
 	_toast_panel.add_child(_toast_lbl)
 	toast_anchor.add_child(_toast_panel)
 
@@ -415,7 +438,7 @@ func _baue_linke_leiste() -> void:
 func _baue_linke_garten_werkzeuge() -> void:
 	_links_vbox.add_child(GartenTheme.mache_sektion_titel("Werkzeug"))
 
-	var auswahl_btn: Button = _mache_tool_button("Auswählen & Verschieben", GartenObjektFactory.WERKZEUG_AUSWAHL, GartenTheme.AKZENT_GRUEN)
+	var auswahl_btn: Button = _mache_tool_button("Auswählen & Verschieben", GartenObjektFactory.WERKZEUG_AUSWAHL, GartenTheme.akzent())
 	_links_vbox.add_child(auswahl_btn)
 
 	_links_vbox.add_child(_mache_abstand(4.0))
@@ -538,7 +561,8 @@ func _baue_linke_beet_palette() -> void:
 	if not beet.is_empty():
 		var gr: Vector2 = beet.get("groesse", Vector2.ZERO) as Vector2
 		var info_card: PanelContainer = PanelContainer.new()
-		info_card.add_theme_stylebox_override("panel", GartenTheme.box(Color(GartenTheme.AKZENT_GRUEN.r, GartenTheme.AKZENT_GRUEN.g, GartenTheme.AKZENT_GRUEN.b, 0.14), GartenTheme.AKZENT_GRUEN, 10, 1, 12, 10))
+		var akz_info: Color = GartenTheme.akzent()
+		info_card.add_theme_stylebox_override("panel", GartenTheme.box(Color(akz_info.r, akz_info.g, akz_info.b, 0.14), akz_info, 8, 1, 12, 10))
 		var iv: VBoxContainer = VBoxContainer.new()
 		iv.add_theme_constant_override("separation", 2)
 		info_card.add_child(iv)
@@ -619,8 +643,9 @@ func _fuelle_pflanzen_palette() -> void:
 		treffer += 1
 		var aktiv: bool = (_canvas.werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN and _canvas.aktive_pflanze_id == eintrag.id)
 		var card: PanelContainer = PanelContainer.new()
-		var bg: Color = Color(GartenTheme.AKZENT_GRUEN.r, GartenTheme.AKZENT_GRUEN.g, GartenTheme.AKZENT_GRUEN.b, 0.20) if aktiv else GartenTheme.karte_farbe()
-		var brd: Color = GartenTheme.AKZENT_GRUEN if aktiv else GartenTheme.rand_farbe()
+		var akz_p: Color = GartenTheme.akzent()
+		var bg: Color = Color(akz_p.r, akz_p.g, akz_p.b, 0.20) if aktiv else GartenTheme.karte_farbe()
+		var brd: Color = akz_p if aktiv else GartenTheme.rand_farbe()
 		card.add_theme_stylebox_override("panel", GartenTheme.box(bg, brd, 10, 1, 8, 7))
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var pid: String = eintrag.id
@@ -778,7 +803,7 @@ func _baue_garten_grund_inspector() -> void:
 	grid.add_child(breite_spin)
 	grid.add_child(laenge_spin)
 
-	GartenTheme.style_label(flaeche_lbl, 13, false, GartenTheme.AKZENT_GRUEN)
+	GartenTheme.style_label(flaeche_lbl, 13, false, GartenTheme.akzent())
 	update_flaeche.call()
 	_rechts_vbox.add_child(flaeche_lbl)
 
@@ -851,7 +876,7 @@ func _baue_objekt_inspector(obj: Dictionary, im_beet_modus: bool) -> void:
 
 	var kopf: HBoxContainer = HBoxContainer.new()
 	kopf.add_theme_constant_override("separation", 8)
-	kopf.add_child(GartenTheme.mache_badge(GartenObjektFactory.typ_label(typ), GartenTheme.AKZENT_GRUEN if ist_beet else GartenObjektFactory.standard_farbe(typ).lightened(0.25)))
+	kopf.add_child(GartenTheme.mache_badge(GartenObjektFactory.typ_label(typ), GartenTheme.akzent() if ist_beet else GartenObjektFactory.standard_farbe(typ).lightened(0.25)))
 	_rechts_vbox.add_child(kopf)
 
 	if ist_beet and not im_beet_modus:

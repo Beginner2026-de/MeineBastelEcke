@@ -775,7 +775,8 @@ func _draw_garten_flaeche() -> void:
 			y += 50.0
 
 	# Grundstücks-Umrandung
-	var rand_col: Color = Color(GartenTheme.AKZENT_GRUEN.r, GartenTheme.AKZENT_GRUEN.g, GartenTheme.AKZENT_GRUEN.b, 0.85)
+	var akz_rand: Color = GartenTheme.akzent()
+	var rand_col: Color = Color(akz_rand.r, akz_rand.g, akz_rand.b, 0.88)
 	draw_rect(flaeche, rand_col, false, 2.2 / maxf(_cam_zoom, 0.4))
 
 
@@ -837,8 +838,8 @@ func _draw_objekt(obj: Dictionary, alpha: float, hover: bool) -> void:
 			if typ == GartenObjektFactory.TYP_PFLANZBEET:
 				var pill_y: float = -gr_px.y * 0.5 - 12.0
 				var pill_rect: Rect2 = Rect2(-tw * 0.5 - 8.0, pill_y - 10.0, tw + 16.0, 20.0)
-				draw_style_box(GartenTheme.box(Color(0.08, 0.14, 0.10, 0.88), GartenTheme.AKZENT_GRUEN, 99, 1, 0, 0), pill_rect)
-				draw_string(font, Vector2(-tw * 0.5, pill_y + 4.0), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_size, Color("#e8f8ee"))
+				draw_style_box(GartenTheme.box(GartenTheme.panel_farbe(), GartenTheme.akzent(), 99, 1, 0, 0), pill_rect)
+				draw_string(font, Vector2(-tw * 0.5, pill_y + 4.0), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, f_size, GartenTheme.text_primaer())
 			elif typ != GartenObjektFactory.TYP_STEIN and typ != GartenObjektFactory.TYP_STEINPLATTE and typ != GartenObjektFactory.TYP_GRUENFLAECHE:
 				var pill_rect2: Rect2 = Rect2(-tw * 0.5 - 7.0, -10.0, tw + 14.0, 20.0)
 				draw_style_box(GartenTheme.box(Color(0.06, 0.08, 0.09, 0.72), Color.TRANSPARENT, 6, 0, 0, 0), pill_rect2)
@@ -1098,7 +1099,7 @@ func _draw_beet_innen_raster(beet: Dictionary) -> void:
 		y += 10.0
 
 	# Leuchtender Fokus-Rahmen um das aktive Beet
-	draw_rect(r, GartenTheme.AKZENT_GRUEN, false, 2.8 / maxf(_cam_zoom, 0.5))
+	draw_rect(r, GartenTheme.akzent(), false, 2.8 / maxf(_cam_zoom, 0.5))
 
 
 func _draw_beet_pflanzen_mini(beet: Dictionary, lokal_rect: Rect2, alpha: float) -> void:
@@ -1114,7 +1115,7 @@ func _draw_beet_pflanzen_mini(beet: Dictionary, lokal_rect: Rect2, alpha: float)
 		var p_pos: Vector2 = (p_dict.get("pos", Vector2.ZERO) as Vector2) - gr * 0.5
 		var eintrag: PflanzeEintrag = datenbank.finde_nach_id(p_id) if datenbank != null else null
 		var rad: float = clampf((eintrag.abstand_cm * 0.34) if eintrag != null else 10.0, 7.0, 16.0)
-		var akzent: Color = eintrag.farbe if eintrag != null else GartenTheme.AKZENT_GRUEN
+		var akzent: Color = eintrag.farbe if eintrag != null else GartenTheme.akzent()
 		var tex: Texture2D = _hole_runde_textur(eintrag.bild_pfad) if eintrag != null else null
 
 		draw_circle(p_pos + Vector2(1.0, 1.5), rad + 1.0, Color(0.0, 0.0, 0.0, 0.28 * alpha))
@@ -1143,7 +1144,7 @@ func _draw_beet_pflanzen(beet: Dictionary, detail_modus: bool) -> void:
 			var p_world: Vector2 = r.position + (p_dict.get("pos", Vector2.ZERO) as Vector2)
 			var eintrag: PflanzeEintrag = datenbank.finde_nach_id(p_id) if datenbank != null else null
 			var abstand_r: float = (eintrag.abstand_cm * 0.5) if eintrag != null else 15.0
-			var akzent: Color = eintrag.farbe if eintrag != null else GartenTheme.AKZENT_GRUEN
+			var akzent: Color = eintrag.farbe if eintrag != null else GartenTheme.akzent()
 			var ist_sel: bool = (inst_id == ausgewaehlte_pflanze_instanz_id)
 			draw_circle(p_world, abstand_r, Color(akzent.r, akzent.g, akzent.b, 0.16 if ist_sel else 0.08))
 			draw_arc(p_world, abstand_r, 0.0, TAU, 40, Color(akzent.r, akzent.g, akzent.b, 0.65 if ist_sel else 0.30), (1.8 if ist_sel else 1.1) / _cam_zoom)
@@ -1158,7 +1159,7 @@ func _draw_beet_pflanzen(beet: Dictionary, detail_modus: bool) -> void:
 		var inst_id2: String = String(p_dict2.get("instanz_id", ""))
 		var p_world2: Vector2 = r.position + (p_dict2.get("pos", Vector2.ZERO) as Vector2)
 		var eintrag2: PflanzeEintrag = datenbank.finde_nach_id(p_id2) if datenbank != null else null
-		var akzent2: Color = eintrag2.farbe if eintrag2 != null else GartenTheme.AKZENT_GRUEN
+		var akzent2: Color = eintrag2.farbe if eintrag2 != null else GartenTheme.akzent()
 		var rad_cm: float = clampf((eintrag2.abstand_cm * 0.30) if eintrag2 != null else 10.0, 8.0, 15.0)
 		var ist_sel2: bool = (inst_id2 == ausgewaehlte_pflanze_instanz_id)
 		var ist_hov2: bool = (inst_id2 == _hover_pflanze_instanz_id)
@@ -1176,7 +1177,7 @@ func _draw_beet_pflanzen(beet: Dictionary, detail_modus: bool) -> void:
 
 		if ist_sel2:
 			draw_arc(p_world2, rad_cm + 2.6, 0.0, TAU, 36, Color.WHITE, 2.4 / _cam_zoom)
-			draw_arc(p_world2, rad_cm + 4.4, 0.0, TAU, 36, GartenTheme.AKZENT_GRUEN, 2.2 / _cam_zoom)
+			draw_arc(p_world2, rad_cm + 4.4, 0.0, TAU, 36, GartenTheme.akzent(), 2.2 / _cam_zoom)
 		elif ist_hov2:
 			draw_arc(p_world2, rad_cm + 2.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.82), 1.8 / _cam_zoom)
 		else:
@@ -1237,7 +1238,7 @@ func _draw_beet_massketten(beet: Dictionary) -> void:
 
 
 func _draw_masskette_horizontal(x0: float, x1: float, y_linie: float, y_basis: float, text: String) -> void:
-	var col: Color = GartenTheme.AKZENT_GRUEN
+	var col: Color = GartenTheme.akzent()
 	var line_col: Color = Color(col.r, col.g, col.b, 0.75)
 	draw_line(Vector2(x0, y_basis), Vector2(x0, y_linie - 6.0), line_col, 1.2)
 	draw_line(Vector2(x1, y_basis), Vector2(x1, y_linie - 6.0), line_col, 1.2)
@@ -1255,7 +1256,7 @@ func _draw_masskette_horizontal(x0: float, x1: float, y_linie: float, y_basis: f
 
 
 func _draw_masskette_vertikal(y0: float, y1: float, x_linie: float, x_basis: float, text: String) -> void:
-	var col: Color = GartenTheme.AKZENT_GRUEN
+	var col: Color = GartenTheme.akzent()
 	var line_col: Color = Color(col.r, col.g, col.b, 0.75)
 	draw_line(Vector2(x_basis, y0), Vector2(x_linie - 6.0, y0), line_col, 1.2)
 	draw_line(Vector2(x_basis, y1), Vector2(x_linie - 6.0, y1), line_col, 1.2)
@@ -1285,7 +1286,7 @@ func _draw_auswahl_handles(obj: Dictionary) -> void:
 		world_to_screen(center + Vector2(-h.x, h.y).rotated(rot_rad)),
 		world_to_screen(center + Vector2(-h.x, -h.y).rotated(rot_rad)),
 	]
-	draw_polyline(PackedVector2Array(ecken), GartenTheme.AKZENT_GRUEN, 2.2)
+	draw_polyline(PackedVector2Array(ecken), GartenTheme.akzent(), 2.2)
 
 	# 8 Griffpunkte
 	var handles: Dictionary = _handle_punkte_lokal(r.size)
@@ -1295,16 +1296,16 @@ func _draw_auswahl_handles(obj: Dictionary) -> void:
 		var ist_hov: bool = (String(key) == _hover_handle)
 		var g: float = 6.0 if ist_hov else 5.0
 		var h_rect: Rect2 = Rect2(p_sc - Vector2(g, g), Vector2(g * 2.0, g * 2.0))
-		draw_rect(h_rect, Color.WHITE if not ist_hov else GartenTheme.AKZENT_GRUEN, true)
-		draw_rect(h_rect, GartenTheme.AKZENT_GRUEN_DUNKEL, false, 1.8)
+		draw_rect(h_rect, Color.WHITE if not ist_hov else GartenTheme.akzent(), true)
+		draw_rect(h_rect, GartenTheme.akzent_dunkel(), false, 1.8)
 
 	# Kompaktes Live-Maß-Badge unten am ausgewählten Objekt
 	var mass_txt: String = "%d × %d cm" % [int(roundf(r.size.x)), int(roundf(r.size.y))]
 	var font: Font = ThemeDB.fallback_font
 	var tw: float = font.get_string_size(mass_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	var unten_mitte: Vector2 = world_to_screen(center + Vector2(0.0, h.y).rotated(rot_rad)) + Vector2(0.0, 18.0)
-	draw_style_box(GartenTheme.box(Color(0.08, 0.11, 0.10, 0.90), GartenTheme.AKZENT_GRUEN, 99, 1, 0, 0), Rect2(unten_mitte.x - tw * 0.5 - 8.0, unten_mitte.y - 9.0, tw + 16.0, 18.0))
-	draw_string(font, Vector2(unten_mitte.x - tw * 0.5, unten_mitte.y + 4.0), mass_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#e8f8ee"))
+	draw_style_box(GartenTheme.box(GartenTheme.panel_farbe(), GartenTheme.akzent(), 99, 1, 0, 0), Rect2(unten_mitte.x - tw * 0.5 - 8.0, unten_mitte.y - 9.0, tw + 16.0, 18.0))
+	draw_string(font, Vector2(unten_mitte.x - tw * 0.5, unten_mitte.y + 4.0), mass_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GartenTheme.text_primaer())
 
 
 func _draw_beet_klick_hinweis(obj: Dictionary) -> void:
@@ -1314,8 +1315,8 @@ func _draw_beet_klick_hinweis(obj: Dictionary) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var pill: Rect2 = Rect2(sc.x - tw * 0.5 - 10.0, sc.y - 12.0, tw + 20.0, 24.0)
-	draw_style_box(GartenTheme.box(GartenTheme.AKZENT_GRUEN, Color(1.0, 1.0, 1.0, 0.4), 99, 1, 0, 0), pill)
-	draw_string(font, Vector2(sc.x - tw * 0.5, sc.y + 4.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#0b1f13"))
+	draw_style_box(GartenTheme.box(GartenTheme.akzent(), Color(1.0, 1.0, 1.0, 0.35), 99, 1, 0, 0), pill)
+	draw_string(font, Vector2(sc.x - tw * 0.5, sc.y + 4.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GartenTheme.akzent_text())
 
 
 func _draw_neue_objekt_vorschau() -> void:
@@ -1324,12 +1325,12 @@ func _draw_neue_objekt_vorschau() -> void:
 	var sc_rect: Rect2 = Rect2(tl, br - tl)
 	var col: Color = GartenObjektFactory.standard_farbe(werkzeug)
 	draw_rect(sc_rect, Color(col.r, col.g, col.b, 0.42), true)
-	draw_rect(sc_rect, GartenTheme.AKZENT_GRUEN, false, 2.2)
+	draw_rect(sc_rect, GartenTheme.akzent(), false, 2.2)
 	var txt: String = "%s: %d × %d cm" % [GartenObjektFactory.typ_kurzname(werkzeug), int(roundf(_draw_aktuell_rect.size.x)), int(roundf(_draw_aktuell_rect.size.y))]
 	var font: Font = ThemeDB.fallback_font
 	var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var tip_pos: Vector2 = Vector2(sc_rect.position.x + sc_rect.size.x * 0.5 - tw * 0.5 - 8.0, sc_rect.position.y - 28.0)
-	draw_style_box(GartenTheme.box(GartenTheme.panel_farbe(), GartenTheme.AKZENT_GRUEN, 99, 1, 0, 0), Rect2(tip_pos, Vector2(tw + 16.0, 22.0)))
+	draw_style_box(GartenTheme.box(GartenTheme.panel_farbe(), GartenTheme.akzent(), 99, 1, 0, 0), Rect2(tip_pos, Vector2(tw + 16.0, 22.0)))
 	draw_string(font, tip_pos + Vector2(8.0, 15.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GartenTheme.text_primaer())
 
 

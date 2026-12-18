@@ -213,7 +213,7 @@ func _baue_ui() -> void:
 	_farbe_picker = ColorPickerButton.new()
 	_farbe_picker.custom_minimum_size = Vector2(120.0, 34.0)
 	_farbe_picker.edit_alpha = false
-	_farbe_picker.color = GartenTheme.AKZENT_GRUEN
+	_farbe_picker.color = GartenTheme.akzent()
 	farbe_col.add_child(_farbe_picker)
 
 	var abstand_col: VBoxContainer = VBoxContainer.new()
@@ -318,7 +318,7 @@ func _baue_ui() -> void:
 	_status_lbl.text = ""
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.AKZENT_GRUEN)
+	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.akzent())
 	btn_bar.add_child(_status_lbl)
 
 	# FileDialog für Pflanzenbilder
@@ -364,8 +364,9 @@ func _aktualisiere_liste() -> void:
 
 		var aktiv: bool = (not _ist_neu and eintrag.id == _ausgewaehlte_id)
 		var card: PanelContainer = PanelContainer.new()
-		var bg: Color = Color(GartenTheme.AKZENT_GRUEN.r, GartenTheme.AKZENT_GRUEN.g, GartenTheme.AKZENT_GRUEN.b, 0.16) if aktiv else GartenTheme.karte_farbe()
-		var border: Color = GartenTheme.AKZENT_GRUEN if aktiv else GartenTheme.rand_farbe()
+		var akz: Color = GartenTheme.akzent()
+		var bg: Color = Color(akz.r, akz.g, akz.b, 0.16) if aktiv else GartenTheme.karte_farbe()
+		var border: Color = akz if aktiv else GartenTheme.rand_farbe()
 		card.add_theme_stylebox_override("panel", GartenTheme.box(bg, border, 10, 1, 10, 8))
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -440,7 +441,7 @@ func _neue_pflanze_starten() -> void:
 	_ausgewaehlte_id = GartenDatenbankService.generiere_id("pflanze")
 	_aktueller_bild_pfad = ""
 	_name_input.text = ""
-	_farbe_picker.color = GartenTheme.AKZENT_GRUEN
+	_farbe_picker.color = GartenTheme.akzent()
 	_abstand_spin.value = 30.0
 	_beschreibung_input.text = ""
 	_vorzucht_input.text = ""
@@ -514,7 +515,7 @@ func _on_speichern() -> void:
 	_loeschen_btn.disabled = false
 	_duplizieren_btn.disabled = false
 	_status_lbl.text = msg
-	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.AKZENT_GRUEN)
+	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.akzent())
 	_aktualisiere_liste()
 	datenbank_geaendert.emit()
 
