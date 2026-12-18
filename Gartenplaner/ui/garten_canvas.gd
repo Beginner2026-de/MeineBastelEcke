@@ -1149,6 +1149,38 @@ func _draw_beet_pflanzen(beet: Dictionary, detail_modus: bool) -> void:
 			draw_circle(p_world, abstand_r, Color(akzent.r, akzent.g, akzent.b, 0.16 if ist_sel else 0.08))
 			draw_arc(p_world, abstand_r, 0.0, TAU, 40, Color(akzent.r, akzent.g, akzent.b, 0.65 if ist_sel else 0.30), (1.8 if ist_sel else 1.1) / _cam_zoom)
 
+	# Mischkultur-Linien für die aktuell ausgewählte Pflanze (nur gut & schlecht, damit es ruhig bleibt)
+	var analyse: Dictionary = {}
+	if detail_modus and not ausgewaehlte_pflanze_instanz_id.is_empty():
+		analyse = MischkulturService.analysiere_beet_nachbarn(beet, ausgewaehlte_pflanze_instanz_id, datenbank)
+		var ziel_dict: Dictionary = _finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
+		if not ziel_dict.is_empty():
+			var ziel_w: Vector2 = r.position + (ziel_dict.get("pos", Vector2.ZERO) as Vector2)
+			var nb_liste: Array = analyse.get("nachbarn", [])
+			for nb_var: Variant in nb_liste:
+				if not (nb_var is Dictionary):
+					continue
+				var nb: Dictionary = nb_var as Dictionary
+				var st: String = String(nb.get("status", MischkulturService.STATUS_NEUTRAL))
+				if st == MischkulturService.STATUS_NEUTRAL and not bool(nb.get("zu_eng", false)):
+					continue
+				var nb_w: Vector2 = r.position + (nb.get("pos", Vector2.ZERO) as Vector2)
+				var l_col: Color = GartenTheme.AKZENT_ERNTE if st == MischkulturService.STATUS_GUT else GartenTheme.AKZENT_GEFAHR
+				if st == MischkulturService.STATUS_GUT:
+					draw_line(ziel_w, nb_w, Color(l_col.r, l_col.g, l_col.b, 0.78), 2.4 / _cam_zoom)
+				else:
+					draw_dashed_line(ziel_w, nb_w, Color(l_col.r, l_col.g, l_col.b, 0.90), 2.6 / _cam_zoom, 7.0 / _cam_zoom)
+				# Kleines Symbol in der Linienmitte (+ oder !)
+				var mitte_sc: Vector2 = world_to_screen((ziel_w + nb_w) * 0.5)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				var badge_sym: String = "+" if st == MischkulturService.STATUS_GUT else "!"
+				draw_circle(mitte_sc, 9.0, l_col)
+				draw_arc(mitte_sc, 9.0, 0.0, TAU, 18, Color(0.05, 0.08, 0.06, 0.75), 1.2)
+				var f_sym: Font = ThemeDB.fallback_font
+				var sw_sym: float = f_sym.get_string_size(badge_sym, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+				draw_string(f_sym, Vector2(mitte_sc.x - sw_sym * 0.5, mitte_sc.y + 4.5), badge_sym, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#0b140d") if st == MischkulturService.STATUS_GUT else Color.WHITE)
+				draw_set_transform(size * 0.5 - _cam_center * _cam_zoom, 0.0, Vector2(_cam_zoom, _cam_zoom))
+
 	# Dann Pflanzen-Symbole & Bilder
 	var font: Font = ThemeDB.fallback_font
 	for item: Variant in liste:
@@ -1193,6 +1225,16 @@ func _draw_beet_pflanzen(beet: Dictionary, detail_modus: bool) -> void:
 			var py: float = p_screen.y + rad_px + 11.0
 			draw_style_box(GartenTheme.box(Color(0.06, 0.09, 0.08, 0.84), Color(akzent2.r, akzent2.g, akzent2.b, 0.55), 99, 1, 0, 0), Rect2(p_screen.x - tw * 0.5 - 6.0, py - 9.0, tw + 12.0, 18.0))
 			draw_string(font, Vector2(p_screen.x - tw * 0.5, py + 4.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#f2f7f4"))
+			# Kompaktes Zufriedenheits-Badge direkt über der ausgewählten Pflanze
+			if ist_sel2 and not analyse.is_empty():
+				var score: int = int(analyse.get("score", 50))
+				var s_status: String = String(analyse.get("status", MischkulturService.STATUS_NEUTRAL))
+				var s_col: Color = GartenTheme.AKZENT_ERNTE if s_status == MischkulturService.STATUS_GUT else (GartenTheme.AKZENT_GEFAHR if s_status == MischkulturService.STATUS_SCHLECHT else GartenTheme.AKZENT_AUSSAAT)
+				var s_txt: String = "%d%% · %s" % [score, String(analyse.get("label", "Neutral"))]
+				var stw: float = font.get_string_size(s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+				var spy: float = p_screen.y - rad_px - 18.0
+				draw_style_box(GartenTheme.box(GartenTheme.panel_farbe(), s_col, 99, 1, 0, 0), Rect2(p_screen.x - stw * 0.5 - 9.0, spy - 10.0, stw + 18.0, 20.0))
+				draw_string(font, Vector2(p_screen.x - stw * 0.5, spy + 4.0), s_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GartenTheme.text_primaer())
 			draw_set_transform(size * 0.5 - _cam_center * _cam_zoom, 0.0, Vector2(_cam_zoom, _cam_zoom))
 
 

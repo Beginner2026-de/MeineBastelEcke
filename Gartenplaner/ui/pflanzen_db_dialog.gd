@@ -8,6 +8,8 @@ var datenbank: PflanzenDatenbank = null
 var _ausgewaehlte_id: String = ""
 var _ist_neu: bool = false
 var _aktueller_bild_pfad: String = ""
+var _akt_gute: Array[Dictionary] = []
+var _akt_schlechte: Array[Dictionary] = []
 
 var _suche_input: LineEdit
 var _liste_vbox: VBoxContainer
@@ -23,6 +25,16 @@ var _vorzucht_input: LineEdit
 var _aussaat_input: LineEdit
 var _ernte_input: LineEdit
 var _kalender_bar: JahresKalenderBar
+
+var _sonne_input: LineEdit
+var _wasser_input: LineEdit
+var _temperatur_input: LineEdit
+
+var _gute_vbox: VBoxContainer
+var _schlechte_vbox: VBoxContainer
+var _nachbar_name_input: LineEdit
+var _nachbar_grund_input: LineEdit
+
 var _loeschen_btn: Button
 var _duplizieren_btn: Button
 var _file_dialog: FileDialog
@@ -54,8 +66,8 @@ func _baue_ui() -> void:
 	add_child(center)
 
 	var modal: PanelContainer = PanelContainer.new()
-	modal.custom_minimum_size = Vector2(1060.0, 680.0)
-	modal.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.rand_farbe(), 14, 28, 0, 0))
+	modal.custom_minimum_size = Vector2(1080.0, 690.0)
+	modal.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.rand_farbe(), 10, 28, 0, 0))
 	center.add_child(modal)
 
 	var root_vbox: VBoxContainer = VBoxContainer.new()
@@ -64,7 +76,7 @@ func _baue_ui() -> void:
 
 	# --- Kopfbereich ---
 	var header: PanelContainer = PanelContainer.new()
-	header.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 12, 0, 22, 14))
+	header.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 0, 22, 14))
 	root_vbox.add_child(header)
 
 	var h_hbox: HBoxContainer = HBoxContainer.new()
@@ -82,17 +94,17 @@ func _baue_ui() -> void:
 	titel_vbox.add_child(titel)
 
 	var untertitel: Label = Label.new()
-	untertitel.text = "Verwalte Pflanzen, Bilder, Beschreibungen sowie Vorzucht-, Aussaat- und Erntezeiten (Godot .tres)."
+	untertitel.text = "Pflege Bilder, Standort (Sonne/Wasser/Temperatur), Zeiten & Mischkulturen (Godot .tres)."
 	GartenTheme.style_label(untertitel, 12, true)
 	titel_vbox.add_child(untertitel)
 
 	var schliessen_btn: Button = Button.new()
 	schliessen_btn.text = "Schließen"
-	GartenTheme.style_button(schliessen_btn, "neutral", 8, 16, 8, 14)
+	GartenTheme.style_button(schliessen_btn, "neutral", 6, 16, 8, 14)
 	schliessen_btn.pressed.connect(_on_schliessen)
 	h_hbox.add_child(schliessen_btn)
 
-	# --- Hauptinhalt (Split: Links Liste, Rechts Formular) ---
+	# --- Hauptinhalt ---
 	var body_margin: MarginContainer = MarginContainer.new()
 	body_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_margin.add_theme_constant_override("margin_left", 18)
@@ -108,13 +120,13 @@ func _baue_ui() -> void:
 
 	# Linke Spalte: Suche + Pflanzenliste
 	var left_vbox: VBoxContainer = VBoxContainer.new()
-	left_vbox.custom_minimum_size = Vector2(320.0, 0.0)
+	left_vbox.custom_minimum_size = Vector2(310.0, 0.0)
 	left_vbox.add_theme_constant_override("separation", 10)
 	split.add_child(left_vbox)
 
 	var neu_btn: Button = Button.new()
 	neu_btn.text = "+ Neue Pflanze anlegen"
-	GartenTheme.style_button(neu_btn, "primaer", 8, 14, 9, 14)
+	GartenTheme.style_button(neu_btn, "primaer", 6, 14, 9, 14)
 	neu_btn.pressed.connect(_neue_pflanze_starten)
 	left_vbox.add_child(neu_btn)
 
@@ -135,34 +147,43 @@ func _baue_ui() -> void:
 	_liste_vbox.add_theme_constant_override("separation", 8)
 	scroll.add_child(_liste_vbox)
 
-	# Trennlinie
-	var sep: VSeparator = VSeparator.new()
-	split.add_child(sep)
+	split.add_child(VSeparator.new())
 
-	# Rechte Spalte: Formular
-	var right_scroll: ScrollContainer = ScrollContainer.new()
-	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	split.add_child(right_scroll)
+	# Rechte Spalte: Tabs + Aktionsleiste
+	var right_outer: VBoxContainer = VBoxContainer.new()
+	right_outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_outer.add_theme_constant_override("separation", 12)
+	split.add_child(right_outer)
 
-	var right_vbox: VBoxContainer = VBoxContainer.new()
-	right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vbox.add_theme_constant_override("separation", 12)
-	right_scroll.add_child(right_vbox)
+	var tabs: TabContainer = TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	GartenTheme.style_tabs(tabs, 13, 14, 8, 14)
+	right_outer.add_child(tabs)
 
-	# Obere Reihe: Bild-Vorschau + Basisdaten
+	# --- TAB 1: Allgemein ---
+	var tab_allg_scroll: ScrollContainer = ScrollContainer.new()
+	tab_allg_scroll.name = "Allgemein"
+	tab_allg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(tab_allg_scroll)
+
+	var tab_allg: VBoxContainer = VBoxContainer.new()
+	tab_allg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_allg.add_theme_constant_override("separation", 12)
+	tab_allg_scroll.add_child(tab_allg)
+
 	var top_row: HBoxContainer = HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 16)
-	right_vbox.add_child(top_row)
+	tab_allg.add_child(top_row)
 
 	var bild_box: PanelContainer = PanelContainer.new()
-	bild_box.custom_minimum_size = Vector2(148.0, 148.0)
-	bild_box.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 12, 1, 8, 8))
+	bild_box.custom_minimum_size = Vector2(138.0, 138.0)
+	bild_box.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 1, 8, 8))
 	top_row.add_child(bild_box)
 
 	_bild_preview = TextureRect.new()
-	_bild_preview.custom_minimum_size = Vector2(130.0, 130.0)
+	_bild_preview.custom_minimum_size = Vector2(120.0, 120.0)
 	_bild_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bild_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_bild_preview.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -185,13 +206,13 @@ func _baue_ui() -> void:
 
 	var bild_waehlen_btn: Button = Button.new()
 	bild_waehlen_btn.text = "Bild wählen..."
-	GartenTheme.style_button(bild_waehlen_btn, "neutral", 7, 12, 6, 13)
+	GartenTheme.style_button(bild_waehlen_btn, "neutral", 6, 12, 6, 13)
 	bild_waehlen_btn.pressed.connect(_on_bild_waehlen)
 	bild_btns.add_child(bild_waehlen_btn)
 
 	var bild_entfernen_btn: Button = Button.new()
 	bild_entfernen_btn.text = "Entfernen"
-	GartenTheme.style_button(bild_entfernen_btn, "ghost", 7, 10, 6, 13)
+	GartenTheme.style_button(bild_entfernen_btn, "ghost", 6, 10, 6, 13)
 	bild_entfernen_btn.pressed.connect(_on_bild_entfernen)
 	bild_btns.add_child(bild_entfernen_btn)
 
@@ -201,10 +222,9 @@ func _baue_ui() -> void:
 	GartenTheme.style_label(_bild_pfad_lbl, 11, true)
 	meta_vbox.add_child(_bild_pfad_lbl)
 
-	# Farbe & Pflanzabstand in einer Zeile
 	var opt_row: HBoxContainer = HBoxContainer.new()
 	opt_row.add_theme_constant_override("separation", 16)
-	right_vbox.add_child(opt_row)
+	tab_allg.add_child(opt_row)
 
 	var farbe_col: VBoxContainer = VBoxContainer.new()
 	farbe_col.add_theme_constant_override("separation", 4)
@@ -229,22 +249,20 @@ func _baue_ui() -> void:
 	_abstand_spin.custom_minimum_size = Vector2(150.0, 34.0)
 	abstand_col.add_child(_abstand_spin)
 
-	# Beschreibung
-	right_vbox.add_child(GartenTheme.mache_sektion_titel("Beschreibung & Pflegehinweise"))
+	tab_allg.add_child(GartenTheme.mache_sektion_titel("Beschreibung & Pflegehinweise"))
 	_beschreibung_input = TextEdit.new()
-	_beschreibung_input.custom_minimum_size = Vector2(0.0, 96.0)
-	_beschreibung_input.placeholder_text = "Standort, Boden, Wasserbedarf, gute Nachbarn..."
+	_beschreibung_input.custom_minimum_size = Vector2(0.0, 82.0)
+	_beschreibung_input.placeholder_text = "Boden, Pflege, Besonderheiten..."
 	_beschreibung_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	GartenTheme.style_input(_beschreibung_input, 10, 8, 14)
-	right_vbox.add_child(_beschreibung_input)
+	tab_allg.add_child(_beschreibung_input)
 
-	# Zeiten (Vorzucht, Aussaat, Ernte)
-	right_vbox.add_child(GartenTheme.mache_sektion_titel("Zeitpunkte (z. B. Februar – März)"))
+	tab_allg.add_child(GartenTheme.mache_sektion_titel("Zeitpunkte (z. B. Februar – März)"))
 	var zeiten_grid: GridContainer = GridContainer.new()
 	zeiten_grid.columns = 3
 	zeiten_grid.add_theme_constant_override("h_separation", 10)
 	zeiten_grid.add_theme_constant_override("v_separation", 6)
-	right_vbox.add_child(zeiten_grid)
+	tab_allg.add_child(zeiten_grid)
 
 	zeiten_grid.add_child(_mache_zeit_label("Vorzucht", GartenTheme.AKZENT_VORZUCHT))
 	zeiten_grid.add_child(_mache_zeit_label("Aussaat", GartenTheme.AKZENT_AUSSAAT))
@@ -271,15 +289,12 @@ func _baue_ui() -> void:
 	_ernte_input.text_changed.connect(func(_t: String) -> void: _aktualisiere_kalender_vorschau())
 	zeiten_grid.add_child(_ernte_input)
 
-	# Visueller Jahreskalender
 	var kal_card: PanelContainer = PanelContainer.new()
-	kal_card.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 10, 1, 12, 10))
-	right_vbox.add_child(kal_card)
-
+	kal_card.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 1, 12, 10))
+	tab_allg.add_child(kal_card)
 	var kal_vbox: VBoxContainer = VBoxContainer.new()
 	kal_vbox.add_theme_constant_override("separation", 6)
 	kal_card.add_child(kal_vbox)
-
 	var kal_head: HBoxContainer = HBoxContainer.new()
 	kal_head.add_theme_constant_override("separation", 12)
 	kal_vbox.add_child(kal_head)
@@ -287,30 +302,140 @@ func _baue_ui() -> void:
 	kal_head.add_child(GartenTheme.mache_badge("Vorzucht", GartenTheme.AKZENT_VORZUCHT))
 	kal_head.add_child(GartenTheme.mache_badge("Aussaat", GartenTheme.AKZENT_AUSSAAT))
 	kal_head.add_child(GartenTheme.mache_badge("Ernte", GartenTheme.AKZENT_ERNTE))
-
 	_kalender_bar = JahresKalenderBar.new()
 	kal_vbox.add_child(_kalender_bar)
 
-	# Aktionen unten
+	# --- TAB 2: Standort & Klima ---
+	var tab_klima: VBoxContainer = VBoxContainer.new()
+	tab_klima.name = "Standort & Klima"
+	tab_klima.add_theme_constant_override("separation", 14)
+	tabs.add_child(tab_klima)
+
+	var k_info: Label = Label.new()
+	k_info.text = "Diese Angaben erscheinen im Beet-Steckbrief und als Hover-Tooltip bei den Mischkultur-Vorschlägen."
+	k_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GartenTheme.style_label(k_info, 13, true)
+	tab_klima.add_child(k_info)
+
+	tab_klima.add_child(_mache_zeit_label("Sonnenlicht / Standort", GartenTheme.AKZENT_AUSSAAT))
+	_sonne_input = LineEdit.new()
+	_sonne_input.placeholder_text = "z. B. Vollsonnig (6–8 Std.), Sonnig bis halbschattig"
+	GartenTheme.style_input(_sonne_input, 12, 9, 15)
+	tab_klima.add_child(_sonne_input)
+
+	tab_klima.add_child(_mache_zeit_label("Wasserbedarf", Color("#38bdf8")))
+	_wasser_input = LineEdit.new()
+	_wasser_input.placeholder_text = "z. B. Hoch & regelmäßig, Mittel, Gering (keine Staunässe)"
+	GartenTheme.style_input(_wasser_input, 12, 9, 15)
+	tab_klima.add_child(_wasser_input)
+
+	tab_klima.add_child(_mache_zeit_label("Temperatur / Klima", Color("#ef7d57")))
+	_temperatur_input = LineEdit.new()
+	_temperatur_input.placeholder_text = "z. B. 20–25 °C (frostempfindlich), 10–20 °C (robust)"
+	GartenTheme.style_input(_temperatur_input, 12, 9, 15)
+	tab_klima.add_child(_temperatur_input)
+
+	# --- TAB 3: Mischkultur ---
+	var tab_misch_scroll: ScrollContainer = ScrollContainer.new()
+	tab_misch_scroll.name = "Mischkultur"
+	tab_misch_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(tab_misch_scroll)
+
+	var tab_misch: VBoxContainer = VBoxContainer.new()
+	tab_misch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_misch.add_theme_constant_override("separation", 12)
+	tab_misch_scroll.add_child(tab_misch)
+
+	var m_hint: Label = Label.new()
+	m_hint.text = "Füge gute und schlechte Nachbarn mit kurzer Begründung hinzu. Fahre über einen Namen für den Tooltip."
+	m_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GartenTheme.style_label(m_hint, 12, true)
+	tab_misch.add_child(m_hint)
+
+	# Hinzufügen-Zeile
+	var add_card: PanelContainer = PanelContainer.new()
+	add_card.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 1, 12, 10))
+	tab_misch.add_child(add_card)
+
+	var add_vb: VBoxContainer = VBoxContainer.new()
+	add_vb.add_theme_constant_override("separation", 8)
+	add_card.add_child(add_vb)
+
+	var add_hb: HBoxContainer = HBoxContainer.new()
+	add_hb.add_theme_constant_override("separation", 8)
+	add_vb.add_child(add_hb)
+
+	_nachbar_name_input = LineEdit.new()
+	_nachbar_name_input.placeholder_text = "Pflanzenname (z. B. Basilikum, Fenchel)"
+	_nachbar_name_input.custom_minimum_size = Vector2(220.0, 0.0)
+	GartenTheme.style_input(_nachbar_name_input, 10, 6, 13)
+	add_hb.add_child(_nachbar_name_input)
+
+	_nachbar_grund_input = LineEdit.new()
+	_nachbar_grund_input.placeholder_text = "Begründung (erscheint beim Hovern)"
+	_nachbar_grund_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	GartenTheme.style_input(_nachbar_grund_input, 10, 6, 13)
+	add_hb.add_child(_nachbar_grund_input)
+
+	var add_btns: HBoxContainer = HBoxContainer.new()
+	add_btns.add_theme_constant_override("separation", 8)
+	add_vb.add_child(add_btns)
+
+	var add_gut_btn: Button = Button.new()
+	add_gut_btn.text = "+ Guter Nachbar"
+	GartenTheme.style_button(add_gut_btn, "werkzeug_aktiv", 6, 12, 5, 12)
+	add_gut_btn.pressed.connect(func() -> void: _nachbar_hinzufuegen(true))
+	add_btns.add_child(add_gut_btn)
+
+	var add_schl_btn: Button = Button.new()
+	add_schl_btn.text = "+ Schlechter Nachbar"
+	GartenTheme.style_button(add_schl_btn, "gefahr", 6, 12, 5, 12)
+	add_schl_btn.pressed.connect(func() -> void: _nachbar_hinzufuegen(false))
+	add_btns.add_child(add_schl_btn)
+
+	# Listen nebeneinander
+	var cols: HBoxContainer = HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	tab_misch.add_child(cols)
+
+	var g_col: VBoxContainer = VBoxContainer.new()
+	g_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_col.add_theme_constant_override("separation", 6)
+	cols.add_child(g_col)
+	g_col.add_child(_mache_zeit_label("Gute Nachbarn", GartenTheme.AKZENT_ERNTE))
+	_gute_vbox = VBoxContainer.new()
+	_gute_vbox.add_theme_constant_override("separation", 5)
+	g_col.add_child(_gute_vbox)
+
+	var s_col: VBoxContainer = VBoxContainer.new()
+	s_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s_col.add_theme_constant_override("separation", 6)
+	cols.add_child(s_col)
+	s_col.add_child(_mache_zeit_label("Schlechte Nachbarn", GartenTheme.AKZENT_GEFAHR))
+	_schlechte_vbox = VBoxContainer.new()
+	_schlechte_vbox.add_theme_constant_override("separation", 5)
+	s_col.add_child(_schlechte_vbox)
+
+	# --- Aktionsleiste unten ---
 	var btn_bar: HBoxContainer = HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", 10)
-	right_vbox.add_child(btn_bar)
+	right_outer.add_child(btn_bar)
 
 	var speichern_btn: Button = Button.new()
 	speichern_btn.text = "Änderungen speichern"
-	GartenTheme.style_button(speichern_btn, "primaer", 8, 18, 9, 14)
+	GartenTheme.style_button(speichern_btn, "primaer", 6, 18, 9, 14)
 	speichern_btn.pressed.connect(_on_speichern)
 	btn_bar.add_child(speichern_btn)
 
 	_duplizieren_btn = Button.new()
 	_duplizieren_btn.text = "Duplizieren"
-	GartenTheme.style_button(_duplizieren_btn, "neutral", 8, 14, 9, 14)
+	GartenTheme.style_button(_duplizieren_btn, "neutral", 6, 14, 9, 14)
 	_duplizieren_btn.pressed.connect(_on_duplizieren)
 	btn_bar.add_child(_duplizieren_btn)
 
 	_loeschen_btn = Button.new()
 	_loeschen_btn.text = "Löschen"
-	GartenTheme.style_button(_loeschen_btn, "gefahr", 8, 14, 9, 14)
+	GartenTheme.style_button(_loeschen_btn, "gefahr", 6, 14, 9, 14)
 	_loeschen_btn.pressed.connect(_on_loeschen)
 	btn_bar.add_child(_loeschen_btn)
 
@@ -363,12 +488,13 @@ func _aktualisiere_liste() -> void:
 				continue
 
 		var aktiv: bool = (not _ist_neu and eintrag.id == _ausgewaehlte_id)
-		var card: PanelContainer = PanelContainer.new()
 		var akz: Color = GartenTheme.akzent()
 		var bg: Color = Color(akz.r, akz.g, akz.b, 0.16) if aktiv else GartenTheme.karte_farbe()
 		var border: Color = akz if aktiv else GartenTheme.rand_farbe()
-		card.add_theme_stylebox_override("panel", GartenTheme.box(bg, border, 10, 1, 10, 8))
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", GartenTheme.box(bg, border, 8, 1, 10, 8))
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.tooltip_text = MischkulturService.mache_tooltip_fuer_pflanze(eintrag)
 
 		var id_copy: String = eintrag.id
 		card.gui_input.connect(func(ev: InputEvent) -> void:
@@ -384,7 +510,7 @@ func _aktualisiere_liste() -> void:
 		card.add_child(hb)
 
 		var thumb: TextureRect = TextureRect.new()
-		thumb.custom_minimum_size = Vector2(46.0, 46.0)
+		thumb.custom_minimum_size = Vector2(44.0, 44.0)
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -412,6 +538,69 @@ func _aktualisiere_liste() -> void:
 		_liste_vbox.add_child(card)
 
 
+func _aktualisiere_nachbar_listen() -> void:
+	_fuelle_nachbar_box(_gute_vbox, _akt_gute, true)
+	_fuelle_nachbar_box(_schlechte_vbox, _akt_schlechte, false)
+
+
+func _fuelle_nachbar_box(box: VBoxContainer, liste: Array[Dictionary], ist_gut: bool) -> void:
+	for c: Node in box.get_children():
+		c.queue_free()
+	var col: Color = GartenTheme.AKZENT_ERNTE if ist_gut else GartenTheme.AKZENT_GEFAHR
+	if liste.is_empty():
+		var leer: Label = Label.new()
+		leer.text = "Noch keine Einträge."
+		GartenTheme.style_label(leer, 12, true)
+		box.add_child(leer)
+		return
+	for i: int in range(liste.size()):
+		var item: Dictionary = liste[i]
+		var card: PanelContainer = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", GartenTheme.box(Color(col.r, col.g, col.b, 0.18 if not GartenTheme.ist_hell() else 0.12), Color(col.r, col.g, col.b, 0.56), 6, 1, 10, 6))
+		card.tooltip_text = String(item.get("grund", ""))
+		var hb: HBoxContainer = HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		card.add_child(hb)
+
+		var lbl: Label = Label.new()
+		lbl.text = String(item.get("name", ""))
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		GartenTheme.style_label(lbl, 13, false)
+		hb.add_child(lbl)
+
+		var del_b: Button = Button.new()
+		del_b.text = "×"
+		GartenTheme.style_button(del_b, "ghost", 4, 6, 1, 13)
+		var idx_copy: int = i
+		del_b.pressed.connect(func() -> void:
+			liste.remove_at(idx_copy)
+			_aktualisiere_nachbar_listen()
+		)
+		hb.add_child(del_b)
+		box.add_child(card)
+
+
+func _nachbar_hinzufuegen(ist_gut: bool) -> void:
+	var n: String = _nachbar_name_input.text.strip_edges()
+	var g: String = _nachbar_grund_input.text.strip_edges()
+	if n.is_empty():
+		return
+	var matched_id: String = ""
+	if datenbank != null:
+		for e: PflanzeEintrag in datenbank.eintraege:
+			if e != null and e.pflanzen_name.to_lower() == n.to_lower():
+				matched_id = e.id
+				n = e.pflanzen_name
+				break
+	var ziel_liste: Array[Dictionary] = _akt_gute if ist_gut else _akt_schlechte
+	ziel_liste.append({"id": matched_id, "name": n, "grund": g})
+	_nachbar_name_input.text = ""
+	_nachbar_grund_input.text = ""
+	_aktualisiere_nachbar_listen()
+	_status_lbl.text = "Nachbar ergänzt – Speichern nicht vergessen"
+
+
 func _waehle_eintrag(pflanze_id: String) -> void:
 	if datenbank == null:
 		return
@@ -428,8 +617,18 @@ func _waehle_eintrag(pflanze_id: String) -> void:
 	_vorzucht_input.text = e.vorzucht_zeitpunkt
 	_aussaat_input.text = e.aussaat_zeitpunkt
 	_ernte_input.text = e.ernte_zeitpunkt
+	_sonne_input.text = e.sonne
+	_wasser_input.text = e.wasser
+	_temperatur_input.text = e.temperatur
+	_akt_gute.clear()
+	for g: Dictionary in e.gute_nachbarn:
+		_akt_gute.append(g.duplicate(true))
+	_akt_schlechte.clear()
+	for s: Dictionary in e.schlechte_nachbarn:
+		_akt_schlechte.append(s.duplicate(true))
 	_aktualisiere_bild_vorschau()
 	_aktualisiere_kalender_vorschau()
+	_aktualisiere_nachbar_listen()
 	_loeschen_btn.disabled = false
 	_duplizieren_btn.disabled = false
 	_status_lbl.text = ""
@@ -447,8 +646,14 @@ func _neue_pflanze_starten() -> void:
 	_vorzucht_input.text = ""
 	_aussaat_input.text = ""
 	_ernte_input.text = ""
+	_sonne_input.text = ""
+	_wasser_input.text = ""
+	_temperatur_input.text = ""
+	_akt_gute.clear()
+	_akt_schlechte.clear()
 	_aktualisiere_bild_vorschau()
 	_aktualisiere_kalender_vorschau()
+	_aktualisiere_nachbar_listen()
 	_loeschen_btn.disabled = true
 	_duplizieren_btn.disabled = true
 	_status_lbl.text = "Neue Pflanze – Daten eingeben & speichern"
@@ -508,6 +713,15 @@ func _on_speichern() -> void:
 	e.vorzucht_zeitpunkt = _vorzucht_input.text.strip_edges()
 	e.aussaat_zeitpunkt = _aussaat_input.text.strip_edges()
 	e.ernte_zeitpunkt = _ernte_input.text.strip_edges()
+	e.sonne = _sonne_input.text.strip_edges()
+	e.wasser = _wasser_input.text.strip_edges()
+	e.temperatur = _temperatur_input.text.strip_edges()
+	e.gute_nachbarn.clear()
+	for g: Dictionary in _akt_gute:
+		e.gute_nachbarn.append(g.duplicate(true))
+	e.schlechte_nachbarn.clear()
+	for s: Dictionary in _akt_schlechte:
+		e.schlechte_nachbarn.append(s.duplicate(true))
 
 	datenbank.aktualisiere_oder_hinzufuegen(e)
 	var msg: String = GartenDatenbankService.speichere_datenbank(datenbank)

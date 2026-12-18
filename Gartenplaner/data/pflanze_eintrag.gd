@@ -11,6 +11,15 @@ extends Resource
 @export var farbe: Color = Color("#58b970")
 @export var abstand_cm: float = 30.0
 
+# Standortansprüche
+@export var sonne: String = ""
+@export var wasser: String = ""
+@export var temperatur: String = ""
+
+# Mischkultur-Regeln: Array aus Dictionaries {"id": String, "name": String, "grund": String}
+@export var gute_nachbarn: Array[Dictionary] = []
+@export var schlechte_nachbarn: Array[Dictionary] = []
+
 
 func duplizieren_mit_id(neue_id: String) -> PflanzeEintrag:
 	var kopie: PflanzeEintrag = PflanzeEintrag.new()
@@ -23,4 +32,11 @@ func duplizieren_mit_id(neue_id: String) -> PflanzeEintrag:
 	kopie.ernte_zeitpunkt = ernte_zeitpunkt
 	kopie.farbe = farbe
 	kopie.abstand_cm = abstand_cm
+	kopie.sonne = sonne
+	kopie.wasser = wasser
+	kopie.temperatur = temperatur
+	for g: Dictionary in gute_nachbarn:
+		kopie.gute_nachbarn.append(g.duplicate(true))
+	for s: Dictionary in schlechte_nachbarn:
+		kopie.schlechte_nachbarn.append(s.duplicate(true))
 	return kopie

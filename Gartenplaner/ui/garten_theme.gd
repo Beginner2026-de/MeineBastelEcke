@@ -36,10 +36,13 @@ static func karte_aktiv_farbe() -> Color:
 
 
 static func rand_farbe() -> Color:
-	# Falls in einem Theme (z. B. Blau) border == panel, leicht aufhellen damit Rahmen sichtbar bleiben
-	if ThemeManager.color_border.is_equal_approx(ThemeManager.color_bg_panel):
-		return ThemeManager.color_surface
-	return ThemeManager.color_border
+	# Klar sichtbare Rahmen auf dunklen & hellen Themes
+	var b: Color = ThemeManager.color_border
+	if b.is_equal_approx(ThemeManager.color_bg_panel):
+		return ThemeManager.color_surface.lightened(0.10)
+	if not ist_hell():
+		return b.lightened(0.12)
+	return b
 
 
 static func text_primaer() -> Color:
@@ -47,6 +50,8 @@ static func text_primaer() -> Color:
 
 
 static func text_sekundaer() -> Color:
+	if not ist_hell():
+		return ThemeManager.color_text_secondary.lerp(ThemeManager.color_text_primary, 0.25)
 	return ThemeManager.color_text_secondary
 
 
@@ -192,6 +197,101 @@ static func style_input(ctrl: Control, pad_x: int = 10, pad_y: int = 6, schrift_
 	ctrl.add_theme_color_override("font_color", text_primaer())
 	ctrl.add_theme_color_override("font_placeholder_color", text_sekundaer())
 	ctrl.add_theme_font_size_override("font_size", schrift_groesse)
+
+
+static func style_tabs(
+	tabs: TabContainer,
+	font_groesse: int = 12,
+	pad_x: int = 12,
+	pad_y: int = 7,
+	panel_pad: int = 12
+) -> void:
+	var rand_c: Color = rand_farbe()
+	var panel_bg: Color = karte_farbe()
+	var unsel_bg: Color = ThemeManager.color_bg_dark.lerp(ThemeManager.color_bg_panel, 0.45)
+	var hov_bg: Color = karte_hover_farbe()
+
+	# Ausgewählter Tab: sauber erhöht, bündig mit dem Panel, ohne klobigen blauen Balken oben
+	var tab_sel: StyleBoxFlat = StyleBoxFlat.new()
+	tab_sel.bg_color = panel_bg
+	tab_sel.border_color = rand_c.lightened(0.14) if not ist_hell() else rand_c.darkened(0.08)
+	tab_sel.border_width_left = 1
+	tab_sel.border_width_top = 1
+	tab_sel.border_width_right = 1
+	tab_sel.border_width_bottom = 0
+	tab_sel.corner_radius_top_left = 7
+	tab_sel.corner_radius_top_right = 7
+	tab_sel.corner_radius_bottom_left = 0
+	tab_sel.corner_radius_bottom_right = 0
+	tab_sel.content_margin_left = float(pad_x)
+	tab_sel.content_margin_right = float(pad_x)
+	tab_sel.content_margin_top = float(pad_y)
+	tab_sel.content_margin_bottom = float(pad_y + 1)
+	tab_sel.expand_margin_bottom = 1.0
+
+	# Nicht ausgewählte Tabs: ruhig, gut lesbar, klarer Abstand
+	var tab_unsel: StyleBoxFlat = StyleBoxFlat.new()
+	tab_unsel.bg_color = unsel_bg
+	tab_unsel.border_color = rand_c
+	tab_unsel.set_border_width_all(1)
+	tab_unsel.border_width_bottom = 0
+	tab_unsel.corner_radius_top_left = 7
+	tab_unsel.corner_radius_top_right = 7
+	tab_unsel.corner_radius_bottom_left = 0
+	tab_unsel.corner_radius_bottom_right = 0
+	tab_unsel.content_margin_left = float(pad_x)
+	tab_unsel.content_margin_right = float(pad_x)
+	tab_unsel.content_margin_top = float(pad_y)
+	tab_unsel.content_margin_bottom = float(pad_y)
+
+	# Hover-Tab
+	var tab_hov: StyleBoxFlat = tab_unsel.duplicate() as StyleBoxFlat
+	tab_hov.bg_color = hov_bg
+	tab_hov.border_color = rand_c.lightened(0.12) if not ist_hell() else rand_c.darkened(0.06)
+
+	# Focus ohne extra Rahmen
+	var tab_foc: StyleBoxFlat = tab_sel.duplicate() as StyleBoxFlat
+
+	# Tabbar-Hintergrund transparent, Panel darunter sauber gerahmt
+	var bar_bg: StyleBoxEmpty = StyleBoxEmpty.new()
+
+	var panel_sb: StyleBoxFlat = StyleBoxFlat.new()
+	panel_sb.bg_color = panel_bg
+	panel_sb.border_color = tab_sel.border_color
+	panel_sb.set_border_width_all(1)
+	panel_sb.corner_radius_top_left = 0
+	panel_sb.corner_radius_top_right = 8
+	panel_sb.corner_radius_bottom_left = 8
+	panel_sb.corner_radius_bottom_right = 8
+	panel_sb.content_margin_left = float(panel_pad)
+	panel_sb.content_margin_right = float(panel_pad)
+	panel_sb.content_margin_top = float(panel_pad)
+	panel_sb.content_margin_bottom = float(panel_pad)
+
+	tabs.add_theme_stylebox_override("tab_selected", tab_sel)
+	tabs.add_theme_stylebox_override("tab_unselected", tab_unsel)
+	tabs.add_theme_stylebox_override("tab_hovered", tab_hov)
+	tabs.add_theme_stylebox_override("tab_focus", tab_foc)
+	tabs.add_theme_stylebox_override("tabbar_background", bar_bg)
+	tabs.add_theme_stylebox_override("panel", panel_sb)
+
+	tabs.add_theme_color_override("font_selected_color", text_primaer())
+	tabs.add_theme_color_override("font_hovered_color", text_primaer())
+	tabs.add_theme_color_override("font_unselected_color", text_sekundaer())
+	tabs.add_theme_font_size_override("font_size", font_groesse)
+	tabs.add_theme_constant_override("side_margin", 0)
+
+	var tb: TabBar = tabs.get_tab_bar()
+	if tb != null:
+		tb.add_theme_constant_override("h_separation", 6)
+		tb.add_theme_stylebox_override("tab_selected", tab_sel)
+		tb.add_theme_stylebox_override("tab_unselected", tab_unsel)
+		tb.add_theme_stylebox_override("tab_hovered", tab_hov)
+		tb.add_theme_stylebox_override("tab_focus", tab_foc)
+		tb.add_theme_color_override("font_selected_color", text_primaer())
+		tb.add_theme_color_override("font_hovered_color", text_primaer())
+		tb.add_theme_color_override("font_unselected_color", text_sekundaer())
+		tb.add_theme_font_size_override("font_size", font_groesse)
 
 
 static func style_label(lbl: Label, groesse: int = 14, sekundaer: bool = false, farbe: Color = Color.TRANSPARENT) -> void:
