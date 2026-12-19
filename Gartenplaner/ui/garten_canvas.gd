@@ -57,6 +57,8 @@ var _kamera_animiert: bool = false
 
 # Ziehen
 var _ziehen: Ziehen = Ziehen.NICHTS
+## Klick auf die bereits ausgewählte Pflanze: beim Loslassen ohne Ziehen wird sie abgewählt.
+var _pflanze_war_ausgewaehlt: bool = false
 var _zieh_start_bildschirm: Vector2 = Vector2.ZERO
 var _zieh_start_welt: Vector2 = Vector2.ZERO
 var _zieh_start_pos: Vector2 = Vector2.ZERO
@@ -427,8 +429,10 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 		return
 
 	# 2. Auf eine Pflanze geklickt: auswählen und Ziehen vorbereiten
+	#    (nochmal auf dieselbe Pflanze klicken wählt sie ab, siehe _loslassen)
 	var inst_id: String = _treffer_pflanze(beet, pos_welt)
 	if not inst_id.is_empty():
+		_pflanze_war_ausgewaehlt = inst_id == ausgewaehlte_pflanze_instanz_id
 		_ziehen = Ziehen.PFLANZE_BEWEGEN
 		_zieh_start_pos = finde_pflanze_im_beet(beet, inst_id).get("pos", Vector2.ZERO) as Vector2
 		waehle_pflanze(inst_id)
@@ -564,9 +568,14 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 			elif not shift and String(finde_objekt(ausgewaehltes_objekt_id).get("typ", "")) == GartenObjektFactory.TYP_PFLANZBEET:
 				# Kurzer Klick auf ein Beet öffnet es
 				zoome_auf_beet(ausgewaehltes_objekt_id, true)
-		Ziehen.OBJEKT_GROESSE, Ziehen.PFLANZE_BEWEGEN:
+		Ziehen.OBJEKT_GROESSE:
 			if _hat_bewegt:
 				geometrie_geaendert.emit(true)
+		Ziehen.PFLANZE_BEWEGEN:
+			if _hat_bewegt:
+				geometrie_geaendert.emit(true)
+			elif _pflanze_war_ausgewaehlt:
+				waehle_pflanze("")
 	_aktualisiere_cursor()
 	queue_redraw()
 
