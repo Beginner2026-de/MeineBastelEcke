@@ -10,6 +10,7 @@ signal fang_geaendert(cm: float)
 signal raster_umgeschaltet(an: bool)
 signal masse_umgeschaltet(an: bool)
 signal datenbank_gedrueckt()
+signal uebersicht_gedrueckt()
 signal neu_gedrueckt()
 signal laden_gedrueckt()
 signal speichern_gedrueckt()
@@ -57,6 +58,7 @@ func _ready() -> void:
 	zeile.add_child(_platzhalter())
 
 	# Rechts: Datenbank & Datei
+	zeile.add_child(_knopf("Anbau-Übersicht", "werkzeug_aktiv", uebersicht_gedrueckt.emit))
 	zeile.add_child(_knopf("Pflanzen-Datenbank", "werkzeug_aktiv", datenbank_gedrueckt.emit))
 	zeile.add_child(_knopf("Neu", "neutral", neu_gedrueckt.emit))
 	zeile.add_child(_knopf("Laden", "neutral", laden_gedrueckt.emit))

@@ -1,7 +1,7 @@
 class_name PflanzenMigration
 extends RefCounted
 ## Bringt eine gespeicherte Pflanzen-Datenbank einmalig auf den aktuellen Stand.
-## Jede Stufe läuft nur, wenn die Datei älter ist:  1 -> 2 -> 3
+## Jede Stufe läuft nur, wenn die Datei älter ist:  1 -> 2 -> 3 -> 4
 ##
 ## Version 1 -> 2:
 ## Version 1 hatte freie Texte ("Vollsonnig (6–8 Std.)", "Februar – März") und pro Pflanze
@@ -17,6 +17,11 @@ extends RefCounted
 ##   1. neue Standard-Pflanzen (z. B. Porree, Kohlrabi, Dill) samt Beziehungen ergänzen
 ##   2. Korrekturen übernehmen – aber nur, wo noch der alte Standardwert steht.
 ##      Was du selbst geändert hast, bleibt unangetastet.
+##
+## Version 3 -> 4:
+##   Statt eines festen Pflanzabstands gibt es Wuchshöhe, Wuchsbreite, Wurzelbereich und Keimrate.
+##   1. Standard-Pflanzen bekommen die Werte aus PflanzenWuchsDaten
+##   2. eigene Pflanzen bekommen geschätzte Werte, mit denen ihr bisheriger Pflanzabstand gleich bleibt
 
 ## Alte Namen in Nachbarlisten, die nicht genau einem Pflanzennamen entsprechen.
 const NAMENS_ALIAS: Dictionary = {
@@ -68,6 +73,8 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		berichte.append("v1→2: " + _migriere_v1_auf_v2(db, standard))
 	if db.version < 3:
 		berichte.append("v2→3: " + _migriere_v2_auf_v3(db, standard))
+	if db.version < 4:
+		berichte.append("v3→4: " + _migriere_v3_auf_v4(db))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 
@@ -89,6 +96,21 @@ static func _migriere_v2_auf_v3(db: PflanzenDatenbank, standard: PflanzenDatenba
 			korrigiert += 1
 	db.version = 3
 	return "%d Pflanzen ergänzt, %d Beziehungen ergänzt, %d Werte korrigiert" % [neue_ids.size(), neue_beziehungen, korrigiert]
+
+
+static func _migriere_v3_auf_v4(db: PflanzenDatenbank) -> String:
+	var aus_daten: int = 0
+	var geschaetzt: int = 0
+	for e: PflanzeEintrag in db.eintraege:
+		if e == null:
+			continue
+		if PflanzenWuchsDaten.wende_an(e):
+			aus_daten += 1
+		else:
+			PflanzenWuchsDaten.schaetze_aus_abstand(e, e.alter_abstand_cm if e.alter_abstand_cm > 0.0 else 30.0)
+			geschaetzt += 1
+	db.version = 4
+	return "%d Pflanzen mit Wuchsdaten, %d eigene Pflanzen geschätzt" % [aus_daten, geschaetzt]
 
 
 ## Typisierte Arrays (Monate) brauchen assign(), alles andere geht direkt.

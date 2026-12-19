@@ -14,6 +14,9 @@ const WASSER_TEXT: Array[String] = ["Gering", "Mittel", "Hoch"]
 const NAEHRSTOFF_TEXT: Array[String] = ["Schwachzehrer", "Mittelzehrer", "Starkzehrer"]
 const MONAT_KURZ: Array[String] = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 
+## Wie weit sich die Blattkreise zweier ausgewachsener Pflanzen überlappen dürfen (10 %).
+const BLATT_UEBERLAPPUNG: float = 0.10
+
 ## Felder aus der alten Datenbank (Version 1, freie Texte). Sie werden beim Laden nur
 ## aufgefangen, damit PflanzenMigration sie einmalig umwandeln kann.
 const ALTE_FELDER: Array[String] = [
@@ -28,7 +31,18 @@ const ALTE_FELDER: Array[String] = [
 @export_multiline var beschreibung: String = ""
 @export var bild_pfad: String = ""
 @export var farbe: Color = Color("#58b970")
-@export var abstand_cm: float = 30.0
+
+@export_group("Wuchs")
+## Höhe der ausgewachsenen Pflanze.
+@export var wuchs_hoehe_cm: float = 50.0
+## Durchmesser des Blattwerks, wenn die Pflanze ausgewachsen ist (Blattkreis im Beet).
+@export var wuchs_breite_cm: float = 33.0
+## Durchmesser des Hauptwurzelbereichs, in dem die meisten Wurzeln liegen (Wurzelkreis im Beet).
+@export var wurzel_breite_cm: float = 25.0
+## Wie tief die Hauptwurzeln reichen (nur zur Information, z. B. für die Höhe eines Hochbeets).
+@export var wurzel_tiefe_cm: float = 30.0
+## Anteil der Samen, der keimt (bei Steckzwiebeln, Knollen und Ablegern: der anwächst), 0.05–1.0.
+@export_range(0.05, 1.0, 0.05) var keimrate: float = 0.75
 
 @export_group("Standort")
 @export var licht: Licht = Licht.SONNIG
@@ -48,13 +62,45 @@ const ALTE_FELDER: Array[String] = [
 
 ## Nur für die Migration, wird nicht gespeichert.
 var alte_felder: Dictionary = {}
+## Pflanzabstand aus Datenbank-Version 3 und älter (-1 = nicht vorhanden). Nur für die Migration.
+var alter_abstand_cm: float = -1.0
 
 
 func _set(eigenschaft: StringName, wert: Variant) -> bool:
 	if String(eigenschaft) in ALTE_FELDER:
 		alte_felder[String(eigenschaft)] = wert
 		return true
+	if String(eigenschaft) == "abstand_cm":
+		alter_abstand_cm = float(wert)
+		return true
 	return false
+
+
+# --- Abstände ---
+
+## Mindestabstand Mitte zu Mitte zwischen zwei Pflanzen:
+## Die Hauptwurzelbereiche dürfen sich nicht berühren, die Blattkreise höchstens um 10 % überlappen.
+static func mindestabstand_cm(a: PflanzeEintrag, b: PflanzeEintrag) -> float:
+	var wurzeln: float = (a.wurzel_breite_cm + b.wurzel_breite_cm) * 0.5
+	var blaetter: float = (a.wuchs_breite_cm + b.wuchs_breite_cm) * 0.5 * (1.0 - BLATT_UEBERLAPPUNG)
+	return maxf(wurzeln, blaetter)
+
+
+## Pflanzabstand zur gleichen Sorte (wie auf der Samentüte, Mitte zu Mitte).
+func pflanzabstand_cm() -> float:
+	return mindestabstand_cm(self, self)
+
+
+func wuchs_text() -> String:
+	return "%d cm hoch, %d cm breit" % [int(roundf(wuchs_hoehe_cm)), int(roundf(wuchs_breite_cm))]
+
+
+func wurzel_text() -> String:
+	return "%d cm breit, %d cm tief" % [int(roundf(wurzel_breite_cm)), int(roundf(wurzel_tiefe_cm))]
+
+
+func keimrate_text() -> String:
+	return "%d %%" % int(roundf(keimrate * 100.0))
 
 
 # --- Texte für die Anzeige ---

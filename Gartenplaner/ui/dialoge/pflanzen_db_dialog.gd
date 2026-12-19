@@ -3,7 +3,7 @@ extends ColorRect
 ## Dialog zum Bearbeiten der Pflanzen-Datenbank.
 ##
 ## Links die Liste aller Pflanzen, rechts vier Reiter für die gewählte Pflanze:
-##   Allgemein | Standort | Zeiten | Beziehungen
+##   Allgemein | Standort | Wuchs | Zeiten | Beziehungen
 ## Alle Änderungen werden erst mit "Änderungen speichern" in die Datenbank übernommen.
 ## Beziehungen gelten in beide Richtungen: "Tomate – Basilikum: gut" sieht man auch beim Basilikum.
 
@@ -34,7 +34,6 @@ var _bild_pfad_lbl: Label
 var _name_input: LineEdit
 var _familie_input: LineEdit
 var _farbe_picker: ColorPickerButton
-var _abstand_spin: SpinBox
 var _beschreibung_input: TextEdit
 
 # Reiter "Standort"
@@ -45,6 +44,14 @@ var _temp_min_spin: SpinBox
 var _temp_max_spin: SpinBox
 var _frost_check: CheckBox
 var _mehrjaehrig_check: CheckBox
+
+# Reiter "Wuchs"
+var _hoehe_spin: SpinBox
+var _breite_spin: SpinBox
+var _wurzel_breite_spin: SpinBox
+var _wurzel_tiefe_spin: SpinBox
+var _keimrate_spin: SpinBox
+var _abstand_ergebnis_lbl: Label
 
 # Reiter "Zeiten": Reihe -> Array der 12 Monatsknöpfe
 var _monat_knoepfe: Dictionary = {}
@@ -120,6 +127,7 @@ func _baue_ui() -> void:
 	GartenTheme.style_tabs(tabs, 13, 14, 8, 14)
 	tabs.add_child(_baue_reiter_allgemein())
 	tabs.add_child(_baue_reiter_standort())
+	tabs.add_child(_baue_reiter_wuchs())
 	tabs.add_child(_baue_reiter_zeiten())
 	tabs.add_child(_baue_reiter_beziehungen())
 	rechts.add_child(tabs)
@@ -243,9 +251,6 @@ func _baue_reiter_allgemein() -> ScrollContainer:
 	_farbe_picker.custom_minimum_size = Vector2(120.0, 34.0)
 	_farbe_picker.edit_alpha = false
 	_feld(zeile, "Akzentfarbe", _farbe_picker)
-	_abstand_spin = GartenTheme.mache_cm_spin(30.0, 5.0, 250.0, 5.0)
-	_abstand_spin.custom_minimum_size = Vector2(150.0, 34.0)
-	_feld(zeile, "Pflanzabstand", _abstand_spin)
 
 	reiter.add_child(GartenTheme.mache_sektion_titel("Beschreibung & Pflegehinweise"))
 	_beschreibung_input = TextEdit.new()
@@ -289,6 +294,70 @@ func _baue_reiter_standort() -> ScrollContainer:
 	_mehrjaehrig_check.add_theme_color_override("font_color", GartenTheme.text_primaer())
 	reiter.add_child(_mehrjaehrig_check)
 	return reiter.get_parent() as ScrollContainer
+
+
+func _baue_reiter_wuchs() -> ScrollContainer:
+	var reiter: VBoxContainer = _neuer_reiter("Wuchs")
+	reiter.add_child(GartenTheme.mache_hinweis("Werte für eine ausgewachsene Pflanze. Daraus berechnet der Planer den Pflanzabstand "
+		+ "und das automatische Sortieren im Beet: Die Hauptwurzelbereiche dürfen sich nicht berühren, "
+		+ "die Blätter höchstens um 10 % überlappen."))
+
+	var oben: HBoxContainer = HBoxContainer.new()
+	oben.add_theme_constant_override("separation", 16)
+	reiter.add_child(oben)
+	_hoehe_spin = _mache_wuchs_spin(1.0, 400.0)
+	_feld(oben, "Wuchshöhe", _hoehe_spin)
+	_breite_spin = _mache_wuchs_spin(2.0, 300.0)
+	_feld(oben, "Wuchsbreite (Blätter)", _breite_spin)
+
+	var unten: HBoxContainer = HBoxContainer.new()
+	unten.add_theme_constant_override("separation", 16)
+	reiter.add_child(unten)
+	_wurzel_breite_spin = _mache_wuchs_spin(2.0, 300.0)
+	_feld(unten, "Hauptwurzelbereich (Breite)", _wurzel_breite_spin)
+	_wurzel_tiefe_spin = _mache_wuchs_spin(2.0, 300.0)
+	_feld(unten, "Wurzeltiefe", _wurzel_tiefe_spin)
+
+	var keim: HBoxContainer = HBoxContainer.new()
+	keim.add_theme_constant_override("separation", 16)
+	reiter.add_child(keim)
+	_keimrate_spin = GartenTheme.mache_cm_spin(75.0, 5.0, 100.0, 5.0)
+	_keimrate_spin.suffix = " %"
+	_keimrate_spin.custom_minimum_size = Vector2(150.0, 34.0)
+	_keimrate_spin.size_flags_horizontal = Control.SIZE_FILL
+	_keimrate_spin.tooltip_text = "Wie viele Samen keimen (bei Steckzwiebeln, Knollen und Ablegern: wie viele anwachsen).\n" \
+		+ "Damit berechnet die Anbau-Übersicht, wie viele Pflanzen du vorziehen oder säen solltest."
+	_feld(keim, "Keimrate", _keimrate_spin)
+
+	var karte: PanelContainer = PanelContainer.new()
+	karte.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 1, 12, 10))
+	_abstand_ergebnis_lbl = GartenTheme.mache_label("", 14)
+	_abstand_ergebnis_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	karte.add_child(_abstand_ergebnis_lbl)
+	reiter.add_child(karte)
+
+	for spin: SpinBox in [_breite_spin, _wurzel_breite_spin]:
+		spin.value_changed.connect(_aktualisiere_abstand_ergebnis.unbind(1))
+	return reiter.get_parent() as ScrollContainer
+
+
+func _mache_wuchs_spin(min_wert: float, max_wert: float) -> SpinBox:
+	var spin: SpinBox = GartenTheme.mache_cm_spin(30.0, min_wert, max_wert, 1.0)
+	spin.custom_minimum_size = Vector2(150.0, 34.0)
+	spin.size_flags_horizontal = Control.SIZE_FILL
+	return spin
+
+
+## Zeigt den Pflanzabstand, der sich aus Blatt- und Wurzelbreite ergibt.
+func _aktualisiere_abstand_ergebnis() -> void:
+	var probe: PflanzeEintrag = PflanzeEintrag.new()
+	probe.wuchs_breite_cm = float(_breite_spin.value)
+	probe.wurzel_breite_cm = float(_wurzel_breite_spin.value)
+	var wurzeln: float = probe.wurzel_breite_cm
+	var blaetter: float = probe.wuchs_breite_cm * (1.0 - PflanzeEintrag.BLATT_UEBERLAPPUNG)
+	var grund: String = "die Wurzeln" if wurzeln >= blaetter else "die Blätter"
+	_abstand_ergebnis_lbl.text = "Pflanzabstand zur gleichen Sorte: %d cm (Mitte zu Mitte, bestimmt durch %s)" % [
+		int(roundf(probe.pflanzabstand_cm())), grund]
 
 
 func _mache_temperatur_spin() -> SpinBox:
@@ -489,7 +558,12 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_name_input.text = e.pflanzen_name
 	_familie_input.text = e.familie
 	_farbe_picker.color = e.farbe
-	_abstand_spin.value = e.abstand_cm
+	_hoehe_spin.value = e.wuchs_hoehe_cm
+	_breite_spin.value = e.wuchs_breite_cm
+	_wurzel_breite_spin.value = e.wurzel_breite_cm
+	_wurzel_tiefe_spin.value = e.wurzel_tiefe_cm
+	_keimrate_spin.value = roundf(e.keimrate * 100.0)
+	_aktualisiere_abstand_ergebnis()
 	_beschreibung_input.text = e.beschreibung
 
 	_licht_auswahl.selected = e.licht
@@ -670,7 +744,11 @@ func _on_speichern() -> void:
 	e.familie = _familie_input.text.strip_edges()
 	e.bild_pfad = _aktueller_bild_pfad
 	e.farbe = _farbe_picker.color
-	e.abstand_cm = float(_abstand_spin.value)
+	e.wuchs_hoehe_cm = float(_hoehe_spin.value)
+	e.wuchs_breite_cm = float(_breite_spin.value)
+	e.wurzel_breite_cm = float(_wurzel_breite_spin.value)
+	e.wurzel_tiefe_cm = float(_wurzel_tiefe_spin.value)
+	e.keimrate = float(_keimrate_spin.value) / 100.0
 	e.beschreibung = _beschreibung_input.text.strip_edges()
 	e.licht = _licht_auswahl.selected as PflanzeEintrag.Licht
 	e.wasserbedarf = _wasser_auswahl.selected as PflanzeEintrag.Wasser

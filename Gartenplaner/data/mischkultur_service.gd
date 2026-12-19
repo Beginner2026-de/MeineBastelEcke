@@ -8,6 +8,8 @@ const STATUS_NEUTRAL: String = "neutral"
 
 # Maximale Nachbarschafts-Entfernung im Beet (Mitte zu Mitte in cm)
 const STANDARD_NACHBAR_RADIUS_CM: float = 115.0
+## So viele cm darf eine Pflanze unter dem Mindestabstand stehen, bevor sie als "zu eng" gilt.
+const ZU_ENG_TOLERANZ_CM: float = 1.0
 
 
 ## Bewertung zweier Pflanzen nach der Beziehung in der Datenbank.
@@ -16,7 +18,7 @@ static func bewerte_paar(a: PflanzeEintrag, b: PflanzeEintrag, datenbank: Pflanz
 	if a == null or b == null:
 		return {"status": STATUS_NEUTRAL, "grund": "Pflanze nicht in der Datenbank."}
 	if a.id == b.id:
-		return {"status": STATUS_NEUTRAL, "grund": "Gleiche Sorte – auf ausreichenden Pflanzabstand (%d cm) achten." % int(roundf(a.abstand_cm))}
+		return {"status": STATUS_NEUTRAL, "grund": "Gleiche Sorte – auf ausreichenden Pflanzabstand (%d cm) achten." % int(roundf(a.pflanzabstand_cm()))}
 	var bez: PflanzenBeziehung = datenbank.beziehung(a.id, b.id)
 	if bez == null:
 		return {"status": STATUS_NEUTRAL, "grund": "Keine Beziehung in der Datenbank eingetragen."}
@@ -81,7 +83,7 @@ static func analysiere_beet_nachbarn(
 		var other_pos: Vector2 = other.get("pos", Vector2.ZERO) as Vector2
 		var dist_cm: float = ziel_pos.distance_to(other_pos)
 		var other_eintrag: PflanzeEintrag = datenbank.finde_nach_id(String(other.get("pflanze_id", "")))
-		var min_abstand: float = (ziel_eintrag.abstand_cm + (other_eintrag.abstand_cm if other_eintrag != null else 25.0)) * 0.5
+		var min_abstand: float = PflanzeEintrag.mindestabstand_cm(ziel_eintrag, other_eintrag) if other_eintrag != null else ziel_eintrag.pflanzabstand_cm()
 		var reichweite: float = maxf(STANDARD_NACHBAR_RADIUS_CM, min_abstand * 2.4)
 		if dist_cm > reichweite:
 			continue
@@ -89,7 +91,8 @@ static func analysiere_beet_nachbarn(
 		var bew: Dictionary = bewerte_paar(ziel_eintrag, other_eintrag, datenbank)
 		var st: String = String(bew.get("status", STATUS_NEUTRAL))
 		var grund: String = String(bew.get("grund", ""))
-		var eng: bool = dist_cm < (min_abstand * 0.78)
+		# Kleine Toleranz für Rundung und Fangraster
+		var eng: bool = dist_cm < min_abstand - ZU_ENG_TOLERANZ_CM
 		if eng:
 			zu_eng += 1
 			score_delta -= 12.0

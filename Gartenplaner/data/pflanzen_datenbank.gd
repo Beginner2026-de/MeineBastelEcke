@@ -8,7 +8,8 @@ extends Resource
 ## Version 1: alte Datei mit Freitext-Feldern und Nachbarlisten pro Pflanze.
 ## Version 2: strukturierte Felder und zentrale Beziehungen.
 ## Version 3: Feld "mehrjaehrig", 60 Standard-Pflanzen und Korrekturen.
-const AKTUELLE_VERSION: int = 3
+## Version 4: Wuchshöhe, Wuchsbreite, Wurzelbereich und Keimrate statt eines festen Pflanzabstands.
+const AKTUELLE_VERSION: int = 4
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []

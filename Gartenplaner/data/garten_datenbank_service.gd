@@ -178,246 +178,246 @@ static func erstelle_standard_datenbank() -> PflanzenDatenbank:
 static func _fuege_standard_pflanzen_hinzu(db: PflanzenDatenbank) -> void:
 	_p(db, "tomate", "Tomate", "Nachtschattengewächse", "Sonniger Starkzehrer mit rankendem Wuchs. Regelmäßig ausgeizen, von unten gießen und die Blätter möglichst trocken halten.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 20, 25, true)
-	_zeiten(db, [2, 3], [5], [7, 8, 9, 10], Color("#e04b3e"), 50.0)
+	_zeiten(db, [2, 3], [5], [7, 8, 9, 10], Color("#e04b3e"))
 
 	_p(db, "basilikum", "Basilikum", "Lippenblütler", "Aromatisches Küchenkraut für warme, windgeschützte Plätze. Triebspitzen regelmäßig ernten fördert buschigen Wuchs.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 18, 26, true)
-	_zeiten(db, [3, 4], [5, 6], [6, 7, 8, 9], Color("#59be64"), 25.0)
+	_zeiten(db, [3, 4], [5, 6], [6, 7, 8, 9], Color("#59be64"))
 
 	_p(db, "karotte", "Karotte", "Doldenblütler", "Mag lockere, steinfreie Erde ohne frischen Mist. Saatbett bis zur Keimung konstant feucht halten.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 15, 20, false)
-	_zeiten(db, [], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#f08529"), 15.0)
+	_zeiten(db, [], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#f08529"))
 
 	_p(db, "salat", "Kopfsalat", "Korbblütler", "Schnellwachsender Klassiker für Frühbeet und Hochbeet. Nicht zu tief setzen, damit das Herz frei bleibt.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 18, false)
-	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10], Color("#84d45b"), 30.0)
+	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10], Color("#84d45b"))
 
 	_p(db, "erdbeere", "Erdbeere", "Rosengewächse", "Mehrjährige Naschfrucht für sonnige Beete oder den Hochbeet-Rand. Strohmulch schützt die reifen Früchte vor Schmutz und Fäulnis.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 15, 22, false)
-	_zeiten(db, [1, 2], [3, 4, 7, 8], [6, 7, 8], Color("#e63d5f"), 30.0)
+	_zeiten(db, [1, 2], [3, 4, 7, 8], [6, 7, 8], Color("#e63d5f"))
 
 	_p(db, "zucchini", "Zucchini", "Kürbisgewächse", "Ertragreicher Starkzehrer mit großem Platzbedarf. Früchte am besten jung bei 15–20 cm Länge laufend abernten.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 18, 24, true)
-	_zeiten(db, [4], [5, 6], [7, 8, 9], Color("#409c5a"), 80.0)
+	_zeiten(db, [4], [5, 6], [7, 8, 9], Color("#409c5a"))
 
 	_p(db, "radieschen", "Radieschen", "Kreuzblütler", "Ideal als schnelle Lückenfüller zwischen langsamer wachsenden Kulturen. Gleichmäßig gießen, sonst werden sie scharf oder holzig.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 20, false)
-	_zeiten(db, [], [3, 4, 5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10], Color("#e04a7d"), 12.0)
+	_zeiten(db, [], [3, 4, 5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10], Color("#e04a7d"))
 
 	_p(db, "paprika", "Paprika", "Nachtschattengewächse", "Wärmeliebendes Fruchtgemüse für sonnige, geschützte Lagen oder das Gewächshaus. Die erste Blüte (Königsblüte) kann ausgebrochen werden.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 22, 28, true)
-	_zeiten(db, [2, 3], [5], [8, 9, 10], Color("#f0b526"), 45.0)
+	_zeiten(db, [2, 3], [5], [8, 9, 10], Color("#f0b526"))
 
 	_p(db, "zwiebel", "Zwiebel", "Lauchgewächse", "Luftiger, sonniger Platz sorgt dafür, dass das Laub rasch abtrocknet. Gegen Ende der Reifezeit nicht mehr gießen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
-	_zeiten(db, [2], [3, 4], [7, 8, 9], Color("#d99443"), 15.0)
+	_zeiten(db, [2], [3, 4], [7, 8, 9], Color("#d99443"))
 
 	_p(db, "knoblauch", "Knoblauch", "Lauchgewächse", "Sehr guter Gesundheitsschutz fürs ganze Beet. Staunässe unbedingt vermeiden, mag lockere, gut durchlässige Erde.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
-	_zeiten(db, [], [3, 10, 11], [6, 7, 8], Color("#c9b4cf"), 15.0)
+	_zeiten(db, [], [3, 10, 11], [6, 7, 8], Color("#c9b4cf"))
 
 	_p(db, "buschbohne", "Buschbohne", "Hülsenfrüchtler", "Wertvolle Leguminose: Bindet Stickstoff im Boden und düngt damit ihre Nachbarn. Erst in warmen Boden säen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 18, 25, true)
-	_zeiten(db, [4], [5, 6, 7], [7, 8, 9], Color("#50b059"), 35.0)
+	_zeiten(db, [4], [5, 6, 7], [7, 8, 9], Color("#50b059"))
 
 	_p(db, "gurke", "Gurke", "Kürbisgewächse", "Wärmeliebendes Fruchtgemüse mit hohem Wasserbedarf. Ideal mit lauwarmem Wasser direkt an der Wurzel gießen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 20, 28, true)
-	_zeiten(db, [4], [5], [7, 8, 9], Color("#3da65d"), 60.0)
+	_zeiten(db, [4], [5], [7, 8, 9], Color("#3da65d"))
 
 	_p(db, "ringelblume", "Ringelblume", "Korbblütler", "Die universelle Gesundheits- und Schutzpflanze für jedes Mischkultur-Beet. Lockt Schwebfliegen, Marienkäfer und Bienen an.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 26, false)
-	_zeiten(db, [3, 4], [4, 5, 6], [6, 7, 8, 9, 10], Color("#f59c24"), 25.0)
+	_zeiten(db, [3, 4], [4, 5, 6], [6, 7, 8, 9, 10], Color("#f59c24"))
 
 	_p(db, "spinat", "Spinat", "Fuchsschwanzgewächse", "Unkomplizierter Bodendecker mit kurzer Kulturdauer. Hinterlässt eine lockere, krümelige Bodenstruktur für Nachfolgekulturen.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 8, 18, false)
-	_zeiten(db, [], [3, 4, 5, 8, 9], [4, 5, 6, 9, 10, 11], Color("#3da35d"), 20.0)
+	_zeiten(db, [], [3, 4, 5, 8, 9], [4, 5, 6, 9, 10, 11], Color("#3da35d"))
 
 	_p(db, "kartoffel", "Kartoffel", "Nachtschattengewächse", "Starkzehrer für lockeren, tiefgründigen Boden. Im März vorkeimen, nach dem Austrieb regelmäßig anhäufeln.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 15, 20, true)
-	_zeiten(db, [3], [4, 5], [6, 7, 8, 9], Color("#c9a15a"), 35.0)
+	_zeiten(db, [3], [4, 5], [6, 7, 8, 9], Color("#c9a15a"))
 
 	_p(db, "fenchel", "Fenchel", "Doldenblütler", "Knollenfenchel braucht gleichmäßige Feuchte, sonst schießt er. Hemmt viele Nachbarn, steht am besten etwas abseits.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.MITTEL, 15, 22, true)
-	_zeiten(db, [3, 4], [5, 6, 7], [7, 8, 9, 10], Color("#b8d98a"), 30.0)
+	_zeiten(db, [3, 4], [5, 6, 7], [7, 8, 9, 10], Color("#b8d98a"))
 
 	_p(db, "petersilie", "Petersilie", "Doldenblütler", "Zweijähriges Küchenkraut, keimt langsam (bis 4 Wochen). Jedes Jahr an einen neuen Platz säen.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 22, false)
-	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10, 11], Color("#3fae4f"), 20.0)
+	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10, 11], Color("#3fae4f"))
 
 	_p(db, "sellerie", "Sellerie", "Doldenblütler", "Knollensellerie braucht nährstoffreichen, feuchten Boden und eine lange Kulturzeit. Flach pflanzen, die Knolle soll herausschauen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 15, 22, true)
-	_zeiten(db, [2, 3], [5], [9, 10, 11], Color("#a7c96b"), 40.0)
+	_zeiten(db, [2, 3], [5], [9, 10, 11], Color("#a7c96b"))
 
 	_p(db, "kohl", "Kohl", "Kreuzblütler", "Steht für Weißkohl, Rotkohl und Wirsing. Starkzehrer, mag kalkhaltigen Boden und gleichmäßige Feuchte.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 12, 20, false)
-	_zeiten(db, [3, 4], [4, 5, 6], [7, 8, 9, 10, 11], Color("#8fbf9f"), 50.0)
+	_zeiten(db, [3, 4], [4, 5, 6], [7, 8, 9, 10, 11], Color("#8fbf9f"))
 
 	_p(db, "erbse", "Erbse", "Hülsenfrüchtler", "Frühe Kultur für kühle Wochen. Bindet Stickstoff und braucht eine Rankhilfe. Nicht jedes Jahr am selben Platz anbauen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 18, false)
-	_zeiten(db, [], [3, 4, 5], [6, 7, 8], Color("#7cc45a"), 10.0)
+	_zeiten(db, [], [3, 4, 5], [6, 7, 8], Color("#7cc45a"))
 
 	_p(db, "salbei", "Salbei", "Lippenblütler", "Mehrjähriges Kraut für trockene, sonnige Plätze. Im Frühjahr zurückschneiden, Staunässe vermeiden.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 25, false)
-	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9, 10], Color("#8fa89a"), 40.0)
+	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9, 10], Color("#8fa89a"))
 
 	_p(db, "melisse", "Melisse", "Lippenblütler", "Mehrjährige Zitronenmelisse. Breitet sich stark aus und sät sich selbst aus, daher mit Abstand pflanzen.", true)
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 24, false)
-	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9], Color("#9ad06a"), 40.0)
+	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9], Color("#9ad06a"))
 
 	_p(db, "mangold", "Mangold", "Fuchsschwanzgewächse", "Robustes Blattgemüse. Die äußeren Blätter laufend ernten, dann wächst er bis in den Herbst nach.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 22, false)
-	_zeiten(db, [3], [4, 5, 6, 7], [6, 7, 8, 9, 10, 11], Color("#d94c6a"), 30.0)
+	_zeiten(db, [3], [4, 5, 6, 7], [6, 7, 8, 9, 10, 11], Color("#d94c6a"))
 
 	_p(db, "rote_bete", "Rote Bete", "Fuchsschwanzgewächse", "Anspruchslose Knolle für lockeren Boden. Nach dem Auflaufen auf 10 cm vereinzeln.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
-	_zeiten(db, [], [4, 5, 6, 7], [7, 8, 9, 10], Color("#9c2a4f"), 15.0)
+	_zeiten(db, [], [4, 5, 6, 7], [7, 8, 9, 10], Color("#9c2a4f"))
 
 
 	# --- Ab Version 3 ---
 
 	_p(db, "stangenbohne", "Stangenbohne", "Hülsenfrüchtler", "Rankt an Stangen bis 3 m hoch und trägt lange. Erst in warmen Boden säen, bei Trockenheit während der Blüte gießen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 18, 25, true)
-	_zeiten(db, [4], [5, 6], [7, 8, 9], Color("#3f9c47"), 40.0)
+	_zeiten(db, [4], [5, 6], [7, 8, 9], Color("#3f9c47"))
 
 	_p(db, "dicke_bohne", "Dicke Bohne", "Hülsenfrüchtler", "Robuste Puffbohne für kühle Wochen, verträgt leichten Frost. Triebspitzen nach der Blüte ausbrechen, das hält Blattläuse fern.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 18, false)
-	_zeiten(db, [], [2, 3, 4], [6, 7], Color("#6fa35a"), 20.0)
+	_zeiten(db, [], [2, 3, 4], [6, 7], Color("#6fa35a"))
 
 	_p(db, "porree", "Porree", "Lauchgewächse", "Lauch tief in Pflanzlöcher setzen und anhäufeln, dann bleibt der Schaft lang und weiß. Winterporree kann bis ins Frühjahr stehen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 12, 22, false)
-	_zeiten(db, [2, 3, 4], [5, 6, 7], [1, 2, 3, 8, 9, 10, 11, 12], Color("#7cbf6a"), 15.0)
+	_zeiten(db, [2, 3, 4], [5, 6, 7], [1, 2, 3, 8, 9, 10, 11, 12], Color("#7cbf6a"))
 
 	_p(db, "kohlrabi", "Kohlrabi", "Kreuzblütler", "Schnelles Kohlgemüse. Gleichmäßig feucht halten, sonst platzen die Knollen. Nicht zu tief pflanzen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 12, 20, false)
-	_zeiten(db, [2, 3, 4], [4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10], Color("#a8d08d"), 25.0)
+	_zeiten(db, [2, 3, 4], [4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10], Color("#a8d08d"))
 
 	_p(db, "brokkoli", "Brokkoli", "Kreuzblütler", "Den Hauptkopf ernten, solange die Knospen geschlossen sind. Danach wachsen kleinere Seitentriebe nach.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 12, 20, false)
-	_zeiten(db, [3, 4, 5], [4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#3f8f5a"), 45.0)
+	_zeiten(db, [3, 4, 5], [4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#3f8f5a"))
 
 	_p(db, "blumenkohl", "Blumenkohl", "Kreuzblütler", "Anspruchsvoller Starkzehrer. Die Blume mit eingeknickten Blättern vor Sonne schützen, dann bleibt sie weiß.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 12, 20, false)
-	_zeiten(db, [2, 3, 4], [4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#e9e4cc"), 50.0)
+	_zeiten(db, [2, 3, 4], [4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#e9e4cc"))
 
 	_p(db, "rosenkohl", "Rosenkohl", "Kreuzblütler", "Lange Kulturzeit. Die Röschen werden nach dem ersten Frost milder und süßer. Ernte von unten nach oben.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 10, 18, false)
-	_zeiten(db, [3, 4], [5, 6], [1, 2, 10, 11, 12], Color("#6f9e5a"), 50.0)
+	_zeiten(db, [3, 4], [5, 6], [1, 2, 10, 11, 12], Color("#6f9e5a"))
 
 	_p(db, "gruenkohl", "Grünkohl", "Kreuzblütler", "Winterhartes Blattgemüse. Erst nach Frost ernten, dann schmeckt er süßer. Die Blätter von unten nach oben pflücken.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 8, 18, false)
-	_zeiten(db, [4, 5], [5, 6, 7], [1, 2, 3, 11, 12], Color("#2f6e4a"), 45.0)
+	_zeiten(db, [4, 5], [5, 6, 7], [1, 2, 3, 11, 12], Color("#2f6e4a"))
 
 	_p(db, "chinakohl", "Chinakohl", "Kreuzblütler", "Herbstkultur: erst ab Juli säen, sonst schießt er. Gleichmäßig feucht halten.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.MITTEL, 12, 20, false)
-	_zeiten(db, [6, 7], [7, 8], [9, 10, 11], Color("#cfe3a6"), 35.0)
+	_zeiten(db, [6, 7], [7, 8], [9, 10, 11], Color("#cfe3a6"))
 
 	_p(db, "kuerbis", "Kürbis", "Kürbisgewächse", "Starkzehrer mit sehr großem Platzbedarf, gern auf dem Kompost. Reife Kürbisse klingen hohl und haben einen verholzten Stiel.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 18, 28, true)
-	_zeiten(db, [4, 5], [5, 6], [8, 9, 10], Color("#e8822a"), 120.0)
+	_zeiten(db, [4, 5], [5, 6], [8, 9, 10], Color("#e8822a"))
 
 	_p(db, "feldsalat", "Feldsalat", "Baldriangewächse", "Winterharter Salat für die kalte Jahreszeit. Ideal als Nachkultur auf abgeernteten Beeten.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 5, 15, false)
-	_zeiten(db, [], [8, 9, 10], [1, 2, 3, 10, 11, 12], Color("#5fae45"), 10.0)
+	_zeiten(db, [], [8, 9, 10], [1, 2, 3, 10, 11, 12], Color("#5fae45"))
 
 	_p(db, "rucola", "Rucola", "Kreuzblütler", "Würzige Rauke, wächst sehr schnell. Im Hochsommer schießt sie leicht, dann im Halbschatten säen.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 20, false)
-	_zeiten(db, [], [3, 4, 5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10], Color("#6ba84a"), 15.0)
+	_zeiten(db, [], [3, 4, 5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10], Color("#6ba84a"))
 
 	_p(db, "pastinake", "Pastinake", "Doldenblütler", "Wurzelgemüse mit langer Kulturzeit, keimt langsam. Kann den Winter über im Boden bleiben und nach Bedarf geerntet werden.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 20, false)
-	_zeiten(db, [], [3, 4, 5], [1, 2, 3, 9, 10, 11, 12], Color("#eadfb4"), 15.0)
+	_zeiten(db, [], [3, 4, 5], [1, 2, 3, 9, 10, 11, 12], Color("#eadfb4"))
 
 	_p(db, "rettich", "Rettich", "Kreuzblütler", "Gleichmäßig gießen, sonst wird er holzig und scharf. Sommerrettich schnell, Winterrettich ab Juli säen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 20, false)
-	_zeiten(db, [], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10, 11], Color("#f0f0f0"), 20.0)
+	_zeiten(db, [], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10, 11], Color("#f0f0f0"))
 
 	_p(db, "mais", "Zuckermais", "Süßgräser", "Im Block statt in einer Reihe pflanzen, damit der Wind die Kolben gut bestäubt. Erntereif, wenn die Fäden braun sind.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 18, 28, true)
-	_zeiten(db, [4, 5], [5, 6], [8, 9, 10], Color("#f2c83a"), 35.0)
+	_zeiten(db, [4, 5], [5, 6], [8, 9, 10], Color("#f2c83a"))
 
 	_p(db, "aubergine", "Aubergine", "Nachtschattengewächse", "Sehr wärmebedürftig, am besten im Gewächshaus oder an einer warmen Südwand. Früchte ernten, solange die Schale glänzt.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 22, 30, true)
-	_zeiten(db, [2, 3], [5, 6], [7, 8, 9, 10], Color("#6a3c8a"), 50.0)
+	_zeiten(db, [2, 3], [5, 6], [7, 8, 9, 10], Color("#6a3c8a"))
 
 	_p(db, "endivie", "Endivie", "Korbblütler", "Herbstsalat mit leicht bitterem Geschmack. Verträgt leichten Frost, die Herzen kurz vor der Ernte zusammenbinden.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 20, false)
-	_zeiten(db, [6, 7], [7, 8], [9, 10, 11], Color("#b9d66a"), 30.0)
+	_zeiten(db, [6, 7], [7, 8], [9, 10, 11], Color("#b9d66a"))
 
 	_p(db, "schwarzwurzel", "Schwarzwurzel", "Korbblütler", "„Winterspargel“: tiefe, lange Wurzeln, braucht tiefgründigen, steinfreien Boden. Ernte ab Oktober über den Winter.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 20, false)
-	_zeiten(db, [], [3, 4], [1, 2, 3, 10, 11, 12], Color("#3a3030"), 10.0)
+	_zeiten(db, [], [3, 4], [1, 2, 3, 10, 11, 12], Color("#3a3030"))
 
 	_p(db, "meerrettich", "Meerrettich", "Kreuzblütler", "Mehrjährig und sehr wuchsfreudig. Am besten in einen eigenen Bereich oder einen eingegrabenen Eimer setzen, sonst wuchert er.", true)
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 10, 22, false)
-	_zeiten(db, [], [3, 4], [10, 11, 12], Color("#d9c79a"), 50.0)
+	_zeiten(db, [], [3, 4], [10, 11, 12], Color("#d9c79a"))
 
 	_p(db, "rhabarber", "Rhabarber", "Knöterichgewächse", "Mehrjährige Staude, bleibt rund 10 Jahre am Platz. Im ersten Jahr nicht ernten und nach dem Johannistag (24. Juni) nicht mehr.", true)
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 10, 22, false)
-	_zeiten(db, [], [3, 4, 9, 10], [4, 5, 6], Color("#c8364a"), 100.0)
+	_zeiten(db, [], [3, 4, 9, 10], [4, 5, 6], Color("#c8364a"))
 
 	_p(db, "spargel", "Spargel", "Spargelgewächse", "Mehrjährige Dauerkultur, Ernte erst ab dem dritten Jahr. Grünspargel ist einfacher als Bleichspargel, der angehäufelt wird.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 15, 25, false)
-	_zeiten(db, [], [4, 5], [4, 5, 6], Color("#a6c46a"), 40.0)
+	_zeiten(db, [], [4, 5], [4, 5, 6], Color("#a6c46a"))
 
 	_p(db, "schnittlauch", "Schnittlauch", "Lauchgewächse", "Mehrjähriges Kraut, treibt jedes Frühjahr neu aus. Regelmäßig schneiden, alle paar Jahre teilen.", true)
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 22, false)
-	_zeiten(db, [2, 3], [3, 4, 5], [3, 4, 5, 6, 7, 8, 9, 10], Color("#6db85c"), 20.0)
+	_zeiten(db, [2, 3], [3, 4, 5], [3, 4, 5, 6, 7, 8, 9, 10], Color("#6db85c"))
 
 	_p(db, "dill", "Dill", "Doldenblütler", "Direkt ins Beet säen, er verträgt das Umpflanzen schlecht. Mehrmals im Abstand von einigen Wochen nachsäen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 24, false)
-	_zeiten(db, [], [4, 5, 6, 7], [6, 7, 8, 9], Color("#c8c94a"), 20.0)
+	_zeiten(db, [], [4, 5, 6, 7], [6, 7, 8, 9], Color("#c8c94a"))
 
 	_p(db, "thymian", "Thymian", "Lippenblütler", "Mehrjähriger Halbstrauch für sonnige, trockene und magere Plätze. Nach der Blüte zurückschneiden.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 28, false)
-	_zeiten(db, [3, 4], [5], [5, 6, 7, 8, 9, 10], Color("#8aa06a"), 25.0)
+	_zeiten(db, [3, 4], [5], [5, 6, 7, 8, 9, 10], Color("#8aa06a"))
 
 	_p(db, "rosmarin", "Rosmarin", "Lippenblütler", "Mediterraner Strauch, in rauen Lagen nicht sicher winterhart. Im Topf hell und kühl überwintern.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 30, true)
-	_zeiten(db, [3], [5], [4, 5, 6, 7, 8, 9, 10], Color("#6e8c7a"), 50.0)
+	_zeiten(db, [3], [5], [4, 5, 6, 7, 8, 9, 10], Color("#6e8c7a"))
 
 	_p(db, "oregano", "Oregano", "Lippenblütler", "Mehrjähriges Kraut (Dost), am aromatischsten auf magerem, trockenem Boden. Zur Blüte ernten.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 28, false)
-	_zeiten(db, [3, 4], [5], [6, 7, 8, 9], Color("#7fa65a"), 30.0)
+	_zeiten(db, [3, 4], [5], [6, 7, 8, 9], Color("#7fa65a"))
 
 	_p(db, "minze", "Minze", "Lippenblütler", "Mehrjährig und stark wuchernd. Mit einer Wurzelsperre oder im Topf pflanzen.", true)
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.MITTEL, 12, 25, false)
-	_zeiten(db, [3], [4, 5], [5, 6, 7, 8, 9], Color("#4cbf7a"), 40.0)
+	_zeiten(db, [3], [4, 5], [5, 6, 7, 8, 9], Color("#4cbf7a"))
 
 	_p(db, "koriander", "Koriander", "Doldenblütler", "Blätter und Samen sind essbar. Schießt bei Hitze schnell, daher alle paar Wochen nachsäen.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 22, false)
-	_zeiten(db, [], [4, 5, 6, 7, 8], [5, 6, 7, 8, 9], Color("#7ec85a"), 15.0)
+	_zeiten(db, [], [4, 5, 6, 7, 8], [5, 6, 7, 8, 9], Color("#7ec85a"))
 
 	_p(db, "bohnenkraut", "Bohnenkraut", "Lippenblütler", "Einjähriges Sommerbohnenkraut, der klassische Partner der Bohnen im Beet und im Kochtopf.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 25, true)
-	_zeiten(db, [3, 4], [5], [6, 7, 8, 9], Color("#8fae6a"), 25.0)
+	_zeiten(db, [3, 4], [5], [6, 7, 8, 9], Color("#8fae6a"))
 
 	_p(db, "kerbel", "Kerbel", "Doldenblütler", "Zartes Frühjahrs- und Herbstkraut mit Anisaroma. Im Sommer schießt er schnell, dann im Halbschatten säen.")
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 8, 18, false)
-	_zeiten(db, [], [3, 4, 5, 8, 9], [4, 5, 6, 9, 10], Color("#9ad48a"), 15.0)
+	_zeiten(db, [], [3, 4, 5, 8, 9], [4, 5, 6, 9, 10], Color("#9ad48a"))
 
 	_p(db, "liebstoeckel", "Liebstöckel", "Doldenblütler", "„Maggikraut“: mehrjährig und bis 2 m hoch. Eine Pflanze reicht für die ganze Familie, am besten am Beetrand.", true)
 	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 10, 22, false)
-	_zeiten(db, [3, 4], [5], [5, 6, 7, 8, 9, 10], Color("#5c9e4a"), 60.0)
+	_zeiten(db, [3, 4], [5], [5, 6, 7, 8, 9, 10], Color("#5c9e4a"))
 
 	_p(db, "borretsch", "Borretsch", "Raublattgewächse", "Gurkenkraut mit blauen, essbaren Blüten. Bienenmagnet, sät sich gern selbst aus.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 12, 25, false)
-	_zeiten(db, [], [4, 5, 6], [6, 7, 8, 9], Color("#4f7fd9"), 40.0)
+	_zeiten(db, [], [4, 5, 6], [6, 7, 8, 9], Color("#4f7fd9"))
 
 	_p(db, "lavendel", "Lavendel", "Lippenblütler", "Mehrjähriger Halbstrauch für sonnige, trockene Plätze. Nach der Blüte und im Frühjahr zurückschneiden, nicht ins alte Holz.", true)
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 30, false)
-	_zeiten(db, [2, 3], [5], [6, 7, 8], Color("#9b7fd1"), 40.0)
+	_zeiten(db, [2, 3], [5], [6, 7, 8], Color("#9b7fd1"))
 
 	_p(db, "tagetes", "Tagetes", "Korbblütler", "Studentenblume: Ihre Wurzeln vertreiben Nematoden. Achtung, Schnecken lieben junge Pflanzen.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 28, true)
-	_zeiten(db, [3, 4], [5], [6, 7, 8, 9, 10], Color("#f28a1e"), 25.0)
+	_zeiten(db, [3, 4], [5], [6, 7, 8, 9, 10], Color("#f28a1e"))
 
 	_p(db, "kapuzinerkresse", "Kapuzinerkresse", "Kapuzinerkressengewächse", "Blüten und Blätter sind essbar. Zieht Blattläuse auf sich und lenkt sie so vom Gemüse ab.")
 	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 25, true)
-	_zeiten(db, [4], [5, 6], [6, 7, 8, 9, 10], Color("#f2701e"), 40.0)
+	_zeiten(db, [4], [5, 6], [6, 7, 8, 9, 10], Color("#f2701e"))
 
 	_p(db, "sonnenblume", "Sonnenblume", "Korbblütler", "Starkzehrer mit hohem Wasserbedarf. Spendet Schatten und Windschutz, die Kerne sind Vogelfutter.")
 	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 15, 28, true)
-	_zeiten(db, [4], [4, 5], [8, 9], Color("#f5c518"), 50.0)
+	_zeiten(db, [4], [4, 5], [8, 9], Color("#f5c518"))
 
 
 static func _fuege_standard_beziehungen_hinzu(db: PflanzenDatenbank) -> void:
@@ -816,13 +816,15 @@ static func _standort(
 	e.frostempfindlich = frost
 
 
-static func _zeiten(db: PflanzenDatenbank, vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], p_farbe: Color, abstand: float) -> void:
+static func _zeiten(db: PflanzenDatenbank, vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], p_farbe: Color) -> void:
 	var e: PflanzeEintrag = db.eintraege.back()
 	e.vorzucht_monate = vorzucht
 	e.aussaat_monate = aussaat
 	e.ernte_monate = ernte
 	e.farbe = p_farbe
-	e.abstand_cm = abstand
+	# Wuchs, Wurzeln und Keimrate stehen gesammelt in PflanzenWuchsDaten
+	if not PflanzenWuchsDaten.wende_an(e):
+		Loggie.warn("Keine Wuchsdaten für Standard-Pflanze: ", e.id)
 
 
 static func _b(db: PflanzenDatenbank, id_1: String, id_2: String, art: PflanzenBeziehung.Art, grund: String) -> void:

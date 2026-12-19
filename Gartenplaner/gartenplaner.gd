@@ -38,6 +38,8 @@ var _toast_lbl: Label
 var _toast_rest: float = 0.0
 ## Lade-Fenster, das beim Start nach dem Speicherstand fragt.
 var _start_popup: POPUP_ZUM_LADEN = null
+## Positionen vor dem letzten automatischen Sortieren: {"beet_id": String, "positionen": {instanz_id: Vector2}}
+var _sortier_backup: Dictionary = {}
 
 
 func _ready() -> void:
@@ -183,6 +185,7 @@ func _verbinde_signale() -> void:
 	_kopfleiste.raster_umgeschaltet.connect(_on_raster_umgeschaltet)
 	_kopfleiste.masse_umgeschaltet.connect(_on_masse_umgeschaltet)
 	_kopfleiste.datenbank_gedrueckt.connect(_oeffne_datenbank.bind(""))
+	_kopfleiste.uebersicht_gedrueckt.connect(_oeffne_uebersicht)
 	_kopfleiste.neu_gedrueckt.connect(_oeffne_neu_dialog)
 	_kopfleiste.laden_gedrueckt.connect(_oeffne_laden)
 	_kopfleiste.speichern_gedrueckt.connect(_oeffne_speichern)
@@ -211,8 +214,11 @@ func _aktualisiere_linke_leiste() -> void:
 	if _canvas.ist_beet_modus():
 		var palette: BeetPalette = BeetPalette.new()
 		_links.add_child(palette)
-		palette.zeige(_canvas.finde_objekt(_canvas.aktives_beet_id), _datenbank, _canvas)
+		var kann_rueckgaengig: bool = String(_sortier_backup.get("beet_id", "")) == _canvas.aktives_beet_id
+		palette.zeige(_canvas.finde_objekt(_canvas.aktives_beet_id), _datenbank, _canvas, kann_rueckgaengig)
 		palette.beet_verlassen.connect(_canvas.verlasse_beet_modus.bind(true))
+		palette.sortieren_gedrueckt.connect(_sortiere_beet)
+		palette.sortieren_rueckgaengig.connect(_sortieren_rueckgaengig)
 		palette.abstaende_umgeschaltet.connect(_schalte_abstaende)
 		palette.werkzeug_gewaehlt.connect(_on_werkzeug_gewaehlt)
 		palette.datenbank_gedrueckt.connect(_oeffne_datenbank.bind(""))
@@ -452,7 +458,58 @@ func _entferne_pflanze(beet_id: String, instanz_id: String) -> void:
 	_canvas.waehle_pflanze("")
 
 
+## Ordnet die Pflanzen des offenen Beets mit BeetSortierer neu an.
+func _sortiere_beet() -> void:
+	var beet: Dictionary = _canvas.finde_objekt(_canvas.aktives_beet_id)
+	var liste: Array = beet.get("pflanzen", [])
+	if liste.is_empty():
+		return
+	var vorher: Dictionary = {}
+	for item: Variant in liste:
+		var pflanze: Dictionary = item as Dictionary
+		vorher[String(pflanze.get("instanz_id", ""))] = pflanze.get("pos", Vector2.ZERO)
+
+	var ergebnis: Dictionary = BeetSortierer.sortiere(beet, _datenbank)
+	var positionen: Dictionary = ergebnis["positionen"]
+	for item: Variant in liste:
+		var pflanze: Dictionary = item as Dictionary
+		var inst_id: String = String(pflanze.get("instanz_id", ""))
+		if positionen.has(inst_id):
+			pflanze["pos"] = positionen[inst_id]
+	_sortier_backup = {"beet_id": String(beet.get("id", "")), "positionen": vorher}
+
+	var nicht_platziert: int = (ergebnis["nicht_platziert"] as Array).size()
+	var text: String = ""
+	if nicht_platziert > 0:
+		text = "Beet sortiert: %d von %d Pflanzen passen nicht ohne Überlappung (rot markiert)" % [nicht_platziert, liste.size()]
+	else:
+		text = "Beet sortiert: alle %d Pflanzen passen" % liste.size()
+	if int(ergebnis["gute_paare"]) > 0:
+		text += "  ·  %d gute Nachbarschaften" % int(ergebnis["gute_paare"])
+	if int(ergebnis["schlechte_paare"]) > 0:
+		text += "  ·  %d ungünstige ließen sich nicht trennen" % int(ergebnis["schlechte_paare"])
+	Loggie.info(text)
+	_zeige_toast(text)
+	_canvas.queue_redraw()
+	_aktualisiere_leisten()
+
+
+func _sortieren_rueckgaengig() -> void:
+	var beet: Dictionary = _canvas.finde_objekt(String(_sortier_backup.get("beet_id", "")))
+	var vorher: Dictionary = _sortier_backup.get("positionen", {})
+	for item: Variant in beet.get("pflanzen", []):
+		var pflanze: Dictionary = item as Dictionary
+		var inst_id: String = String(pflanze.get("instanz_id", ""))
+		if vorher.has(inst_id):
+			pflanze["pos"] = vorher[inst_id]
+	_sortier_backup = {}
+	_zeige_toast("Sortieren rückgängig gemacht")
+	_canvas.queue_redraw()
+	_aktualisiere_leisten()
+
+
 func _setze_plan(neuer_plan: GartenPlan) -> void:
+	_sortier_backup = {}
 	_plan = neuer_plan
 	_kopfleiste.zeige_plan(_plan)
 	_canvas.setze_plan(_plan)
@@ -469,6 +526,13 @@ func _oeffne_datenbank(vorauswahl_id: String) -> void:
 	if not vorauswahl_id.is_empty():
 		dialog.oeffne_mit_pflanze(vorauswahl_id)
 	dialog.datenbank_geaendert.connect(_on_datenbank_geaendert)
+
+
+func _oeffne_uebersicht() -> void:
+	var dialog: AnbauUebersichtDialog = AnbauUebersichtDialog.new()
+	dialog.plan = _plan
+	dialog.datenbank = _datenbank
+	add_child(dialog)
 
 
 func _on_datenbank_geaendert() -> void:

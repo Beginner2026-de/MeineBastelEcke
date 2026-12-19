@@ -48,6 +48,9 @@ var zeige_raster: bool = true
 var zeige_masse: bool = true
 var zeige_abstaende: bool = true
 
+## Pflanzen im offenen Beet, die eine Abstandsregel verletzen (instanz_id -> true). Wird beim Zeichnen ermittelt.
+var _konflikte: Dictionary = {}
+
 # Kamera
 var _cam_center: Vector2 = Vector2(400.0, 300.0)
 var _cam_zoom: float = 1.15
@@ -267,7 +270,7 @@ func _pflanze_eintrag(pflanze: Dictionary) -> PflanzeEintrag:
 static func _symbol_radius_cm(eintrag: PflanzeEintrag) -> float:
 	if eintrag == null:
 		return 10.0
-	return clampf(eintrag.abstand_cm * 0.30, 8.0, 15.0)
+	return clampf(eintrag.pflanzabstand_cm() * 0.30, 4.0, 15.0)
 
 
 # =====================================================================
@@ -655,6 +658,7 @@ func _draw() -> void:
 	var analyse: Dictionary = {}
 	if not beet.is_empty():
 		analyse = MischkulturService.analysiere_beet_nachbarn(beet, ausgewaehlte_pflanze_instanz_id, datenbank)
+		_konflikte = BeetSortierer.finde_konflikte(beet, datenbank)
 		_zeichne_beet_fokus(beet)
 		_zeichne_beet_pflanzen(beet, analyse)
 		_zeichne_pflanz_vorschau(beet)
@@ -788,17 +792,16 @@ func _zeichne_beet_pflanzen(beet: Dictionary, analyse: Dictionary) -> void:
 	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 	var liste: Array = beet.get("pflanzen", [])
 
-	# 1. Abstandskreise
+	# 1. Blattkreise (ausgewachsen) und Hauptwurzelbereiche
 	if zeige_abstaende:
 		for item: Variant in liste:
 			var pflanze: Dictionary = item as Dictionary
 			var eintrag: PflanzeEintrag = _pflanze_eintrag(pflanze)
-			var farbe: Color = eintrag.farbe if eintrag != null else GartenTheme.akzent()
-			var radius: float = eintrag.abstand_cm * 0.5 if eintrag != null else 15.0
-			var sel: bool = String(pflanze.get("instanz_id", "")) == ausgewaehlte_pflanze_instanz_id
+			if eintrag == null:
+				continue
+			var inst_id: String = String(pflanze.get("instanz_id", ""))
 			var mitte: Vector2 = beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2)
-			draw_circle(mitte, radius, Color(farbe, 0.16 if sel else 0.08))
-			draw_arc(mitte, radius, 0.0, TAU, 40, Color(farbe, 0.65 if sel else 0.30), _px(1.8 if sel else 1.1))
+			_zeichne_wuchs_kreise(eintrag, mitte, inst_id == ausgewaehlte_pflanze_instanz_id, _konflikte.has(inst_id))
 
 	# 2. Mischkultur-Linien von der ausgewählten Pflanze zu guten/schlechten Nachbarn
 	var ziel: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
@@ -850,6 +853,33 @@ func _zeichne_pflanzen_symbol(pflanze: Dictionary, mitte: Vector2, alpha: float,
 		draw_arc(mitte, radius + 2.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.82), _px(1.8))
 	else:
 		draw_arc(mitte, radius, 0.0, TAU, 32, Color(farbe, 0.8), _px(1.2))
+	# Zu eng: roter Ring, auch wenn die Abstandskreise ausgeblendet sind
+	if _konflikte.has(inst_id):
+		draw_arc(mitte, radius + 2.4, 0.0, TAU, 36, GartenTheme.AKZENT_GEFAHR, _px(2.6))
+
+
+## Blattkreis (gefüllt, Durchmesser ausgewachsen) und Hauptwurzelbereich (gestrichelt).
+## Bei verletzten Abständen werden beide rot.
+func _zeichne_wuchs_kreise(eintrag: PflanzeEintrag, mitte: Vector2, hervorheben: bool, konflikt: bool) -> void:
+	var farbe: Color = GartenTheme.AKZENT_GEFAHR if konflikt else eintrag.farbe
+	var blatt_r: float = eintrag.wuchs_breite_cm * 0.5
+	var wurzel_r: float = eintrag.wurzel_breite_cm * 0.5
+	draw_circle(mitte, blatt_r, Color(farbe, 0.18 if hervorheben or konflikt else 0.09))
+	draw_arc(mitte, blatt_r, 0.0, TAU, 48, Color(farbe, 0.70 if hervorheben or konflikt else 0.35), _px(1.8 if hervorheben else 1.1))
+	_zeichne_gestrichelter_kreis(mitte, wurzel_r, Color(farbe.darkened(0.35), 0.85 if hervorheben or konflikt else 0.55), _px(1.4 if hervorheben else 1.0))
+
+
+func _zeichne_gestrichelter_kreis(mitte: Vector2, radius: float, farbe: Color, breite: float) -> void:
+	if radius <= 0.5:
+		return
+	# Strichlänge auf dem Bildschirm etwa gleich, egal wie weit gezoomt ist
+	var strich_px: float = 6.0
+	var umfang_px: float = TAU * radius * _cam_zoom
+	var striche: int = clampi(int(umfang_px / (strich_px * 2.0)), 6, 64)
+	var schritt: float = TAU / float(striche)
+	for i: int in range(striche):
+		var start: float = float(i) * schritt
+		draw_arc(mitte, radius, start, start + schritt * 0.55, 6, farbe, breite)
 
 
 func _zeichne_pflanz_vorschau(beet: Dictionary) -> void:
@@ -861,8 +891,7 @@ func _zeichne_pflanz_vorschau(beet: Dictionary) -> void:
 	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 	var mitte: Vector2 = beet_pos + _klemme_ins_beet(beet, _fang_vec(_maus_welt - beet_pos))
 	var radius: float = _symbol_radius_cm(eintrag)
-	draw_circle(mitte, eintrag.abstand_cm * 0.5, Color(eintrag.farbe, 0.14))
-	draw_arc(mitte, eintrag.abstand_cm * 0.5, 0.0, TAU, 36, Color(eintrag.farbe, 0.65), _px(1.4))
+	_zeichne_wuchs_kreise(eintrag, mitte, true, false)
 	var bild: Texture2D = GartenDatenbankService.lade_runde_textur(eintrag.bild_pfad)
 	if bild != null:
 		draw_texture_rect(bild, Rect2(mitte - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1.0, 1.0, 1.0, 0.72))
@@ -888,6 +917,11 @@ func _zeichne_anfangsbuchstabe(eintrag: PflanzeEintrag, mitte: Vector2, radius: 
 # =====================================================================
 #  ZEICHNEN – Bildschirm (Texte, Maße, Griffe)
 # =====================================================================
+
+## Breite der Namens-Pille in Pixeln (wie in _zeichne_pille mit Schriftgröße 11).
+func _name_breite_px(text: String) -> float:
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 18.0
+
 
 ## Text in einer abgerundeten "Pille", zentriert auf mitte.
 func _zeichne_pille(text: String, mitte: Vector2, schrift: int, hintergrund: Color, rand: Color, text_farbe: Color) -> void:
@@ -944,8 +978,13 @@ func _zeichne_pflanzen_beschriftung(beet: Dictionary, analyse: Dictionary) -> vo
 			continue
 		var mitte: Vector2 = welt_zu_bildschirm(beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2))
 		var radius_px: float = _symbol_radius_cm(eintrag) * _cam_zoom
-		_zeichne_pille(eintrag.pflanzen_name, mitte + Vector2(0.0, radius_px + 11.0), 11, Color(0.06, 0.09, 0.08, 0.84), Color(eintrag.farbe, 0.55), Color("#f2f7f4"))
-		if String(pflanze.get("instanz_id", "")) == ausgewaehlte_pflanze_instanz_id:
+		var inst_id: String = String(pflanze.get("instanz_id", ""))
+		var hervorgehoben: bool = inst_id == ausgewaehlte_pflanze_instanz_id or inst_id == _hover_pflanze_id
+		# Bei dicht stehenden kleinen Pflanzen würden sich die Namen überdecken:
+		# dann nur beim Drüberfahren oder für die ausgewählte Pflanze zeigen.
+		if hervorgehoben or eintrag.pflanzabstand_cm() * _cam_zoom >= _name_breite_px(eintrag.pflanzen_name):
+			_zeichne_pille(eintrag.pflanzen_name, mitte + Vector2(0.0, radius_px + 11.0), 11, Color(0.06, 0.09, 0.08, 0.84), Color(eintrag.farbe, 0.55), Color("#f2f7f4"))
+		if inst_id == ausgewaehlte_pflanze_instanz_id:
 			var text: String = "%d%% · %s" % [int(analyse.get("score", 50)), String(analyse.get("label", "Neutral"))]
 			_zeichne_info_pille(text, mitte - Vector2(0.0, radius_px + 18.0), 11, GartenTheme.status_farbe(String(analyse.get("status", ""))))
 
