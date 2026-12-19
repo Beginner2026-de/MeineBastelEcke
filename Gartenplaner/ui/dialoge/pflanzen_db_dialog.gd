@@ -44,6 +44,7 @@ var _naehrstoff_auswahl: OptionButton
 var _temp_min_spin: SpinBox
 var _temp_max_spin: SpinBox
 var _frost_check: CheckBox
+var _mehrjaehrig_check: CheckBox
 
 # Reiter "Zeiten": Reihe -> Array der 12 Monatsknöpfe
 var _monat_knoepfe: Dictionary = {}
@@ -282,6 +283,11 @@ func _baue_reiter_standort() -> ScrollContainer:
 	_frost_check.text = "Frostempfindlich (erst nach den Eisheiligen ins Freie)"
 	_frost_check.add_theme_color_override("font_color", GartenTheme.text_primaer())
 	reiter.add_child(_frost_check)
+
+	_mehrjaehrig_check = CheckBox.new()
+	_mehrjaehrig_check.text = "Mehrjährig (bleibt mehrere Jahre am selben Platz)"
+	_mehrjaehrig_check.add_theme_color_override("font_color", GartenTheme.text_primaer())
+	reiter.add_child(_mehrjaehrig_check)
 	return reiter.get_parent() as ScrollContainer
 
 
@@ -295,7 +301,7 @@ func _mache_temperatur_spin() -> SpinBox:
 
 func _baue_reiter_zeiten() -> ScrollContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Zeiten")
-	reiter.add_child(GartenTheme.mache_hinweis("Monate anklicken, in denen vorgezogen, gesät oder geerntet wird."))
+	reiter.add_child(GartenTheme.mache_hinweis("Monate anklicken, in denen vorgezogen, ins Beet gesät bzw. gepflanzt oder geerntet wird."))
 
 	var raster: GridContainer = GridContainer.new()
 	raster.columns = 13
@@ -492,6 +498,7 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_temp_min_spin.value = e.temperatur_min
 	_temp_max_spin.value = e.temperatur_max
 	_frost_check.button_pressed = e.frostempfindlich
+	_mehrjaehrig_check.button_pressed = e.mehrjaehrig
 
 	_setze_monate("vorzucht", e.vorzucht_monate)
 	_setze_monate("aussaat", e.aussaat_monate)
@@ -671,6 +678,7 @@ func _on_speichern() -> void:
 	e.temperatur_min = int(_temp_min_spin.value)
 	e.temperatur_max = int(_temp_max_spin.value)
 	e.frostempfindlich = _frost_check.button_pressed
+	e.mehrjaehrig = _mehrjaehrig_check.button_pressed
 	e.vorzucht_monate = _lies_monate("vorzucht")
 	e.aussaat_monate = _lies_monate("aussaat")
 	e.ernte_monate = _lies_monate("ernte")

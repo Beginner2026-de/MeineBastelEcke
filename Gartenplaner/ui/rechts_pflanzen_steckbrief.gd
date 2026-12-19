@@ -123,6 +123,7 @@ func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	reiter.add_child(GartenTheme.mache_info_zeile("Wasser", eintrag.wasser_text(), Color("#38bdf8")))
 	reiter.add_child(GartenTheme.mache_info_zeile("Temperatur", eintrag.temperatur_text(), Color("#ef7d57")))
 	reiter.add_child(GartenTheme.mache_info_zeile("Nährstoffe", eintrag.naehrstoff_text(), GartenTheme.AKZENT_ERNTE))
+	reiter.add_child(GartenTheme.mache_info_zeile("Dauer", eintrag.lebensdauer_text(), GartenTheme.AKZENT_VORZUCHT))
 	if not eintrag.familie.is_empty():
 		reiter.add_child(GartenTheme.mache_info_zeile("Familie", eintrag.familie, GartenTheme.text_sekundaer()))
 	if not eintrag.beschreibung.is_empty():

@@ -187,6 +187,8 @@ static func mache_tooltip_fuer_pflanze(e: PflanzeEintrag, grund: String = "") ->
 	zeilen.append("Licht: " + e.licht_text())
 	zeilen.append("Wasser: " + e.wasser_text())
 	zeilen.append("Temperatur: " + e.temperatur_text())
+	if e.mehrjaehrig:
+		zeilen.append("Mehrjährig")
 	return "\n".join(zeilen)
 
 

@@ -1,7 +1,9 @@
 class_name PflanzenMigration
 extends RefCounted
-## Wandelt eine alte Pflanzen-Datenbank (Version 1) einmalig in das neue Format um.
+## Bringt eine gespeicherte Pflanzen-Datenbank einmalig auf den aktuellen Stand.
+## Jede Stufe läuft nur, wenn die Datei älter ist:  1 -> 2 -> 3
 ##
+## Version 1 -> 2:
 ## Version 1 hatte freie Texte ("Vollsonnig (6–8 Std.)", "Februar – März") und pro Pflanze
 ## eigene Listen guter/schlechter Nachbarn, die auch auf Pflanzen zeigen konnten, die es
 ## gar nicht gab. Danach:
@@ -10,6 +12,11 @@ extends RefCounted
 ##   3. Nachbarlisten zu einmaligen Beziehungen zusammenführen (bei Widerspruch gewinnt "schlecht")
 ##   4. Standard-Beziehungen der neu ergänzten Pflanzen übernehmen
 ## IDs bleiben erhalten, damit gespeicherte Gärten weiter funktionieren.
+##
+## Version 2 -> 3:
+##   1. neue Standard-Pflanzen (z. B. Porree, Kohlrabi, Dill) samt Beziehungen ergänzen
+##   2. Korrekturen übernehmen – aber nur, wo noch der alte Standardwert steht.
+##      Was du selbst geändert hast, bleibt unangetastet.
 
 ## Alte Namen in Nachbarlisten, die nicht genau einem Pflanzennamen entsprechen.
 const NAMENS_ALIAS: Dictionary = {
@@ -33,8 +40,68 @@ const MONAT_NAMEN: Dictionary = {
 }
 
 
+## Korrekturen der Standard-Daten in Version 3: {id, feld, alt, neu}
+const KORREKTUREN_V3: Array[Dictionary] = [
+	{"id": "gurke", "feld": "licht", "alt": PflanzeEintrag.Licht.HALBSCHATTEN, "neu": PflanzeEintrag.Licht.SONNIG},
+	{"id": "zucchini", "feld": "licht", "alt": PflanzeEintrag.Licht.HALBSCHATTEN, "neu": PflanzeEintrag.Licht.SONNIG},
+	{"id": "buschbohne", "feld": "licht", "alt": PflanzeEintrag.Licht.HALBSCHATTEN, "neu": PflanzeEintrag.Licht.SONNIG},
+	{"id": "erdbeere", "feld": "aussaat_monate", "alt": [3, 4], "neu": [3, 4, 7, 8]},
+	{"id": "erdbeere", "feld": "mehrjaehrig", "alt": false, "neu": true},
+	{"id": "salbei", "feld": "mehrjaehrig", "alt": false, "neu": true},
+	{"id": "melisse", "feld": "mehrjaehrig", "alt": false, "neu": true},
+	{"id": "kohl", "feld": "beschreibung",
+		"alt": "Steht für Weißkohl, Rotkohl, Wirsing und Brokkoli. Starkzehrer, mag kalkhaltigen Boden und gleichmäßige Feuchte.",
+		"neu": "Steht für Weißkohl, Rotkohl und Wirsing. Starkzehrer, mag kalkhaltigen Boden und gleichmäßige Feuchte."},
+]
+
+## Korrigierte Beziehungen in Version 3: {a, b, alt, neu, grund}
+const BEZIEHUNGS_KORREKTUREN_V3: Array[Dictionary] = [
+	{"a": "gurke", "b": "paprika", "alt": PflanzenBeziehung.Art.SCHLECHT, "neu": PflanzenBeziehung.Art.NEUTRAL,
+		"grund": "Quellen widersprechen sich: ähnlicher Wärmebedarf, aber die Gurke braucht deutlich mehr Feuchte."},
+]
+
+
 ## Ändert db direkt und gibt einen kurzen Bericht zurück.
 static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
+	var berichte: PackedStringArray = PackedStringArray()
+	if db.version < 2:
+		berichte.append("v1→2: " + _migriere_v1_auf_v2(db, standard))
+	if db.version < 3:
+		berichte.append("v2→3: " + _migriere_v2_auf_v3(db, standard))
+	db.version = PflanzenDatenbank.AKTUELLE_VERSION
+	return " | ".join(berichte)
+
+
+static func _migriere_v2_auf_v3(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
+	var neue_ids: Array[String] = _ergaenze_fehlende_pflanzen(db, standard)
+	var neue_beziehungen: int = _uebernimm_standard_beziehungen(db, standard, neue_ids)
+	var korrigiert: int = 0
+	for k: Dictionary in KORREKTUREN_V3:
+		var e: PflanzeEintrag = db.finde_nach_id(String(k["id"]))
+		if e != null and e.get(String(k["feld"])) == k["alt"]:
+			_setze_feld(e, String(k["feld"]), k["neu"])
+			korrigiert += 1
+	for k: Dictionary in BEZIEHUNGS_KORREKTUREN_V3:
+		var b: PflanzenBeziehung = db.beziehung(String(k["a"]), String(k["b"]))
+		if b != null and b.art == k["alt"]:
+			b.art = k["neu"] as PflanzenBeziehung.Art
+			b.grund = String(k["grund"])
+			korrigiert += 1
+	db.version = 3
+	return "%d Pflanzen ergänzt, %d Beziehungen ergänzt, %d Werte korrigiert" % [neue_ids.size(), neue_beziehungen, korrigiert]
+
+
+## Typisierte Arrays (Monate) brauchen assign(), alles andere geht direkt.
+static func _setze_feld(e: PflanzeEintrag, feld: String, wert: Variant) -> void:
+	if wert is Array:
+		var monate: Array[int] = []
+		monate.assign(wert as Array)
+		e.set(feld, monate)
+	else:
+		e.set(feld, wert)
+
+
+static func _migriere_v1_auf_v2(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
 	var neue_ids: Array[String] = _ergaenze_fehlende_pflanzen(db, standard)
 
 	for e: PflanzeEintrag in db.eintraege:
@@ -51,7 +118,7 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 
 	for e: PflanzeEintrag in db.eintraege:
 		e.alte_felder.clear()
-	db.version = PflanzenDatenbank.AKTUELLE_VERSION
+	db.version = 2
 
 	var bericht: String = "%d Pflanzen ergänzt (%s), %d Beziehungen übernommen, %d aus Standard, %d Widersprüche" % [
 		neue_ids.size(), ", ".join(neue_ids), int(zaehler["uebernommen"]), aus_standard, int(zaehler["widersprueche"])]
@@ -87,6 +154,7 @@ static func _wandle_felder(e: PflanzeEintrag, vorlage: PflanzeEintrag) -> void:
 		# Diese Felder gab es früher nicht – Startwert aus der Standard-Pflanze
 		e.familie = vorlage.familie
 		e.naehrstoffbedarf = vorlage.naehrstoffbedarf
+		e.mehrjaehrig = vorlage.mehrjaehrig
 
 	e.licht = lies_licht(String(alt.get("sonne", "")), vorlage.licht if vorlage != null else e.licht)
 	e.wasserbedarf = lies_wasser(String(alt.get("wasser", "")), vorlage.wasserbedarf if vorlage != null else e.wasserbedarf)

@@ -37,9 +37,11 @@ const ALTE_FELDER: Array[String] = [
 @export var temperatur_min: int = 15
 @export var temperatur_max: int = 25
 @export var frostempfindlich: bool = false
+## Bleibt mehrere Jahre am selben Platz (z. B. Erdbeere, Rhabarber, Schnittlauch)
+@export var mehrjaehrig: bool = false
 
 @export_group("Zeiten")
-## Monate 1–12
+## Monate 1–12. Aussaat = Direktsaat oder Auspflanzen ins Beet.
 @export var vorzucht_monate: Array[int] = []
 @export var aussaat_monate: Array[int] = []
 @export var ernte_monate: Array[int] = []
@@ -74,25 +76,32 @@ func temperatur_text() -> String:
 	return text + (", frostempfindlich" if frostempfindlich else ", verträgt leichten Frost")
 
 
-## [3, 4, 5, 9] -> "Mär – Mai, Sep"
+func lebensdauer_text() -> String:
+	return "Mehrjährig" if mehrjaehrig else "Einjährig"
+
+
+## [3, 4, 5, 9] -> "Mär – Mai, Sep"   ·   [1, 2, 3, 10, 11, 12] -> "Okt – Mär"
 static func monate_text(monate: Array[int]) -> String:
 	if monate.is_empty():
 		return "–"
-	if monate.size() == 12:
+	if monate.size() >= 12:
 		return "Ganzjährig"
 	var sortiert: Array[int] = monate.duplicate()
 	sortiert.sort()
+	# Zusammenhängende Bereiche [von, bis] bilden
+	var bereiche: Array[Vector2i] = []
+	for m: int in sortiert:
+		if not bereiche.is_empty() and bereiche[-1].y == m - 1:
+			bereiche[-1].y = m
+		else:
+			bereiche.append(Vector2i(m, m))
+	# Bereich über den Jahreswechsel: "Okt – Dez" + "Jan – Mär" -> "Okt – Mär"
+	if bereiche.size() > 1 and bereiche[0].x == 1 and bereiche[-1].y == 12:
+		bereiche[-1].y = bereiche[0].y
+		bereiche.remove_at(0)
 	var teile: PackedStringArray = PackedStringArray()
-	var start: int = sortiert[0]
-	var vorher: int = start
-	for i: int in range(1, sortiert.size() + 1):
-		var m: int = sortiert[i] if i < sortiert.size() else -1
-		if m == vorher + 1:
-			vorher = m
-			continue
-		teile.append(_monat(start) if start == vorher else "%s – %s" % [_monat(start), _monat(vorher)])
-		start = m
-		vorher = m
+	for b: Vector2i in bereiche:
+		teile.append(_monat(b.x) if b.x == b.y else "%s – %s" % [_monat(b.x), _monat(b.y)])
 	return ", ".join(teile)
 
 
