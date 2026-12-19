@@ -18,8 +18,11 @@ static func oeffnen(p_app_name: String) -> POPUP_ZUM_LADEN:
 	var baum: SceneTree = Engine.get_main_loop() as SceneTree
 	baum.root.add_child(fenster)
 	fenster.zeige_speicherstaende(p_app_name)
-	fenster.size = Vector2i(Vector2(baum.root.size) / 3.0)
-	fenster.popup_centered()
+	# Ein Drittel der Bildfläche. Nicht root.size nehmen: das ist die echte Fenstergröße in Pixeln,
+	# das Projekt rechnet aber immer mit 1920 × 1080 und skaliert nur (stretch mode canvas_items).
+	var groesse: Vector2i = Vector2i(baum.root.get_visible_rect().size / 3.0)
+	fenster.size = groesse
+	fenster.popup_centered(groesse)
 	return fenster
 
 

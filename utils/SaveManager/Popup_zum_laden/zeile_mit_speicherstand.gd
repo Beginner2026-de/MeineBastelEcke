@@ -13,6 +13,10 @@ var path_zu_der_datei: String = ""
 func init(datei_pfad: String) -> void:
 	path_zu_der_datei = datei_pfad
 	name_des_speicherstand.text = SaveManager.name_aus_pfad(datei_pfad)
+	# Lange Namen mit "…" kürzen, statt das Fenster breiter zu machen; voller Name als Tooltip
+	name_des_speicherstand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_des_speicherstand.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_des_speicherstand.tooltip_text = name_des_speicherstand.text
 
 
 func _on_laden_pressed() -> void:
