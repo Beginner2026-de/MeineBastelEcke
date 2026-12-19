@@ -214,13 +214,13 @@ func _aktualisiere_linke_leiste() -> void:
 		palette.zeige(_canvas.finde_objekt(_canvas.aktives_beet_id), _datenbank, _canvas)
 		palette.beet_verlassen.connect(_canvas.verlasse_beet_modus.bind(true))
 		palette.abstaende_umgeschaltet.connect(_schalte_abstaende)
-		palette.werkzeug_gewaehlt.connect(_canvas.setze_werkzeug)
+		palette.werkzeug_gewaehlt.connect(_on_werkzeug_gewaehlt)
 		palette.datenbank_gedrueckt.connect(_oeffne_datenbank.bind(""))
 	else:
 		var werkzeuge: GartenWerkzeuge = GartenWerkzeuge.new()
 		_links.add_child(werkzeuge)
 		werkzeuge.zeige(_plan, _canvas)
-		werkzeuge.werkzeug_gewaehlt.connect(_canvas.setze_werkzeug)
+		werkzeuge.werkzeug_gewaehlt.connect(_on_werkzeug_gewaehlt)
 		werkzeuge.objekt_gewaehlt.connect(_waehle_objekt)
 		werkzeuge.beet_oeffnen.connect(_canvas.zoome_auf_beet.bind(true))
 
@@ -363,6 +363,17 @@ func _waehle_pflanze_in_beet(beet_id: String, instanz_id: String) -> void:
 	if _canvas.aktives_beet_id != beet_id:
 		_canvas.zoome_auf_beet(beet_id, true)
 	_canvas.waehle_pflanze(instanz_id)
+
+
+## Klick auf ein Werkzeug oder eine Pflanze in der linken Leiste.
+## Nochmal auf das aktive Werkzeug / die aktive Pflanze klicken schaltet zurück auf Auswählen.
+func _on_werkzeug_gewaehlt(neues_werkzeug: String, pflanze_id: String) -> void:
+	var schon_aktiv: bool = _canvas.werkzeug == neues_werkzeug and _canvas.aktive_pflanze_id == pflanze_id
+	if schon_aktiv and neues_werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
+		_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
+		_zeige_toast("Werkzeug abgewählt")
+	else:
+		_canvas.setze_werkzeug(neues_werkzeug, pflanze_id)
 
 
 func _waehle_pflanzen_werkzeug(pflanze_id: String) -> void:
