@@ -23,13 +23,17 @@ signal loeschen_angefordert()
 signal cursor_cm_geaendert(pos_cm: Vector2)
 signal zoom_geaendert(zoom_wert: float)
 
-enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN }
+## GESTE = zwei Finger auf dem Touchscreen (zoomen und verschieben)
+enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
 
 const MIN_ZOOM: float = 0.25
 const MAX_ZOOM: float = 8.0
 const MIN_OBJEKT_CM: float = 10.0
 const GRIFF_RADIUS_PX: float = 10.0
 const ZIEH_SCHWELLE_PX: float = 4.0
+## Finger sind ungenauer als die Maus: größere Griffe und erst ab mehr Bewegung "gezogen"
+const GRIFF_RADIUS_TOUCH_PX: float = 24.0
+const ZIEH_SCHWELLE_TOUCH_PX: float = 14.0
 
 # Daten (vom Controller gesetzt)
 var plan: GartenPlan = null
@@ -82,6 +86,13 @@ var _hover_objekt_id: String = ""
 var _hover_griff: String = ""
 var _hover_pflanze_id: String = ""
 var _leertaste_gedrueckt: bool = false
+
+# Touch: Finger-Index -> Bildschirmposition, und Startwerte der Zwei-Finger-Geste
+var _finger: Dictionary = {}
+var _touch_modus: bool = false
+var _geste_start_abstand: float = 1.0
+var _geste_start_zoom: float = 1.0
+var _geste_start_welt: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -319,7 +330,7 @@ func _griff_punkte_welt(obj: Dictionary) -> Dictionary:
 func _treffer_griff(obj: Dictionary, pos_bildschirm: Vector2) -> String:
 	var griffe: Dictionary = _griff_punkte_welt(obj)
 	for key: String in griffe.keys():
-		if pos_bildschirm.distance_to(welt_zu_bildschirm(griffe[key] as Vector2)) <= GRIFF_RADIUS_PX:
+		if pos_bildschirm.distance_to(welt_zu_bildschirm(griffe[key] as Vector2)) <= (GRIFF_RADIUS_TOUCH_PX if _touch_modus else GRIFF_RADIUS_PX):
 			return key
 	return ""
 
@@ -351,12 +362,91 @@ func _rotation_rad(obj: Dictionary) -> float:
 func _gui_input(event: InputEvent) -> void:
 	if plan == null:
 		return
+	if event is InputEventScreenTouch:
+		_touch(event as InputEventScreenTouch)
+		return
+	if event is InputEventScreenDrag:
+		_touch_ziehen(event as InputEventScreenDrag)
+		return
+	if event is InputEventMouse:
+		# Vom Finger nachgemachte Mausereignisse haben die Emulations-Geräte-ID
+		_touch_modus = event.device == InputEvent.DEVICE_ID_EMULATION
+		# Während zwei Finger zoomen, die nachgemachte Maus des ersten Fingers ignorieren
+		if _ziehen == Ziehen.GESTE or _finger.size() >= 2:
+			accept_event()
+			return
 	if event is InputEventKey:
 		_taste(event as InputEventKey)
 	elif event is InputEventMouseButton:
 		_maustaste(event as InputEventMouseButton)
 	elif event is InputEventMouseMotion:
 		_mausbewegung((event as InputEventMouseMotion).position)
+
+
+# --- Touch: zwei Finger zoomen und verschieben die Ansicht ---
+# Ein Finger wird von Godot als linke Maustaste nachgemacht und läuft über _maustaste.
+
+func _touch(st: InputEventScreenTouch) -> void:
+	accept_event()
+	_touch_modus = true
+	if st.pressed:
+		_finger[st.index] = st.position
+		if _finger.size() == 2:
+			_starte_geste()
+	else:
+		_finger.erase(st.index)
+		if _finger.is_empty() and _ziehen == Ziehen.GESTE:
+			_ziehen = Ziehen.NICHTS
+			queue_redraw()
+
+
+func _touch_ziehen(sd: InputEventScreenDrag) -> void:
+	accept_event()
+	if not _finger.has(sd.index):
+		return
+	_finger[sd.index] = sd.position
+	if _ziehen != Ziehen.GESTE or _finger.size() < 2:
+		return
+	var punkte: Array = _finger.values()
+	var a: Vector2 = punkte[0]
+	var b: Vector2 = punkte[1]
+	var mitte: Vector2 = (a + b) * 0.5
+	_cam_zoom = clampf(_geste_start_zoom * maxf(a.distance_to(b), 1.0) / _geste_start_abstand, MIN_ZOOM, MAX_ZOOM)
+	# Der Weltpunkt, der zu Beginn zwischen den Fingern lag, bleibt zwischen den Fingern
+	_cam_center += _geste_start_welt - bildschirm_zu_welt(mitte)
+	_setze_kamera(_cam_center, _cam_zoom, false)
+
+
+func _starte_geste() -> void:
+	# Was der erste Finger angefangen hat, rückgängig machen: er wollte zoomen, nicht verschieben
+	_brich_ziehen_ab()
+	_ziehen = Ziehen.GESTE
+	_kamera_animiert = false
+	var punkte: Array = _finger.values()
+	var a: Vector2 = punkte[0]
+	var b: Vector2 = punkte[1]
+	_geste_start_abstand = maxf(a.distance_to(b), 1.0)
+	_geste_start_zoom = _cam_zoom
+	_geste_start_welt = bildschirm_zu_welt((a + b) * 0.5)
+
+
+func _brich_ziehen_ab() -> void:
+	match _ziehen:
+		Ziehen.OBJEKT_BEWEGEN, Ziehen.OBJEKT_GROESSE:
+			var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+			if not obj.is_empty():
+				obj["pos"] = _zieh_start_pos
+				obj["groesse"] = _zieh_start_groesse
+				geometrie_geaendert.emit(false)
+		Ziehen.PFLANZE_BEWEGEN:
+			var pflanze: Dictionary = finde_pflanze_im_beet(finde_objekt(aktives_beet_id), ausgewaehlte_pflanze_instanz_id)
+			if not pflanze.is_empty():
+				pflanze["pos"] = _zieh_start_pos
+				geometrie_geaendert.emit(false)
+		Ziehen.OBJEKT_ZEICHNEN:
+			_neues_rechteck = Rect2()
+	_ziehen = Ziehen.NICHTS
+	queue_redraw()
 
 
 func _taste(ke: InputEventKey) -> void:
@@ -514,7 +604,7 @@ func _mausbewegung(pos_bildschirm: Vector2) -> void:
 	_maus_im_canvas = true
 	_maus_welt = bildschirm_zu_welt(pos_bildschirm)
 	cursor_cm_geaendert.emit(_maus_welt)
-	if pos_bildschirm.distance_to(_zieh_start_bildschirm) > ZIEH_SCHWELLE_PX:
+	if pos_bildschirm.distance_to(_zieh_start_bildschirm) > (ZIEH_SCHWELLE_TOUCH_PX if _touch_modus else ZIEH_SCHWELLE_PX):
 		_hat_bewegt = true
 
 	match _ziehen:

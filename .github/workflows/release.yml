@@ -195,6 +195,8 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           python3 .github/scripts/alle_exporte.py
+          # Signatur für "adb install --incremental", zum normalen Installieren nicht nötig
+          rm -f build/*.idsig
           ls -lh build
 
       - name: Schlüssel entfernen
