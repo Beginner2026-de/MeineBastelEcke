@@ -1,6 +1,10 @@
 # Baut bei jedem Push auf main/master die Programme für Windows und Linux
 # und veröffentlicht sie als GitHub-Release.
 #
+# Gebaut wird jede Export-Vorlage aus export_presets.cfg für Windows und Linux
+# (siehe .github/scripts/alle_exporte.py). Neue oder umbenannte Vorlagen brauchen
+# hier keine Änderung. Android und macOS werden übersprungen.
+#
 # Die Versionsnummer kommt aus project.godot (Projekteinstellungen → Application → Config → Version):
 #   config/version="1.2.0"
 #
@@ -119,33 +123,15 @@ jobs:
       - name: Projekt importieren
         run: ~/godot/godot --headless --import
 
-      - name: Exportieren
+      - name: Alle Export-Vorlagen bauen
+        # Liest export_presets.cfg und baut jede Vorlage für Windows und Linux,
+        # egal wie sie heißt. Erstellt auch build/version.json.
+        env:
+          GODOT: ~/godot/godot
+          AUSGABE: build
         run: |
-          mkdir -p build
-          win="build/${SPIEL_NAME}-v${VERSION}-windows.exe"
-          lin="${SPIEL_NAME}-v${VERSION}-linux.x86_64"
-          ~/godot/godot --headless --export-release "Windows" "$GITHUB_WORKSPACE/$win"
-          ~/godot/godot --headless --export-release "Linux" "$GITHUB_WORKSPACE/build/$lin"
-          test -f "$win" || { echo "::error::Windows-Export fehlt"; exit 1; }
-          test -f "build/$lin" || { echo "::error::Linux-Export fehlt"; exit 1; }
-          # Linux als zip, damit die Datei ausführbar bleibt
-          cd build
-          chmod +x "$lin"
-          zip -q "${SPIEL_NAME}-v${VERSION}-linux.zip" "$lin"
-          rm "$lin"
-          ls -lh
-
-      - name: version.json erstellen
-        run: |
-          basis="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}"
-          jq -n \
-            --arg version "$VERSION" \
-            --arg seite "https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}" \
-            --arg windows "$basis/${SPIEL_NAME}-v${VERSION}-windows.exe" \
-            --arg linux "$basis/${SPIEL_NAME}-v${VERSION}-linux.zip" \
-            '{version: $version, seite: $seite, downloads: {windows: $windows, linux: $linux}}' \
-            > build/version.json
-          cat build/version.json
+          python3 .github/scripts/alle_exporte.py
+          ls -lh build
 
       - name: Release-Text aus der Commit-Nachricht
         env:

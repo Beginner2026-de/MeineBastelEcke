@@ -49,6 +49,11 @@ var fehler_text: String = ""
 var _http: HTTPRequest
 
 
+## Namensmuster der passenden Release-Datei, z. B. "MeineBastelEcke-v*-linux-x86_64.*".
+## Trägt der Build-Workflow beim Export ein (.github/scripts/alle_exporte.py); lokal fehlt es.
+const UPDATE_DATEI_EINSTELLUNG: String = "application/config/update_datei"
+
+
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.timeout = ZEITLIMIT_S
@@ -208,13 +213,19 @@ func _lies_github(daten: Variant) -> Dictionary:
 	if not release.has("tag_name"):
 		return {}
 
+	# Unter allen passenden Dateien die beste: gleicher Programmname und gleicher Prozessor zuerst
 	var download: String = ""
-	var filter: String = _datei_filter().to_lower()
-	if not filter.is_empty():
-		for asset: Variant in release.get("assets", []):
-			if asset is Dictionary and String((asset as Dictionary).get("name", "")).to_lower().contains(filter):
-				download = String((asset as Dictionary).get("browser_download_url", ""))
-				break
+	var beste_punkte: int = -1
+	for asset: Variant in release.get("assets", []):
+		if not asset is Dictionary:
+			continue
+		var datei_name: String = String((asset as Dictionary).get("name", ""))
+		if not _passt_zu_mir(datei_name):
+			continue
+		var punkte: int = _naehe(datei_name)
+		if punkte > beste_punkte:
+			beste_punkte = punkte
+			download = String((asset as Dictionary).get("browser_download_url", ""))
 	return {
 		"version": _ohne_v(String(release["tag_name"])),
 		"seite": String(release.get("html_url", "")),
@@ -229,7 +240,9 @@ func _lies_version_json(daten: Variant) -> Dictionary:
 	var download: String = ""
 	var downloads: Variant = d.get("downloads", {})
 	if downloads is Dictionary:
-		download = String((downloads as Dictionary).get(_system_schluessel(), ""))
+		var liste: Dictionary = downloads as Dictionary
+		# Genaue Art (z. B. "gartenplaner-linux-arm64"), sonst Kurzform ("linux")
+		download = String(liste.get(_download_schluessel(), liste.get(_system_schluessel(), "")))
 	return {
 		"version": _ohne_v(String(d["version"])),
 		"seite": String(d.get("seite", "")),
@@ -240,6 +253,43 @@ func _lies_version_json(daten: Variant) -> Dictionary:
 ## "windows", "linux" oder "macos"
 func _system_schluessel() -> String:
 	return OS.get_name().to_lower()
+
+
+## Ist diese Release-Datei die richtige für dieses Programm?
+## Reihenfolge: eigener Filter aus den Einstellungen > Muster vom Build > Standard-Filter.
+func _passt_zu_mir(datei_name: String) -> bool:
+	var filter: String = _datei_filter()
+	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
+	if filter == _standard_filter() and not muster.is_empty():
+		return datei_name.matchn(muster)
+	return not filter.is_empty() and datei_name.to_lower().contains(filter.to_lower())
+
+
+## Für Builds ohne Muster (z. B. aus dem Editor): Wie gut passt der Dateiname zu diesem Programm?
+func _naehe(datei_name: String) -> int:
+	var klein: String = datei_name.to_lower()
+	var programm: String = String(ProjectSettings.get_setting("application/config/name", "")).to_lower()
+	var punkte: int = 0
+	if not programm.is_empty() and klein.begins_with(programm + "-"):
+		punkte += 2
+	if klein.contains("-" + Engine.get_architecture_name().to_lower()):
+		punkte += 1
+	return punkte
+
+
+## Schlüssel in version.json, z. B. "MeineBastelEcke-linux-x86_64" (aus dem Muster vom Build).
+func _download_schluessel() -> String:
+	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
+	return muster.replace("-v*-", "-").trim_suffix(".*")
+
+
+func _standard_filter() -> String:
+	match _system_schluessel():
+		"windows":
+			return String(STANDARD["datei_windows"])
+		"linux":
+			return String(STANDARD["datei_linux"])
+	return ""
 
 
 func _datei_filter() -> String:
