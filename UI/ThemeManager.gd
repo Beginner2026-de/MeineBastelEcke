@@ -15,7 +15,7 @@ var color_text_secondary: Color = Color("#888c94")
 var font_size_base: int = 20
 
 func GetColorForThemesByIndex(index : int) -> void:
-	print("Index theme: ", index)
+	Loggie.debug("Theme gewechselt auf Index ", index)
 	current_theme_index = index
 	# --- ERWEITERTE FARBPALETTE ---
 	# Hintergründe

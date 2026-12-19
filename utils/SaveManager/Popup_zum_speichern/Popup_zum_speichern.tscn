@@ -38,7 +38,7 @@ text = "Speicher Name eingeben"
 
 [node name="LineEdit" type="LineEdit" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=846687313]
 layout_mode = 2
-placeholder_text = "Welle"
+placeholder_text = "Name"
 alignment = 1
 emoji_menu_enabled = false
 

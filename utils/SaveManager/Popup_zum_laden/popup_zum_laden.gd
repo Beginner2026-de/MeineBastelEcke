@@ -1,36 +1,53 @@
 class_name POPUP_ZUM_LADEN
 extends PopupPanel
+## Listet alle Speicherstände einer App. Jede Zeile kann laden, umbenennen und löschen.
+## Öffnen:  POPUP_ZUM_LADEN.oeffnen("garten")
+## Geladen wird nicht hier: die App hört auf DateiBus.speicherstand_laden_gedrückt.
+
+# Szene wird erst in oeffnen() geladen (preload der eigenen Szene wäre ein Zirkelbezug)
+const SZENE_PFAD: String = "res://utils/SaveManager/Popup_zum_laden/popup_zum_laden.tscn"
+const ZEILE: PackedScene = preload("res://utils/SaveManager/Popup_zum_laden/zeile_mit_speicherstand.tscn")
+
 @onready var button_container: VBoxContainer = $"Hintergrund/MarginContainer/VBoxContainer/Spielstande container/Spielstände button container"
 
-const neuepeicher_zelle: Resource = preload("res://utils/SaveManager/Popup_zum_laden/zeile_mit_speicherstand.tscn")
-# Called when the node enters the scene tree for the first time.
+var app_name: String = ""
 
-var app_name: String
+
+static func oeffnen(p_app_name: String) -> POPUP_ZUM_LADEN:
+	var fenster: POPUP_ZUM_LADEN = (load(SZENE_PFAD) as PackedScene).instantiate()
+	var baum: SceneTree = Engine.get_main_loop() as SceneTree
+	baum.root.add_child(fenster)
+	fenster.zeige_speicherstaende(p_app_name)
+	fenster.size = Vector2i(Vector2(baum.root.size) / 3.0)
+	fenster.popup_centered()
+	return fenster
+
+
 func _ready() -> void:
-	DateiBus.speicherstand_geloescht.connect(liste_neu_starten)
-	DateiBus.speicherstand_fertig_umbenant.connect(liste_neu_starten)
+	DateiBus.speicherstand_laden_gedrückt.connect(_on_laden_gedrueckt)
+	DateiBus.speicherstand_geloescht.connect(_liste_neu_aufbauen)
+	DateiBus.speicherstand_umbenannt.connect(_liste_neu_aufbauen)
 
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(_delta: float) -> void:
-	pass
+func zeige_speicherstaende(p_app_name: String) -> void:
+	app_name = p_app_name
+	var pfade: PackedStringArray = SaveManager.liste(app_name)
+	Loggie.debug("Speicherstände für ", app_name, ": ", pfade.size())
+	for pfad: String in pfade:
+		var zeile: ZELLE_MIT_SPEICHER_STAND = ZEILE.instantiate()
+		button_container.add_child(zeile)
+		zeile.init(pfad)
 
-func speicherstände_button_laden(APP_NAME: String) -> void:
-	app_name = APP_NAME
-	var liste_der_speicherstände: PackedStringArray = SaveManager.get_list_of_speicherstände(APP_NAME)
-	print(liste_der_speicherstände)
-	for speicherstand: String in liste_der_speicherstände:
-		var neue_speicher_stand_zelle: Control = neuepeicher_zelle.instantiate()
-		button_container.add_child(neue_speicher_stand_zelle)
-		neue_speicher_stand_zelle.init(speicherstand)
-		#neuer_button.text = speicherstand
-		#neuer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		
+
+func _liste_neu_aufbauen() -> void:
+	for zeile: Node in button_container.get_children():
+		zeile.queue_free()
+	zeige_speicherstaende(app_name)
+
+
+func _on_laden_gedrueckt(_pfad: String) -> void:
+	queue_free()
+
 
 func _on_abbrechen_pressed() -> void:
 	queue_free()
-
-func liste_neu_starten() -> void:
-	for cild: Node in button_container.get_children():
-		cild.queue_free()
-	speicherstände_button_laden(app_name)

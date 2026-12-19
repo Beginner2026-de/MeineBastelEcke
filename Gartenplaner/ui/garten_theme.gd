@@ -321,3 +321,175 @@ static func mache_badge(text: String, badge_farbe: Color) -> PanelContainer:
 	lbl.add_theme_color_override("font_color", badge_farbe.lightened(0.28) if not ist_hell() else badge_farbe.darkened(0.25))
 	pc.add_child(lbl)
 	return pc
+
+
+# --- Fertige Bausteine: damit alle Leisten & Dialoge gleich aussehen ---
+
+static func mache_label(text: String, groesse: int = 13, sekundaer: bool = false, farbe: Color = Color.TRANSPARENT) -> Label:
+	var lbl: Label = Label.new()
+	lbl.text = text
+	style_label(lbl, groesse, sekundaer, farbe)
+	return lbl
+
+
+## Grauer Hinweistext mit Zeilenumbruch.
+static func mache_hinweis(text: String, groesse: int = 12) -> Label:
+	var lbl: Label = mache_label(text, groesse, true)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return lbl
+
+
+## typ: "neutral", "primaer", "gefahr", "werkzeug_aktiv", "ghost"
+static func mache_button(text: String, typ: String = "neutral", schrift_groesse: int = 13) -> Button:
+	var btn: Button = Button.new()
+	btn.text = text
+	style_button(btn, typ, 7, 10, 6, schrift_groesse)
+	return btn
+
+
+static func mache_eingabe(text: String, platzhalter: String = "", schrift_groesse: int = 14) -> LineEdit:
+	var edit: LineEdit = LineEdit.new()
+	edit.text = text
+	edit.placeholder_text = platzhalter
+	style_input(edit, 10, 7, schrift_groesse)
+	return edit
+
+
+static func mache_cm_spin(wert: float, min_wert: float, max_wert: float, schritt: float) -> SpinBox:
+	var sb: SpinBox = SpinBox.new()
+	sb.min_value = min_wert
+	sb.max_value = max_wert
+	sb.step = schritt
+	sb.value = wert
+	sb.suffix = " cm"
+	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sb.custom_minimum_size = Vector2(0.0, 34.0)
+	return sb
+
+
+static func mache_raster(spalten: int) -> GridContainer:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = spalten
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	return grid
+
+
+static func mache_abstand(hoehe: float) -> Control:
+	var c: Control = Control.new()
+	c.custom_minimum_size = Vector2(0.0, hoehe)
+	return c
+
+
+## Farbiger Punkt + Text, z. B. als Überschrift "● Gute Nachbarn".
+static func mache_punkt_label(text: String, punkt_farbe: Color) -> HBoxContainer:
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	hb.add_child(_mache_punkt(punkt_farbe))
+	hb.add_child(mache_label(text, 12))
+	return hb
+
+
+## Farbiger Punkt + "Titel:" + Wert, z. B. "● Sonne:  Vollsonnig".
+static func mache_info_zeile(titel: String, wert: String, punkt_farbe: Color) -> HBoxContainer:
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.add_child(_mache_punkt(punkt_farbe))
+	var titel_lbl: Label = mache_label(titel + ":", 12, true)
+	titel_lbl.custom_minimum_size = Vector2(74.0, 0.0)
+	hb.add_child(titel_lbl)
+	var wert_lbl: Label = mache_label(wert if not wert.is_empty() else "–", 12)
+	wert_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wert_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hb.add_child(wert_lbl)
+	return hb
+
+
+## "Bezeichnung ........ Wert"
+static func mache_stat_zeile(bezeichnung: String, wert: String) -> HBoxContainer:
+	var hb: HBoxContainer = HBoxContainer.new()
+	var l: Label = mache_label(bezeichnung, 12, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(l)
+	hb.add_child(mache_label(wert, 13))
+	return hb
+
+
+static func mache_vorschaubild(kantenlaenge: float, bild_pfad: String) -> TextureRect:
+	var bild: TextureRect = TextureRect.new()
+	bild.custom_minimum_size = Vector2(kantenlaenge, kantenlaenge)
+	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bild.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bild.texture = GartenDatenbankService.lade_textur(bild_pfad)
+	return bild
+
+
+static func leere(container: Node) -> void:
+	for kind: Node in container.get_children():
+		kind.queue_free()
+
+
+## Farbe für eine Mischkultur-Bewertung (gut / schlecht / neutral).
+static func status_farbe(status: String) -> Color:
+	match status:
+		MischkulturService.STATUS_GUT:
+			return AKZENT_ERNTE
+		MischkulturService.STATUS_SCHLECHT:
+			return AKZENT_GEFAHR
+		_:
+			return AKZENT_AUSSAAT
+
+
+static func _mache_punkt(farbe: Color) -> ColorRect:
+	var punkt: ColorRect = ColorRect.new()
+	punkt.custom_minimum_size = Vector2(8.0, 8.0)
+	punkt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	punkt.color = farbe
+	punkt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return punkt
+
+
+## Großer Listen-Knopf: Symbol links, Titel (und optional Untertitel) rechts daneben.
+## aktiv = hervorgehoben (z. B. gewähltes Werkzeug).
+static func mache_listen_button(symbol: Control, titel: String, untertitel: String, aktiv: bool) -> Button:
+	var btn: Button = Button.new()
+	btn.custom_minimum_size = Vector2(0.0, 38.0 if untertitel.is_empty() else 54.0)
+	style_button(btn, "werkzeug_aktiv" if aktiv else "neutral", 9, 10, 6, 13)
+
+	var zeile: HBoxContainer = HBoxContainer.new()
+	zeile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	zeile.offset_left = 10.0
+	zeile.offset_right = -8.0
+	zeile.add_theme_constant_override("separation", 10)
+	zeile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(zeile)
+
+	symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	symbol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	zeile.add_child(symbol)
+
+	var texte: VBoxContainer = VBoxContainer.new()
+	texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texte.alignment = BoxContainer.ALIGNMENT_CENTER
+	texte.add_theme_constant_override("separation", 2)
+	texte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zeile.add_child(texte)
+
+	var titel_lbl: Label = mache_label(titel, 13)
+	titel_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texte.add_child(titel_lbl)
+	if not untertitel.is_empty():
+		var unter_lbl: Label = mache_label(untertitel, 11, true)
+		unter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texte.add_child(unter_lbl)
+	return btn
+
+
+## Kleines Farbfeld, z. B. als Symbol für ein Werkzeug.
+static func mache_farbfeld(farbe: Color, rund: bool = false) -> PanelContainer:
+	var feld: PanelContainer = PanelContainer.new()
+	feld.custom_minimum_size = Vector2(16.0, 16.0)
+	feld.add_theme_stylebox_override("panel", box(farbe, Color(1.0, 1.0, 1.0, 0.25), 8 if rund else 4, 1, 0, 0))
+	return feld

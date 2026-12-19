@@ -125,6 +125,15 @@ static func standard_stil(typ: String) -> String:
 			return "standard"
 
 
+## Dicke des Beet-Rahmens in cm (Holzrahmen beim Hochbeet, schmaler Erdrand beim Bodenbeet).
+static func beet_rahmen_cm(beet: Dictionary) -> float:
+	var gr: Vector2 = beet.get("groesse", Vector2(200.0, 100.0)) as Vector2
+	var max_rahmen: float = minf(gr.x, gr.y) * 0.14
+	if String(beet.get("stil", "hochbeet")) == "hochbeet":
+		return minf(7.0, max_rahmen)
+	return minf(3.0, max_rahmen)
+
+
 static func erstelle_objekt(
 	typ: String,
 	pos: Vector2,

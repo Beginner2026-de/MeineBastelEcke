@@ -1,4 +1,6 @@
 extends GraphEdit
+
+const SPEICHER_APP: String = "welle"
 @onready var nachrichten: LineEdit = $MarginContainer2/nachrichten
 
 # Ein Verzeichnis, das speichert, welches Node-Skript welches Ergebnis liefert
@@ -19,7 +21,7 @@ func _ready() -> void:
 	disconnection_request.connect(_on_disconnection_request)
 	# NEU: Lauschen, wenn ein Node gelöscht wird
 	child_exiting_tree.connect(_on_child_exiting_tree)
-	DateiBus.wellen_graphf_speicherstand_der_geladen_werden_soll.connect(_speicher_stand_laden)
+	DateiBus.speicherstand_laden_gedrückt.connect(_speicher_stand_laden)
 
 func _process(delta: float) -> void:
 	global_time += delta * geschwindigkeit
@@ -114,8 +116,8 @@ func speicher_den_grapf(Speicher_name: String) -> void:
 	speicher.saved_nodes = node_daten_liste
 	speicher.saved_connections = verbindungen
 	
-	var text: String = SaveManager.save_resource(speicher, "welle", Speicher_name)
-	print_nachricten(text)
+	var fehler: Error = SaveManager.speichern(speicher, SPEICHER_APP, Speicher_name)
+	print_nachricten(SaveManager.meldung(fehler))
 	
 func print_nachricten(text: String) -> void:
 	nachrichten.visible = true
@@ -124,47 +126,15 @@ func print_nachricten(text: String) -> void:
 	nachrichten.visible = false
 
 func _on_speichern_pressed() -> void:
-	# 1. Szene laden (Datentyp ist PackedScene)
-	const popup_zum_speichern: PackedScene = preload("uid://cc7fyfgpo8e0f")
-	
-	# 2. Instanziieren (Erstellt den echten Node aus der Blaupause)
-	var popup_instance: Node = popup_zum_speichern.instantiate()
-	popup_instance.speicher_den_graph_mit_dem_namen.connect(speicher_den_grapf)
-	# 3. Zum aktuellen Szenenbaum hinzufügen (damit es im Spiel existiert)
-	get_tree().root.add_child(popup_instance)
-
-	var fenter_größe: Vector2i = get_window().size
-	@warning_ignore("INTEGER_DIVISION")
-	fenter_größe.x = fenter_größe.x / 3
-	fenter_größe.y = 10
-	popup_instance.size = fenter_größe
-
-	popup_instance.popup_centered()
-	
-	# 4. Optional: Wenn dein Pop-up ein Fenster (Window) oder ein Popup-Node ist, 
-	# kannst du es direkt zentriert auf dem Bildschirm anzeigen lassen:
-	if popup_instance is Window:
-		popup_instance.popup_centered()
+	var fenster: POPUP_ZUM_SPEICHERN = POPUP_ZUM_SPEICHERN.oeffnen()
+	fenster.name_bestaetigt.connect(speicher_den_grapf)
 
 
 func _on_laden_pressed() -> void:
-	# 1. Szene laden (Datentyp ist PackedScene)
-	const popup_zum_laden: PackedScene = preload("uid://detyw5cwxo3pl")
-	
-	# 2. Instanziieren (Erstellt den echten Node aus der Blaupause)
-	var popup_instance: POPUP_ZUM_LADEN = popup_zum_laden.instantiate()
-	#popup_instance.speicher_den_graph_mit_dem_namen.connect(speicher_den_grapf)
-	# 3. Zum aktuellen Szenenbaum hinzufügen (damit es im Spiel existiert)
-	get_tree().root.add_child(popup_instance)
-	popup_instance.speicherstände_button_laden("welle")
-	
-	var fenter_größe: Vector2i = get_window().size
-	@warning_ignore("INTEGER_DIVISION")
-	fenter_größe.x = fenter_größe.x / 3
-	fenter_größe.y /= 3
-	popup_instance.size = fenter_größe
+	POPUP_ZUM_LADEN.oeffnen(SPEICHER_APP)
 
-	popup_instance.popup_centered()
 
 func _speicher_stand_laden(path: String) -> void:
+	if SaveManager.app_aus_pfad(path) != SPEICHER_APP:
+		return
 	Loggie.debug("Speicherstand laden mit der Datei: ", path, " Gestartet")

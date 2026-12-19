@@ -1,5 +1,7 @@
 class_name PflanzenDbDialog
 extends ColorRect
+## Dialog zum Bearbeiten der Pflanzen-Datenbank (links Liste, rechts Reiter mit allen Feldern).
+## Gespeichert wird über GartenDatenbankService -> SaveManager.
 
 signal datenbank_geaendert()
 signal geschlossen()
@@ -134,7 +136,7 @@ func _baue_ui() -> void:
 	_suche_input.placeholder_text = "Pflanze suchen..."
 	_suche_input.clear_button_enabled = true
 	GartenTheme.style_input(_suche_input, 10, 7, 14)
-	_suche_input.text_changed.connect(func(_t: String) -> void: _aktualisiere_liste())
+	_suche_input.text_changed.connect(_aktualisiere_liste.unbind(1))
 	left_vbox.add_child(_suche_input)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -264,29 +266,29 @@ func _baue_ui() -> void:
 	zeiten_grid.add_theme_constant_override("v_separation", 6)
 	tab_allg.add_child(zeiten_grid)
 
-	zeiten_grid.add_child(_mache_zeit_label("Vorzucht", GartenTheme.AKZENT_VORZUCHT))
-	zeiten_grid.add_child(_mache_zeit_label("Aussaat", GartenTheme.AKZENT_AUSSAAT))
-	zeiten_grid.add_child(_mache_zeit_label("Ernte", GartenTheme.AKZENT_ERNTE))
+	zeiten_grid.add_child(GartenTheme.mache_punkt_label("Vorzucht", GartenTheme.AKZENT_VORZUCHT))
+	zeiten_grid.add_child(GartenTheme.mache_punkt_label("Aussaat", GartenTheme.AKZENT_AUSSAAT))
+	zeiten_grid.add_child(GartenTheme.mache_punkt_label("Ernte", GartenTheme.AKZENT_ERNTE))
 
 	_vorzucht_input = LineEdit.new()
 	_vorzucht_input.placeholder_text = "z. B. Feb – März"
 	_vorzucht_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GartenTheme.style_input(_vorzucht_input, 10, 7, 14)
-	_vorzucht_input.text_changed.connect(func(_t: String) -> void: _aktualisiere_kalender_vorschau())
+	_vorzucht_input.text_changed.connect(_aktualisiere_kalender_vorschau.unbind(1))
 	zeiten_grid.add_child(_vorzucht_input)
 
 	_aussaat_input = LineEdit.new()
 	_aussaat_input.placeholder_text = "z. B. April – Mai"
 	_aussaat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GartenTheme.style_input(_aussaat_input, 10, 7, 14)
-	_aussaat_input.text_changed.connect(func(_t: String) -> void: _aktualisiere_kalender_vorschau())
+	_aussaat_input.text_changed.connect(_aktualisiere_kalender_vorschau.unbind(1))
 	zeiten_grid.add_child(_aussaat_input)
 
 	_ernte_input = LineEdit.new()
 	_ernte_input.placeholder_text = "z. B. Juli – Okt"
 	_ernte_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GartenTheme.style_input(_ernte_input, 10, 7, 14)
-	_ernte_input.text_changed.connect(func(_t: String) -> void: _aktualisiere_kalender_vorschau())
+	_ernte_input.text_changed.connect(_aktualisiere_kalender_vorschau.unbind(1))
 	zeiten_grid.add_child(_ernte_input)
 
 	var kal_card: PanelContainer = PanelContainer.new()
@@ -317,19 +319,19 @@ func _baue_ui() -> void:
 	GartenTheme.style_label(k_info, 13, true)
 	tab_klima.add_child(k_info)
 
-	tab_klima.add_child(_mache_zeit_label("Sonnenlicht / Standort", GartenTheme.AKZENT_AUSSAAT))
+	tab_klima.add_child(GartenTheme.mache_punkt_label("Sonnenlicht / Standort", GartenTheme.AKZENT_AUSSAAT))
 	_sonne_input = LineEdit.new()
 	_sonne_input.placeholder_text = "z. B. Vollsonnig (6–8 Std.), Sonnig bis halbschattig"
 	GartenTheme.style_input(_sonne_input, 12, 9, 15)
 	tab_klima.add_child(_sonne_input)
 
-	tab_klima.add_child(_mache_zeit_label("Wasserbedarf", Color("#38bdf8")))
+	tab_klima.add_child(GartenTheme.mache_punkt_label("Wasserbedarf", Color("#38bdf8")))
 	_wasser_input = LineEdit.new()
 	_wasser_input.placeholder_text = "z. B. Hoch & regelmäßig, Mittel, Gering (keine Staunässe)"
 	GartenTheme.style_input(_wasser_input, 12, 9, 15)
 	tab_klima.add_child(_wasser_input)
 
-	tab_klima.add_child(_mache_zeit_label("Temperatur / Klima", Color("#ef7d57")))
+	tab_klima.add_child(GartenTheme.mache_punkt_label("Temperatur / Klima", Color("#ef7d57")))
 	_temperatur_input = LineEdit.new()
 	_temperatur_input.placeholder_text = "z. B. 20–25 °C (frostempfindlich), 10–20 °C (robust)"
 	GartenTheme.style_input(_temperatur_input, 12, 9, 15)
@@ -384,13 +386,13 @@ func _baue_ui() -> void:
 	var add_gut_btn: Button = Button.new()
 	add_gut_btn.text = "+ Guter Nachbar"
 	GartenTheme.style_button(add_gut_btn, "werkzeug_aktiv", 6, 12, 5, 12)
-	add_gut_btn.pressed.connect(func() -> void: _nachbar_hinzufuegen(true))
+	add_gut_btn.pressed.connect(_nachbar_hinzufuegen.bind(true))
 	add_btns.add_child(add_gut_btn)
 
 	var add_schl_btn: Button = Button.new()
 	add_schl_btn.text = "+ Schlechter Nachbar"
 	GartenTheme.style_button(add_schl_btn, "gefahr", 6, 12, 5, 12)
-	add_schl_btn.pressed.connect(func() -> void: _nachbar_hinzufuegen(false))
+	add_schl_btn.pressed.connect(_nachbar_hinzufuegen.bind(false))
 	add_btns.add_child(add_schl_btn)
 
 	# Listen nebeneinander
@@ -402,7 +404,7 @@ func _baue_ui() -> void:
 	g_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g_col.add_theme_constant_override("separation", 6)
 	cols.add_child(g_col)
-	g_col.add_child(_mache_zeit_label("Gute Nachbarn", GartenTheme.AKZENT_ERNTE))
+	g_col.add_child(GartenTheme.mache_punkt_label("Gute Nachbarn", GartenTheme.AKZENT_ERNTE))
 	_gute_vbox = VBoxContainer.new()
 	_gute_vbox.add_theme_constant_override("separation", 5)
 	g_col.add_child(_gute_vbox)
@@ -411,7 +413,7 @@ func _baue_ui() -> void:
 	s_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s_col.add_theme_constant_override("separation", 6)
 	cols.add_child(s_col)
-	s_col.add_child(_mache_zeit_label("Schlechte Nachbarn", GartenTheme.AKZENT_GEFAHR))
+	s_col.add_child(GartenTheme.mache_punkt_label("Schlechte Nachbarn", GartenTheme.AKZENT_GEFAHR))
 	_schlechte_vbox = VBoxContainer.new()
 	_schlechte_vbox.add_theme_constant_override("separation", 5)
 	s_col.add_child(_schlechte_vbox)
@@ -456,21 +458,6 @@ func _baue_ui() -> void:
 	add_child(_file_dialog)
 
 
-func _mache_zeit_label(text: String, punkt_farbe: Color) -> HBoxContainer:
-	var hb: HBoxContainer = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
-	var dot: ColorRect = ColorRect.new()
-	dot.custom_minimum_size = Vector2(9.0, 9.0)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.color = punkt_farbe
-	hb.add_child(dot)
-	var lbl: Label = Label.new()
-	lbl.text = text
-	GartenTheme.style_label(lbl, 12, false)
-	hb.add_child(lbl)
-	return hb
-
-
 func _aktualisiere_liste() -> void:
 	for child: Node in _liste_vbox.get_children():
 		child.queue_free()
@@ -496,13 +483,7 @@ func _aktualisiere_liste() -> void:
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.tooltip_text = MischkulturService.mache_tooltip_fuer_pflanze(eintrag)
 
-		var id_copy: String = eintrag.id
-		card.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton:
-				var mb: InputEventMouseButton = ev as InputEventMouseButton
-				if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-					_waehle_eintrag(id_copy)
-		)
+		card.gui_input.connect(_on_karte_eingabe.bind(eintrag.id))
 
 		var hb: HBoxContainer = HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 10)
@@ -536,6 +517,17 @@ func _aktualisiere_liste() -> void:
 		vb.add_child(mini_kal)
 
 		_liste_vbox.add_child(card)
+
+
+func _on_karte_eingabe(ereignis: InputEvent, pflanze_id: String) -> void:
+	var maus: InputEventMouseButton = ereignis as InputEventMouseButton
+	if maus != null and maus.pressed and maus.button_index == MOUSE_BUTTON_LEFT:
+		_waehle_eintrag(pflanze_id)
+
+
+func _on_nachbar_entfernen(liste: Array[Dictionary], index: int) -> void:
+	liste.remove_at(index)
+	_aktualisiere_nachbar_listen()
 
 
 func _aktualisiere_nachbar_listen() -> void:
@@ -572,11 +564,7 @@ func _fuelle_nachbar_box(box: VBoxContainer, liste: Array[Dictionary], ist_gut: 
 		var del_b: Button = Button.new()
 		del_b.text = "×"
 		GartenTheme.style_button(del_b, "ghost", 4, 6, 1, 13)
-		var idx_copy: int = i
-		del_b.pressed.connect(func() -> void:
-			liste.remove_at(idx_copy)
-			_aktualisiere_nachbar_listen()
-		)
+		del_b.pressed.connect(_on_nachbar_entfernen.bind(liste, i))
 		hb.add_child(del_b)
 		box.add_child(card)
 
@@ -695,8 +683,7 @@ func _on_speichern() -> void:
 		return
 	var p_name: String = _name_input.text.strip_edges()
 	if p_name.is_empty():
-		_status_lbl.text = "Bitte einen Pflanzennamen eingeben!"
-		GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.AKZENT_GEFAHR)
+		_zeige_status("Bitte einen Pflanzennamen eingeben!", true)
 		_name_input.grab_focus()
 		return
 
@@ -724,12 +711,11 @@ func _on_speichern() -> void:
 		e.schlechte_nachbarn.append(s.duplicate(true))
 
 	datenbank.aktualisiere_oder_hinzufuegen(e)
-	var msg: String = GartenDatenbankService.speichere_datenbank(datenbank)
+	var fehler: Error = GartenDatenbankService.speichere_datenbank(datenbank)
 	_ist_neu = false
 	_loeschen_btn.disabled = false
 	_duplizieren_btn.disabled = false
-	_status_lbl.text = msg
-	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.akzent())
+	_zeige_status(SaveManager.meldung(fehler), fehler != OK)
 	_aktualisiere_liste()
 	datenbank_geaendert.emit()
 
@@ -744,23 +730,29 @@ func _on_duplizieren() -> void:
 	var kopie: PflanzeEintrag = quelle.duplizieren_mit_id(neue_id)
 	kopie.pflanzen_name = quelle.pflanzen_name + " (Kopie)"
 	datenbank.eintraege.append(kopie)
-	GartenDatenbankService.speichere_datenbank(datenbank)
+	var fehler: Error = GartenDatenbankService.speichere_datenbank(datenbank)
 	_waehle_eintrag(neue_id)
-	_status_lbl.text = "Pflanze dupliziert"
+	_zeige_status("Pflanze dupliziert" if fehler == OK else SaveManager.meldung(fehler), fehler != OK)
 	datenbank_geaendert.emit()
 
 
 func _on_loeschen() -> void:
 	if datenbank == null or _ist_neu:
 		return
-	if datenbank.entferne_nach_id(_ausgewaehlte_id):
-		GartenDatenbankService.speichere_datenbank(datenbank)
-		datenbank_geaendert.emit()
-		if not datenbank.eintraege.is_empty():
-			_waehle_eintrag(datenbank.eintraege[0].id)
-		else:
-			_neue_pflanze_starten()
-		_status_lbl.text = "Pflanze gelöscht"
+	if not datenbank.entferne_nach_id(_ausgewaehlte_id):
+		return
+	var fehler: Error = GartenDatenbankService.speichere_datenbank(datenbank)
+	datenbank_geaendert.emit()
+	if not datenbank.eintraege.is_empty():
+		_waehle_eintrag(datenbank.eintraege[0].id)
+	else:
+		_neue_pflanze_starten()
+	_zeige_status("Pflanze gelöscht" if fehler == OK else SaveManager.meldung(fehler), fehler != OK)
+
+
+func _zeige_status(text: String, ist_fehler: bool) -> void:
+	_status_lbl.text = text
+	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.AKZENT_GEFAHR if ist_fehler else GartenTheme.akzent())
 
 
 func _on_schliessen() -> void:

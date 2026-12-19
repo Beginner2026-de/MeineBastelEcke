@@ -1,61 +1,67 @@
 class_name GartenDatenbankService
 extends RefCounted
+## Pflanzen-Datenbank: laden, speichern, Standard-Einträge und Pflanzenbilder.
+##
+## Die Datenbank liegt über den SaveManager in  user://garten_datenbank/pflanzen.tres
+## (eigener Ordner, damit sie nicht in der Liste der Gartenpläne auftaucht).
 
 const DB_APP_NAME: String = "garten_datenbank"
 const DB_DATEI_NAME: String = "pflanzen"
-const DB_PFAD: String = "user://garten_datenbank/pflanzen.tres"
 const BILDER_DIR: String = "user://garten_bilder/"
+const EIGENE_SVG_ORDNER: String = "res://Gartenplaner/assets/pflanzen/"
 
 static var _bild_cache: Dictionary = {}
+static var _runde_bilder_cache: Dictionary = {}
 
+
+# --- Laden & Speichern ---
 
 static func lade_datenbank() -> PflanzenDatenbank:
-	if FileAccess.file_exists(DB_PFAD):
-		var geladen: Resource = ResourceLoader.load(DB_PFAD, "", ResourceLoader.CACHE_MODE_IGNORE)
-		if geladen is PflanzenDatenbank:
-			var db: PflanzenDatenbank = geladen as PflanzenDatenbank
-			if not db.eintraege.is_empty():
-				var geaendert: bool = _migriere_und_ergaenze(db)
-				if geaendert:
-					speichere_datenbank(db)
-				return db
+	var pfad: String = SaveManager.pfad_von(DB_APP_NAME, DB_DATEI_NAME)
+	if FileAccess.file_exists(pfad):
+		var db: PflanzenDatenbank = SaveManager.laden(pfad) as PflanzenDatenbank
+		if db != null and not db.eintraege.is_empty():
+			if _ergaenze_standardwerte(db):
+				Loggie.info("Pflanzen-Datenbank um Standardwerte ergänzt")
+				speichere_datenbank(db)
+			return db
+		Loggie.warn("Pflanzen-Datenbank leer oder unlesbar – Standard-Datenbank wird angelegt")
+
 	var neue_db: PflanzenDatenbank = erstelle_standard_datenbank()
 	speichere_datenbank(neue_db)
 	return neue_db
 
 
-static func _migriere_und_ergaenze(db: PflanzenDatenbank) -> bool:
-	var standard: PflanzenDatenbank = erstelle_standard_datenbank()
+static func speichere_datenbank(db: PflanzenDatenbank) -> Error:
+	return SaveManager.speichern(db, DB_APP_NAME, DB_DATEI_NAME)
+
+
+## Fehlende Standard-Pflanzen und leere Felder aus der Standard-Datenbank nachtragen.
+## Gibt true zurück, wenn etwas geändert wurde.
+static func _ergaenze_standardwerte(db: PflanzenDatenbank) -> bool:
 	var geaendert: bool = false
-	for std_e: PflanzeEintrag in standard.eintraege:
+	for std_e: PflanzeEintrag in erstelle_standard_datenbank().eintraege:
 		var vorh: PflanzeEintrag = db.finde_nach_id(std_e.id)
 		if vorh == null:
 			db.eintraege.append(std_e)
 			geaendert = true
-		else:
-			if vorh.sonne.is_empty():
-				vorh.sonne = std_e.sonne
-				geaendert = true
-			if vorh.wasser.is_empty():
-				vorh.wasser = std_e.wasser
-				geaendert = true
-			if vorh.temperatur.is_empty():
-				vorh.temperatur = std_e.temperatur
-				geaendert = true
-			if vorh.gute_nachbarn.is_empty() and not std_e.gute_nachbarn.is_empty():
-				vorh.gute_nachbarn = std_e.gute_nachbarn.duplicate(true)
-				geaendert = true
-			if vorh.schlechte_nachbarn.is_empty() and not std_e.schlechte_nachbarn.is_empty():
-				vorh.schlechte_nachbarn = std_e.schlechte_nachbarn.duplicate(true)
-				geaendert = true
+			continue
+		if vorh.sonne.is_empty():
+			vorh.sonne = std_e.sonne
+			geaendert = true
+		if vorh.wasser.is_empty():
+			vorh.wasser = std_e.wasser
+			geaendert = true
+		if vorh.temperatur.is_empty():
+			vorh.temperatur = std_e.temperatur
+			geaendert = true
+		if vorh.gute_nachbarn.is_empty() and not std_e.gute_nachbarn.is_empty():
+			vorh.gute_nachbarn = std_e.gute_nachbarn.duplicate(true)
+			geaendert = true
+		if vorh.schlechte_nachbarn.is_empty() and not std_e.schlechte_nachbarn.is_empty():
+			vorh.schlechte_nachbarn = std_e.schlechte_nachbarn.duplicate(true)
+			geaendert = true
 	return geaendert
-
-
-static func speichere_datenbank(db: PflanzenDatenbank) -> String:
-	var ergebnis: String = SaveManager.save_resource(db, DB_APP_NAME, DB_DATEI_NAME)
-	if ergebnis.begins_with("Spielstand"):
-		return "Pflanzen-Datenbank gespeichert"
-	return ergebnis
 
 
 static func generiere_id(praefix: String = "pflanze") -> String:
@@ -64,6 +70,9 @@ static func generiere_id(praefix: String = "pflanze") -> String:
 	return "%s_%d_%d" % [praefix, zeit_ms, zufall]
 
 
+# --- Bilder ---
+
+## Kopiert ein Bild von der Festplatte nach user://garten_bilder/ und gibt den neuen Pfad zurück.
 static func importiere_bild(quell_pfad: String) -> String:
 	if quell_pfad.is_empty():
 		return ""
@@ -71,66 +80,100 @@ static func importiere_bild(quell_pfad: String) -> String:
 		return quell_pfad
 	var dir_err: Error = DirAccess.make_dir_recursive_absolute(BILDER_DIR)
 	if dir_err != OK:
-		Loggie.warn("Konnte Bilder-Ordner nicht erstellen: ", dir_err)
+		Loggie.warn("Konnte Bilder-Ordner nicht erstellen: ", error_string(dir_err))
 		return quell_pfad
 	var ext: String = quell_pfad.get_extension().to_lower()
 	if ext.is_empty():
 		ext = "png"
-	var datei_name: String = generiere_id("bild") + "." + ext
-	var ziel_pfad: String = BILDER_DIR + datei_name
+	var ziel_pfad: String = BILDER_DIR + generiere_id("bild") + "." + ext
 	var copy_err: Error = DirAccess.copy_absolute(quell_pfad, ziel_pfad)
-	if copy_err == OK:
-		_bild_cache.erase(ziel_pfad)
-		return ziel_pfad
-	Loggie.warn("Konnte Bild nicht kopieren: ", copy_err)
-	return quell_pfad
+	if copy_err != OK:
+		Loggie.warn("Konnte Bild nicht kopieren: ", quell_pfad, " – ", error_string(copy_err))
+		return quell_pfad
+	Loggie.info("Bild importiert: ", ziel_pfad)
+	cache_leeren(ziel_pfad)
+	return ziel_pfad
 
 
 static func lade_textur(bild_pfad: String) -> Texture2D:
 	if bild_pfad.is_empty():
 		return null
 	if _bild_cache.has(bild_pfad):
-		var cached: Variant = _bild_cache[bild_pfad]
-		if cached is Texture2D:
-			return cached as Texture2D
-		return null
+		return _bild_cache[bild_pfad] as Texture2D
 
 	var tex: Texture2D = null
-	if bild_pfad.begins_with("res://"):
-		if ResourceLoader.exists(bild_pfad):
-			var res: Resource = ResourceLoader.load(bild_pfad)
-			if res is Texture2D:
-				tex = res as Texture2D
-		if tex == null:
-			var abs_res_path: String = ProjectSettings.globalize_path(bild_pfad)
-			tex = _lade_image_texture(abs_res_path)
-	else:
-		var abs_path: String = bild_pfad
-		if bild_pfad.begins_with("user://"):
-			abs_path = ProjectSettings.globalize_path(bild_pfad)
-		tex = _lade_image_texture(abs_path)
-
-	if tex != null:
-		_bild_cache[bild_pfad] = tex
+	if bild_pfad.begins_with("res://") and ResourceLoader.exists(bild_pfad):
+		tex = ResourceLoader.load(bild_pfad) as Texture2D
+	if tex == null:
+		tex = _lade_image_texture(ProjectSettings.globalize_path(bild_pfad))
+	if tex == null:
+		Loggie.warn("Bild nicht gefunden: ", bild_pfad)
+	# Auch "nicht gefunden" merken, damit nicht bei jedem Zeichnen neu gesucht wird
+	_bild_cache[bild_pfad] = tex
 	return tex
+
+
+## Wie lade_textur(), aber kreisrund zugeschnitten (für die Pflanzen-Symbole im Beet).
+static func lade_runde_textur(bild_pfad: String) -> Texture2D:
+	if bild_pfad.is_empty():
+		return null
+	if _runde_bilder_cache.has(bild_pfad):
+		return _runde_bilder_cache[bild_pfad] as Texture2D
+	var basis: Texture2D = lade_textur(bild_pfad)
+	if basis == null:
+		return null
+	var rund: Texture2D = basis
+	# Die mitgelieferten SVGs sind bereits rund
+	if not bild_pfad.begins_with(EIGENE_SVG_ORDNER):
+		rund = _schneide_rund(basis)
+	_runde_bilder_cache[bild_pfad] = rund
+	return rund
+
+
+static func cache_leeren(bild_pfad: String = "") -> void:
+	if bild_pfad.is_empty():
+		_bild_cache.clear()
+		_runde_bilder_cache.clear()
+	else:
+		_bild_cache.erase(bild_pfad)
+		_runde_bilder_cache.erase(bild_pfad)
 
 
 static func _lade_image_texture(abs_path: String) -> Texture2D:
 	if not FileAccess.file_exists(abs_path):
 		return null
 	var img: Image = Image.new()
-	var err: Error = img.load(abs_path)
-	if err != OK or img.is_empty():
+	if img.load(abs_path) != OK or img.is_empty():
 		return null
 	return ImageTexture.create_from_image(img)
 
 
-static func cache_leeren(bild_pfad: String = "") -> void:
-	if bild_pfad.is_empty():
-		_bild_cache.clear()
-	else:
-		_bild_cache.erase(bild_pfad)
+static func _schneide_rund(basis: Texture2D) -> Texture2D:
+	var img: Image = basis.get_image()
+	if img == null or img.is_empty():
+		return basis
+	var groesse: int = 128
+	var kopie: Image = img.duplicate() as Image
+	kopie.convert(Image.FORMAT_RGBA8)
+	var seite: int = mini(kopie.get_width(), kopie.get_height())
+	var start: Vector2i = Vector2i(Vector2(kopie.get_width() - seite, kopie.get_height() - seite) * 0.5)
+	var quadrat: Image = kopie.get_region(Rect2i(start, Vector2i(seite, seite)))
+	quadrat.resize(groesse, groesse, Image.INTERPOLATE_BILINEAR)
 
+	var radius: float = float(groesse) * 0.5
+	for py: int in range(groesse):
+		for px: int in range(groesse):
+			var abstand: float = Vector2(float(px) + 0.5 - radius, float(py) + 0.5 - radius).length()
+			if abstand <= radius - 2.0:
+				continue
+			var farbe: Color = quadrat.get_pixel(px, py)
+			# Außen transparent, am Rand weich ausblenden
+			farbe.a *= clampf((radius - 0.5 - abstand) / 1.5, 0.0, 1.0)
+			quadrat.set_pixel(px, py, farbe)
+	return ImageTexture.create_from_image(quadrat)
+
+
+# --- Standard-Datenbank ---
 
 static func _n(p_id: String, p_name: String, p_grund: String) -> Dictionary:
 	return {"id": p_id, "name": p_name, "grund": p_grund}

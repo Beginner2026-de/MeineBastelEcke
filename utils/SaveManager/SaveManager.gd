@@ -1,68 +1,118 @@
 extends Node
+## SaveManager (Autoload) – die einzige Stelle, die Speicherstände schreibt, liest und verwaltet.
+##
+## Ablage:  user://<app_name>/<datei_name>.tres
+##   z. B.  user://garten/Mein Garten.tres
+##          user://welle/Test.tres
+##
+## Alle schreibenden Funktionen geben einen Error zurück (OK = hat geklappt).
+## Für eine Meldung an den Nutzer gibt es meldung().
+
+const ENDUNG: String = ".tres"
+
 
 func _ready() -> void:
-	DateiBus.speicherstand_loeschen_gedrückt.connect(remove_speicherstand)
-	DateiBus.speicherstand_umbennen.connect(_speicherstand_umbennen)
-# Spielstand speichern
-func save_resource(current_data: Resource, APP_NAME: String, DATA_NAME: String) -> String:
-	# 1. Den Ordner-Pfad aus dem Dateipfad extrahieren (z. B. "user://wellen")
-	var full_path: String = "user://" + APP_NAME + "/" + DATA_NAME + ".tres"
-	var dir_path: String = full_path.get_base_dir()
-	
-	# 2. Ordner automatisch erstellen, falls er noch nicht existiert
-	var dir_error: Error = DirAccess.make_dir_recursive_absolute(dir_path)
-	if dir_error != OK:
-		return "Fehler beim Erstellen des Ordners: " + str(dir_error)
-	
-	# 3. Jetzt erst die Datei speichern
-	var error: Error = ResourceSaver.save(current_data, full_path)
-	if error == OK:
-		return "Spielstand erfolgreich gespeichert"
-	else:
-		return "Fehler beim Speichern"
+	DateiBus.speicherstand_loeschen_gedrückt.connect(loeschen)
+	DateiBus.speicherstand_umbenennen_gedrückt.connect(umbenennen)
 
-func get_list_of_speicherstände(APP_NAME: String) -> PackedStringArray:
-	var dir_path: String = "user://" + APP_NAME + "/"
-	var liste_der_speicherstände_im_ordner: PackedStringArray = DirAccess.get_files_at(dir_path)
-	var liste_der_speicherstände_mit_follen_path: Array
 
-	for speicherstand: String in liste_der_speicherstände_im_ordner:
-		liste_der_speicherstände_mit_follen_path.append(dir_path + speicherstand)
-	return liste_der_speicherstände_mit_follen_path
+# --- Pfade ---
 
-func get_name_vom_vollen_speicher_path(voller_path: String) -> String:
-	return voller_path.get_file()
+func ordner_von(app_name: String) -> String:
+	return "user://" + app_name + "/"
 
-func get_app_vom_vollen_speicher_path(voller_path: String) -> String:
-	return voller_path.get_base_dir()
 
-func remove_speicherstand(full_path: String) -> void:
-	var error: Error = DirAccess.remove_absolute(full_path)
-	if error == OK:
-		DateiBus.speicherstand_geloescht.emit()
+func pfad_von(app_name: String, datei_name: String) -> String:
+	return ordner_von(app_name) + datei_name + ENDUNG
 
-func _speicherstand_umbennen(path: String, neuer_name: String) -> Error:
-	Loggie.debug("Speicherstand im SaveManager angekommen mit dem datei path ", path, "und dem neuen namen ", neuer_name)
 
-	# 1. Dateinamen und Verzeichnis extrahieren
-	var alter_file_name: String = path.get_file()
-	var verzeichnis: String = path.get_base_dir()
+## "user://garten/Mein Garten.tres" -> "Mein Garten"
+func name_aus_pfad(voller_pfad: String) -> String:
+	return voller_pfad.get_file().get_basename()
 
-	# 2. Den neuen vollständigen Pfad zusammenbauen
-	var neuer_path_mit_name: String = verzeichnis.path_join(neuer_name + ".tres")
 
-	# 3. Über DirAccess die Datei physikalisch auf der Festplatte umbenennen
-	var dir: DirAccess = DirAccess.open(verzeichnis)
-	if not dir:
-		Loggie.warn("Konnte das Verzeichnis nicht öffnen: ", verzeichnis)
-		return FAILED
-	
-	var fehler: Error = dir.rename(path, neuer_path_mit_name)
+## "user://garten/Mein Garten.tres" -> "garten"
+func app_aus_pfad(voller_pfad: String) -> String:
+	return voller_pfad.get_base_dir().get_file()
 
+
+# --- Speichern & Laden ---
+
+func speichern(daten: Resource, app_name: String, datei_name: String) -> Error:
+	var ordner: String = ordner_von(app_name)
+	var ordner_fehler: Error = DirAccess.make_dir_recursive_absolute(ordner)
+	if ordner_fehler != OK:
+		Loggie.error("Ordner konnte nicht erstellt werden: ", ordner, " – ", error_string(ordner_fehler))
+		return ordner_fehler
+
+	var pfad: String = pfad_von(app_name, datei_name)
+	var fehler: Error = ResourceSaver.save(daten, pfad)
 	if fehler == OK:
-		Loggie.info("Speicherstand umbennannen von ", alter_file_name, " zu ", neuer_name, " in path ", neuer_path_mit_name)
-		DateiBus.speicherstand_fertig_umbenant.emit()
+		Loggie.info("Gespeichert: ", pfad)
 	else:
-		Loggie.warn("Fehler beim Umbenennen der Datei! Fehlercode: ", fehler)
-	
+		Loggie.error("Speichern fehlgeschlagen: ", pfad, " – ", error_string(fehler))
 	return fehler
+
+
+## Gibt null zurück, wenn die Datei fehlt oder nicht gelesen werden kann.
+func laden(voller_pfad: String) -> Resource:
+	if not FileAccess.file_exists(voller_pfad):
+		Loggie.warn("Speicherstand nicht gefunden: ", voller_pfad)
+		return null
+	var daten: Resource = ResourceLoader.load(voller_pfad, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if daten == null:
+		Loggie.error("Speicherstand konnte nicht gelesen werden: ", voller_pfad)
+	else:
+		Loggie.info("Geladen: ", voller_pfad)
+	return daten
+
+
+## Alle Speicherstände einer App als volle Pfade.
+func liste(app_name: String) -> PackedStringArray:
+	var ordner: String = ordner_von(app_name)
+	var pfade: PackedStringArray = PackedStringArray()
+	if not DirAccess.dir_exists_absolute(ordner):
+		return pfade
+	for datei: String in DirAccess.get_files_at(ordner):
+		if datei.ends_with(ENDUNG):
+			pfade.append(ordner + datei)
+	return pfade
+
+
+# --- Verwalten ---
+
+func loeschen(voller_pfad: String) -> Error:
+	var fehler: Error = DirAccess.remove_absolute(voller_pfad)
+	if fehler == OK:
+		Loggie.info("Gelöscht: ", voller_pfad)
+		DateiBus.speicherstand_geloescht.emit()
+	else:
+		Loggie.warn("Löschen fehlgeschlagen: ", voller_pfad, " – ", error_string(fehler))
+	return fehler
+
+
+func umbenennen(voller_pfad: String, neuer_name: String) -> Error:
+	var sauberer_name: String = neuer_name.strip_edges().validate_filename()
+	if sauberer_name.is_empty():
+		Loggie.warn("Umbenennen abgebrochen: leerer Name für ", voller_pfad)
+		return ERR_INVALID_PARAMETER
+
+	var neuer_pfad: String = voller_pfad.get_base_dir().path_join(sauberer_name + ENDUNG)
+	if FileAccess.file_exists(neuer_pfad):
+		Loggie.warn("Umbenennen abgebrochen: ", neuer_pfad, " gibt es schon")
+		return ERR_ALREADY_EXISTS
+
+	var fehler: Error = DirAccess.rename_absolute(voller_pfad, neuer_pfad)
+	if fehler == OK:
+		Loggie.info("Umbenannt: ", voller_pfad, " -> ", neuer_pfad)
+		DateiBus.speicherstand_umbenannt.emit()
+	else:
+		Loggie.warn("Umbenennen fehlgeschlagen: ", voller_pfad, " – ", error_string(fehler))
+	return fehler
+
+
+## Kurze Meldung für die Oberfläche, passend zu einem Error.
+func meldung(fehler: Error) -> String:
+	if fehler == OK:
+		return "Erfolgreich gespeichert"
+	return "Fehler beim Speichern (" + error_string(fehler) + ")"

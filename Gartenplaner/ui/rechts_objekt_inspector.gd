@@ -1,0 +1,193 @@
+class_name ObjektInspector
+extends VBoxContainer
+## Rechte Leiste für ein ausgewähltes Objekt (oder das geöffnete Beet).
+## Felder schreiben direkt ins Objekt-Dictionary und melden objekt_geaendert.
+## Aktionen (Löschen, Duplizieren, ...) werden nur gemeldet.
+
+signal objekt_geaendert()
+signal beet_oeffnen(beet_id: String)
+signal pflanze_gewaehlt(beet_id: String, instanz_id: String)
+signal ebene_verschieben(objekt_id: String, richtung: int)
+signal duplizieren(objekt_id: String)
+signal loeschen(objekt_id: String)
+
+var _obj: Dictionary
+var _breite: SpinBox
+var _laenge: SpinBox
+var _pos_x: SpinBox
+var _pos_y: SpinBox
+var _drehung: SpinBox
+
+
+func zeige(obj: Dictionary, datenbank: PflanzenDatenbank, im_beet_modus: bool) -> void:
+	_obj = obj
+	add_theme_constant_override("separation", 10)
+	var obj_id: String = String(obj.get("id", ""))
+	var typ: String = String(obj.get("typ", ""))
+	var ist_beet: bool = typ == GartenObjektFactory.TYP_PFLANZBEET
+
+	var badge_farbe: Color = GartenTheme.akzent() if ist_beet else GartenObjektFactory.standard_farbe(typ).lightened(0.25)
+	var kopf: HBoxContainer = HBoxContainer.new()
+	kopf.add_child(GartenTheme.mache_badge(GartenObjektFactory.typ_label(typ), badge_farbe))
+	add_child(kopf)
+
+	if ist_beet and not im_beet_modus:
+		var oeffnen: Button = GartenTheme.mache_button("Beet öffnen & bepflanzen", "primaer", 14)
+		oeffnen.pressed.connect(beet_oeffnen.emit.bind(obj_id))
+		add_child(oeffnen)
+
+	add_child(GartenTheme.mache_sektion_titel("Bezeichnung"))
+	var name_feld: LineEdit = GartenTheme.mache_eingabe(String(obj.get("name", "")))
+	name_feld.text_changed.connect(_setze_wert.bind("name"))
+	add_child(name_feld)
+
+	_baue_masse()
+	if not ist_beet:
+		_baue_drehung()
+	else:
+		_baue_beet_stil()
+	_baue_farbe(ist_beet)
+
+	if ist_beet:
+		_baue_pflanzenliste(datenbank)
+	if not im_beet_modus:
+		_baue_aktionen(obj_id)
+
+
+## Beim Ziehen auf dem Canvas: Felder nachführen, ohne Signale auszulösen.
+func synchronisiere() -> void:
+	var gr: Vector2 = _obj.get("groesse", Vector2.ZERO) as Vector2
+	var pos: Vector2 = _obj.get("pos", Vector2.ZERO) as Vector2
+	_breite.set_value_no_signal(roundf(gr.x))
+	_laenge.set_value_no_signal(roundf(gr.y))
+	_pos_x.set_value_no_signal(roundf(pos.x))
+	_pos_y.set_value_no_signal(roundf(pos.y))
+	if _drehung != null:
+		_drehung.set_value_no_signal(float(_obj.get("rotation_deg", 0.0)))
+
+
+# --- Abschnitte ---
+
+func _baue_masse() -> void:
+	var gr: Vector2 = _obj.get("groesse", Vector2(100.0, 100.0)) as Vector2
+	var pos: Vector2 = _obj.get("pos", Vector2.ZERO) as Vector2
+
+	add_child(GartenTheme.mache_sektion_titel("Maße (cm)"))
+	var masse: GridContainer = GartenTheme.mache_raster(2)
+	masse.add_child(GartenTheme.mache_label("Breite", 12, true))
+	masse.add_child(GartenTheme.mache_label("Länge", 12, true))
+	_breite = GartenTheme.mache_cm_spin(gr.x, 10.0, 5000.0, 5.0)
+	_laenge = GartenTheme.mache_cm_spin(gr.y, 10.0, 5000.0, 5.0)
+	masse.add_child(_breite)
+	masse.add_child(_laenge)
+	add_child(masse)
+
+	add_child(GartenTheme.mache_sektion_titel("Position"))
+	var position_raster: GridContainer = GartenTheme.mache_raster(2)
+	position_raster.add_child(GartenTheme.mache_label("X (cm)", 12, true))
+	position_raster.add_child(GartenTheme.mache_label("Y (cm)", 12, true))
+	_pos_x = GartenTheme.mache_cm_spin(pos.x, -500.0, 10000.0, 5.0)
+	_pos_y = GartenTheme.mache_cm_spin(pos.y, -500.0, 10000.0, 5.0)
+	position_raster.add_child(_pos_x)
+	position_raster.add_child(_pos_y)
+	add_child(position_raster)
+
+	for feld: SpinBox in [_breite, _laenge, _pos_x, _pos_y]:
+		feld.value_changed.connect(_on_geometrie.unbind(1))
+
+
+func _on_geometrie() -> void:
+	_obj["groesse"] = Vector2(_breite.value, _laenge.value)
+	_obj["pos"] = Vector2(_pos_x.value, _pos_y.value)
+	objekt_geaendert.emit()
+
+
+func _baue_drehung() -> void:
+	var zeile: HBoxContainer = HBoxContainer.new()
+	var lbl: Label = GartenTheme.mache_label("Drehung:", 12, true)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zeile.add_child(lbl)
+	_drehung = SpinBox.new()
+	_drehung.min_value = -180.0
+	_drehung.max_value = 180.0
+	_drehung.step = 5.0
+	_drehung.value = float(_obj.get("rotation_deg", 0.0))
+	_drehung.suffix = " °"
+	_drehung.custom_minimum_size = Vector2(120.0, 32.0)
+	_drehung.value_changed.connect(_setze_wert.bind("rotation_deg"))
+	zeile.add_child(_drehung)
+	add_child(zeile)
+
+
+func _baue_beet_stil() -> void:
+	add_child(GartenTheme.mache_sektion_titel("Beet-Stil"))
+	var stil: OptionButton = OptionButton.new()
+	stil.add_item("Hochbeet (Holzrahmen)")
+	stil.add_item("Bodenbeet (Erde)")
+	stil.selected = 0 if String(_obj.get("stil", "hochbeet")) == "hochbeet" else 1
+	GartenTheme.style_button(stil, "neutral", 7, 10, 6, 13)
+	stil.item_selected.connect(_on_stil)
+	add_child(stil)
+
+
+func _on_stil(index: int) -> void:
+	_setze_wert("hochbeet" if index == 0 else "bodenbeet", "stil")
+
+
+func _baue_farbe(ist_beet: bool) -> void:
+	var zeile: HBoxContainer = HBoxContainer.new()
+	var lbl: Label = GartenTheme.mache_label("Erdfarbe:" if ist_beet else "Farbe:", 12, true)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zeile.add_child(lbl)
+	var auswahl: ColorPickerButton = ColorPickerButton.new()
+	auswahl.edit_alpha = false
+	auswahl.custom_minimum_size = Vector2(120.0, 32.0)
+	auswahl.color = _obj.get("farbe", GartenObjektFactory.standard_farbe(String(_obj.get("typ", "")))) as Color
+	auswahl.color_changed.connect(_setze_wert.bind("farbe"))
+	zeile.add_child(auswahl)
+	add_child(zeile)
+
+
+func _baue_pflanzenliste(datenbank: PflanzenDatenbank) -> void:
+	var liste: Array = _obj.get("pflanzen", [])
+	add_child(HSeparator.new())
+	add_child(GartenTheme.mache_sektion_titel("Im Beet gepflanzt (%d)" % liste.size()))
+	if liste.is_empty():
+		add_child(GartenTheme.mache_hinweis("Noch keine Pflanzen gesetzt. Öffne das Beet und wähle links eine Pflanze aus!"))
+		return
+	var beet_id: String = String(_obj.get("id", ""))
+	for item: Variant in liste:
+		var pflanze: Dictionary = item as Dictionary
+		var eintrag: PflanzeEintrag = datenbank.finde_nach_id(String(pflanze.get("pflanze_id", "")))
+		var pos: Vector2 = pflanze.get("pos", Vector2.ZERO) as Vector2
+		var text: String = "%s  (%d, %d cm)" % [eintrag.pflanzen_name if eintrag != null else "Unbekannt", int(roundf(pos.x)), int(roundf(pos.y))]
+		var btn: Button = GartenTheme.mache_button(text, "ghost", 12)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.pressed.connect(pflanze_gewaehlt.emit.bind(beet_id, String(pflanze.get("instanz_id", ""))))
+		add_child(btn)
+
+
+func _baue_aktionen(obj_id: String) -> void:
+	add_child(HSeparator.new())
+	add_child(GartenTheme.mache_sektion_titel("Ebene & Aktionen"))
+	var ebene: HBoxContainer = HBoxContainer.new()
+	ebene.add_theme_constant_override("separation", 8)
+	for paar: Array in [["Nach vorn", 1], ["Nach hinten", -1]]:
+		var btn: Button = GartenTheme.mache_button(String(paar[0]), "neutral", 12)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(ebene_verschieben.emit.bind(obj_id, int(paar[1])))
+		ebene.add_child(btn)
+	add_child(ebene)
+
+	var dup: Button = GartenTheme.mache_button("Duplizieren")
+	dup.pressed.connect(duplizieren.emit.bind(obj_id))
+	add_child(dup)
+	var weg: Button = GartenTheme.mache_button("Objekt löschen", "gefahr")
+	weg.pressed.connect(loeschen.emit.bind(obj_id))
+	add_child(weg)
+
+
+## Für alle einfachen Felder: Wert ins Objekt schreiben und melden.
+func _setze_wert(wert: Variant, schluessel: String) -> void:
+	_obj[schluessel] = wert
+	objekt_geaendert.emit()

@@ -151,7 +151,7 @@ func anpassung_der_wellen_punkte()-> void:
 		if aktuelle_punkte_anzahl < neu_punkte_anzahl:
 			points_for_line.append(Vector2(aktuelle_punkte_anzahl * abstand, center_y))
 			aktuelle_punkte_anzahl += 1
-	print("Neue Punkte-Anzahl: ", points_for_line.size())
+	Loggie.debug("Neue Punkte-Anzahl: ", points_for_line.size())
 		
 func _update_canvas_size() -> void:
 	var width: float = (num_points * visible_cycles) + (margin.x * 2)
