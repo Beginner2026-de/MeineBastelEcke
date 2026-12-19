@@ -83,6 +83,8 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		berichte.append("v3→4: " + _migriere_v3_auf_v4(db))
 	if db.version < 5:
 		berichte.append("v4→5: " + _migriere_v4_auf_v5(db, standard))
+	if db.version < 6:
+		berichte.append("v5→6: " + _migriere_v5_auf_v6(db))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 
@@ -143,6 +145,22 @@ static func _migriere_v4_auf_v5(db: PflanzenDatenbank, standard: PflanzenDatenba
 	db.version = 5
 	return "%d Pflanzen mit Art und Merkmalen, %d Pflanzen und %d Beziehungen ergänzt, %d Deko-Objekte" % [
 		mit_merkmalen, neue_ids.size(), neue_beziehungen, neue_deko]
+
+
+## Trägt die Katalog-Beziehungen nach (Nachbarn für die neuen Kräuter, Blumen, Sträucher und Bäume).
+## Nur Paare, bei denen beide Pflanzen noch da sind und du selbst noch nichts eingetragen hast.
+static func _migriere_v5_auf_v6(db: PflanzenDatenbank) -> String:
+	var anzahl: int = 0
+	for zeile: Array in PflanzenKatalog.BEZIEHUNGEN:
+		var a: String = String(zeile[0])
+		var b: String = String(zeile[1])
+		if db.finde_nach_id(a) == null or db.finde_nach_id(b) == null or db.beziehung(a, b) != null:
+			continue
+		var art: PflanzenBeziehung.Art = PflanzenBeziehung.Art.GUT if bool(zeile[2]) else PflanzenBeziehung.Art.SCHLECHT
+		if db.setze_beziehung(a, b, art, String(zeile[3])):
+			anzahl += 1
+	db.version = 6
+	return "%d Beziehungen ergänzt" % anzahl
 
 
 ## Typisierte Arrays (Monate) brauchen assign(), alles andere geht direkt.
