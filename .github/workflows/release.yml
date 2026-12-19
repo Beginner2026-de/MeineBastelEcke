@@ -127,10 +127,27 @@ jobs:
 
       - name: Android einrichten (Schlüssel und Pfade für Godot)
         if: env.ANDROID_KEYSTORE_BASE64 != ''
+        env:
+          KS_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           # Release-Schlüssel aus dem Secret; liegt nur während des Builds auf dem Rechner
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          # Schlüssel vorab prüfen, damit klar ist, welches Secret nicht stimmt (Werte werden nicht ausgegeben)
+          ks="$RUNNER_TEMP/release.keystore"
+          if [ -z "$KS_ALIAS" ]; then echo "::error::Secret ANDROID_KEYSTORE_ALIAS fehlt oder ist leer"; exit 1; fi
+          if [ -z "$KS_PASS" ]; then echo "::error::Secret ANDROID_KEYSTORE_PASSWORD fehlt oder ist leer"; exit 1; fi
+          if ! keytool -list -keystore "$ks" -storepass "$KS_PASS" > /dev/null 2>&1; then
+            echo "::error::Keystore lässt sich nicht öffnen: ANDROID_KEYSTORE_PASSWORD falsch oder ANDROID_KEYSTORE_BASE64 kaputt (mit base64 -w0 erzeugt?)"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$ks" -storepass "$KS_PASS" -alias "$KS_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Alias aus ANDROID_KEYSTORE_ALIAS steht nicht im Keystore. Vorhandene Aliase:"
+            keytool -list -keystore "$ks" -storepass "$KS_PASS" 2>/dev/null | grep -i "PrivateKeyEntry" | cut -d, -f1
+            exit 1
+          fi
+          echo "Release-Schlüssel ok (Alias und Passwort passen)"
           # Godot prüft auch einen Debug-Schlüssel; der wird hier nur erzeugt, nie benutzt
           keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -alias androiddebugkey \
             -storepass android -keypass android -keyalg RSA -validity 10000 \
