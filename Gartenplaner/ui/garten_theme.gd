@@ -6,6 +6,7 @@ extends RefCounted
 const AKZENT_VORZUCHT: Color = Color("#8f7cf5")
 const AKZENT_AUSSAAT: Color = Color("#f0a23a")
 const AKZENT_ERNTE: Color = Color("#46c26e")
+const AKZENT_BLUETE: Color = Color("#e45fa0")
 
 const AKZENT_GEFAHR: Color = Color("#e05252")
 const AKZENT_GEFAHR_HOVER: Color = Color("#ef6767")
@@ -347,6 +348,21 @@ static func mache_button(text: String, typ: String = "neutral", schrift_groesse:
 	return btn
 
 
+static func mache_checkbox(text: String, schrift_groesse: int = 13) -> CheckBox:
+	var check: CheckBox = CheckBox.new()
+	check.text = text
+	check.add_theme_font_size_override("font_size", schrift_groesse)
+	for farbe_name: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+		check.add_theme_color_override(farbe_name, text_primaer())
+	var leer: StyleBoxEmpty = StyleBoxEmpty.new()
+	var hover: StyleBoxFlat = box(Color(akzent(), 0.08), Color.TRANSPARENT, 6, 0, 4, 2)
+	for zustand: String in ["normal", "pressed", "focus"]:
+		check.add_theme_stylebox_override(zustand, leer)
+	check.add_theme_stylebox_override("hover", hover)
+	check.add_theme_stylebox_override("hover_pressed", hover)
+	return check
+
+
 static func mache_eingabe(text: String, platzhalter: String = "", schrift_groesse: int = 14) -> LineEdit:
 	var edit: LineEdit = LineEdit.new()
 	edit.text = text
@@ -494,6 +510,18 @@ static func mache_listen_button(symbol: Control, titel: String, untertitel: Stri
 		unter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texte.add_child(unter_lbl)
 	return btn
+
+
+## Merkmale als kleine farbige Abzeichen, die umbrechen.
+static func mache_merkmal_badges(merkmale: Array[String]) -> HFlowContainer:
+	var fluss: HFlowContainer = HFlowContainer.new()
+	fluss.add_theme_constant_override("h_separation", 4)
+	fluss.add_theme_constant_override("v_separation", 4)
+	for m: String in PflanzenMerkmale.sortiert_mit_abgeleiteten(merkmale):
+		var badge: PanelContainer = mache_badge(PflanzenMerkmale.merkmal_text(m), PflanzenMerkmale.merkmal_farbe(m))
+		badge.tooltip_text = String(PflanzenMerkmale.merkmal(m).get("info", ""))
+		fluss.add_child(badge)
+	return fluss
 
 
 ## Kleines Farbfeld, z. B. als Symbol für ein Werkzeug.

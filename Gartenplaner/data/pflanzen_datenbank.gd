@@ -1,19 +1,23 @@
 class_name PflanzenDatenbank
 extends Resource
-## Die einzige Quelle für Pflanzen und ihre Beziehungen (Single Source of Truth).
+## Die einzige Quelle für Pflanzen, ihre Beziehungen und den Deko-Katalog (Single Source of Truth).
 ##
-## eintraege:   alle Pflanzen
-## beziehungen: jede Beziehung zwischen zwei Pflanzen genau einmal (gilt in beide Richtungen)
+## eintraege:      alle Pflanzen
+## beziehungen:    jede Beziehung zwischen zwei Pflanzen genau einmal (gilt in beide Richtungen)
+## deko_eintraege: Katalog der Deko-Objekte (Stühle, Grill, Sandkasten, Insektenhotel, ...)
 
 ## Version 1: alte Datei mit Freitext-Feldern und Nachbarlisten pro Pflanze.
 ## Version 2: strukturierte Felder und zentrale Beziehungen.
 ## Version 3: Feld "mehrjaehrig", 60 Standard-Pflanzen und Korrekturen.
 ## Version 4: Wuchshöhe, Wuchsbreite, Wurzelbereich und Keimrate statt eines festen Pflanzabstands.
-const AKTUELLE_VERSION: int = 4
+## Version 5: Art (Gemüse, Kräuter, Blumen, Sträucher, Bäume), Merkmale, Blütezeit,
+##            viele neue Pflanzen und der Deko-Katalog.
+const AKTUELLE_VERSION: int = 5
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []
 @export var beziehungen: Array[PflanzenBeziehung] = []
+@export var deko_eintraege: Array[DekoEintrag] = []
 
 
 # --- Pflanzen ---
@@ -101,3 +105,44 @@ func kopiere_beziehungen(von_id: String, nach_id: String) -> void:
 		var partner: String = b.partner_von(von_id)
 		if partner != nach_id:
 			setze_beziehung(nach_id, partner, b.art, b.grund)
+
+
+# --- Deko-Katalog ---
+
+func finde_deko(deko_id: String) -> DekoEintrag:
+	for d: DekoEintrag in deko_eintraege:
+		if d != null and d.id == deko_id:
+			return d
+	return null
+
+
+func aktualisiere_oder_hinzufuegen_deko(eintrag: DekoEintrag) -> void:
+	for i: int in range(deko_eintraege.size()):
+		if deko_eintraege[i] != null and deko_eintraege[i].id == eintrag.id:
+			deko_eintraege[i] = eintrag
+			return
+	deko_eintraege.append(eintrag)
+
+
+func entferne_deko(deko_id: String) -> bool:
+	for i: int in range(deko_eintraege.size()):
+		if deko_eintraege[i] != null and deko_eintraege[i].id == deko_id:
+			deko_eintraege.remove_at(i)
+			return true
+	return false
+
+
+## Nach Kategorie, innerhalb alphabetisch.
+func sortierte_deko() -> Array[DekoEintrag]:
+	var liste: Array[DekoEintrag] = []
+	for d: DekoEintrag in deko_eintraege:
+		if d != null:
+			liste.append(d)
+	liste.sort_custom(_deko_reihenfolge)
+	return liste
+
+
+static func _deko_reihenfolge(x: DekoEintrag, y: DekoEintrag) -> bool:
+	if x.kategorie != y.kategorie:
+		return x.kategorie < y.kategorie
+	return x.deko_name.naturalnocasecmp_to(y.deko_name) < 0

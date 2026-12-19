@@ -16,8 +16,10 @@ Damit der Updater im Programm die passende Datei findet, schreibt das Skript vor
 das Namensmuster nach application/config/update_datei in project.godot (z. B.
 "gartenplaner-v*-linux-arm64.*"). Jedes Programm sucht dann nur nach seiner eigenen Art.
 
-Andere Plattformen (Android, macOS, Web) werden übersprungen: Android bräuchte einen
-Signier-Schlüssel, macOS einen Mac zum Signieren.
+Android wird nur gebaut, wenn ein Signier-Schlüssel da ist (Umgebungsvariable
+GODOT_ANDROID_KEYSTORE_RELEASE_PATH, dazu _USER und _PASSWORD; die liest Godot selbst).
+Versionsname und Versionscode (1.2.3 -> 10203) setzt das Skript für den Export ein.
+Andere Plattformen (macOS, Web) werden übersprungen: macOS bräuchte einen Mac zum Signieren.
 """
 
 import json
@@ -30,6 +32,7 @@ PLATTFORMEN = {
     # Godot-Plattform -> (system, Dateiendung des Exports)
     "Windows Desktop": ("windows", ".exe"),
     "Linux": ("linux", ""),
+    "Android": ("android", ".apk"),
 }
 ERLAUBTE_ZEICHEN = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -60,6 +63,24 @@ def text(wert):
 
 def sicher(name):
     return ERLAUBTE_ZEICHEN.sub("_", name).strip("_") or "App"
+
+
+def versions_code(version):
+    """1.2.3 -> 10203 (muss bei jedem Android-Update steigen). Zusätze wie -beta zählen nicht."""
+    zahlen = [int(z) for z in re.findall(r"\d+", version.split("-")[0])[:3]]
+    zahlen += [0] * (3 - len(zahlen))
+    return max(1, zahlen[0] * 10000 + zahlen[1] * 100 + zahlen[2])
+
+
+def setze_android_version(vorlagen_text, version):
+    """Trägt Versionsname und -code in alle Android-Vorlagen ein (nur sie haben diese Schlüssel)."""
+    vorlagen_text = re.sub(r"^version/code=.*$", "version/code=%d" % versions_code(version), vorlagen_text, flags=re.M)
+    return re.sub(r"^version/name=.*$", 'version/name="%s"' % version.split("-")[0], vorlagen_text, flags=re.M)
+
+
+def android_schluessel_da():
+    pfad = os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_PATH", "")
+    return bool(pfad) and os.path.isfile(pfad)
 
 
 def setze_update_datei(projekt_text, muster):
@@ -98,12 +119,21 @@ def main():
             print("::notice::Übersprungen: \"%s\" (Server-Export)" % name)
             continue
         system, endung = PLATTFORMEN[plattform]
+        if system == "android":
+            if not android_schluessel_da():
+                print("::notice::Übersprungen: \"%s\" (kein Signier-Schlüssel, Secret ANDROID_KEYSTORE_BASE64 fehlt)" % name)
+                continue
+            if optionen.get("gradle_build/export_format", "0") != "0":
+                print("::notice::Übersprungen: \"%s\" (nur APK wird gebaut, AAB braucht den Gradle-Build)" % name)
+                continue
         architektur = text(optionen.get("binary_format/architecture")) or "x86_64"
         features = [f.strip() for f in text(vorlage.get("custom_features")).split(",") if f.strip()]
         app = app_name
         if features:
             app = text(projekt.get("config/name." + features[0])) or features[0]
-        stamm = "%s-v%s-%s-%s" % (sicher(app), version, system, sicher(architektur))
+        # Android-APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
+        teil = system if system == "android" else "%s-%s" % (system, sicher(architektur))
+        stamm = "%s-v%s-%s" % (sicher(app), version, teil)
         geplant.append({
             "vorlage": name,
             "system": system,
@@ -111,7 +141,8 @@ def main():
             "app": sicher(app),
             "stamm": stamm,
             "endung": endung,
-            "muster": "%s-v*-%s-%s.*" % (sicher(app), system, sicher(architektur)),
+            "muster": "%s-v*-%s.*" % (sicher(app), teil),
+            "teil": teil,
         })
 
     if not geplant:
@@ -133,6 +164,10 @@ def main():
     os.makedirs(ausgabe, exist_ok=True)
     with open("project.godot", encoding="utf-8") as datei:
         original = datei.read()
+    with open("export_presets.cfg", encoding="utf-8") as datei:
+        vorlagen_original = datei.read()
+    with open("export_presets.cfg", "w", encoding="utf-8") as datei:
+        datei.write(setze_android_version(vorlagen_original, version))
 
     downloads = {}
     try:
@@ -153,18 +188,20 @@ def main():
                 datei_name = eintrag["stamm"] + ".zip"
                 subprocess.run(["zip", "-q", "-j", os.path.join(ausgabe, datei_name), ziel], check=True)
                 os.remove(ziel)
-            schluessel = "%s-%s-%s" % (eintrag["app"], eintrag["system"], sicher(eintrag["architektur"]))
+            schluessel = "%s-%s" % (eintrag["app"], eintrag["teil"])
             downloads[schluessel] = datei_name
     finally:
         with open("project.godot", "w", encoding="utf-8") as datei:
             datei.write(original)
+        with open("export_presets.cfg", "w", encoding="utf-8") as datei:
+            datei.write(vorlagen_original)
 
     # version.json für die Update-Quelle "eigene Adresse"
     basis = "https://github.com/%s/releases/download/v%s/" % (repo, version) if repo else ""
     links = {schluessel: basis + datei for schluessel, datei in downloads.items()}
-    for system in ("windows", "linux"):
-        # Kurzform für ältere Programmversionen: Haupt-App, x86_64
-        haupt = "%s-%s-x86_64" % (sicher(app_name), system)
+    for system, teil in (("windows", "windows-x86_64"), ("linux", "linux-x86_64"), ("android", "android")):
+        # Kurzform für ältere Programmversionen: Haupt-App (Windows/Linux: x86_64)
+        haupt = "%s-%s" % (sicher(app_name), teil)
         if haupt in links:
             links[system] = links[haupt]
     info = {

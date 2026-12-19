@@ -1,9 +1,10 @@
 class_name PflanzenDbDialog
 extends ColorRect
-## Dialog zum Bearbeiten der Pflanzen-Datenbank.
+## Dialog zum Bearbeiten der Garten-Datenbank: Pflanzen und Deko-Katalog (oben umschalten).
 ##
-## Links die Liste aller Pflanzen, rechts vier Reiter für die gewählte Pflanze:
-##   Allgemein | Standort | Wuchs | Zeiten | Beziehungen
+## Pflanzen: links die gefilterte Liste, rechts Reiter für die gewählte Pflanze:
+##   Allgemein | Merkmale | Standort | Wuchs | Zeiten | Beziehungen
+## Deko-Katalog: siehe DekoKatalogAnsicht.
 ## Alle Änderungen werden erst mit "Änderungen speichern" in die Datenbank übernommen.
 ## Beziehungen gelten in beide Richtungen: "Tomate – Basilikum: gut" sieht man auch beim Basilikum.
 
@@ -13,9 +14,25 @@ signal geschlossen()
 ## Einträge der Beziehungs-Auswahl. Index 0 = keine Beziehung, danach PflanzenBeziehung.Art + 1.
 const BEZIEHUNG_AUSWAHL: Array[String] = ["–", "Gut", "Neutral", "Schlecht"]
 const KEINE_BEZIEHUNG: int = -1
-const ZEIT_REIHEN: Array[String] = ["vorzucht", "aussaat", "ernte"]
+const ZEIT_REIHEN: Array[String] = ["vorzucht", "aussaat", "ernte", "bluete"]
+## So viele Pflanzen zeigt die Liste auf einmal.
+const SEITE: int = 50
+## So viele Zeilen zeigt der Reiter "Beziehungen" höchstens.
+const MAX_BEZIEHUNGS_ZEILEN: int = 40
+
+## Filter der Liste bleibt beim nächsten Öffnen erhalten.
+static var _filter: PflanzenFilter = PflanzenFilter.new()
 
 var datenbank: PflanzenDatenbank = null
+## Mit dem Deko-Katalog statt den Pflanzen starten.
+var start_mit_deko: bool = false
+
+var _angezeigt: int = SEITE
+var _pflanzen_bereich: Control
+var _deko_ansicht: DekoKatalogAnsicht
+var _modus_knoepfe: Array[Button] = []
+var _titel_lbl: Label
+var _untertitel_lbl: Label
 
 var _ausgewaehlte_id: String = ""
 var _ist_neu: bool = false
@@ -24,8 +41,8 @@ var _aktueller_bild_pfad: String = ""
 var _akt_beziehungen: Dictionary = {}
 
 # Liste links
-var _suche_input: LineEdit
 var _liste_vbox: VBoxContainer
+var _treffer_lbl: Label
 var _status_lbl: Label
 
 # Reiter "Allgemein"
@@ -34,7 +51,11 @@ var _bild_pfad_lbl: Label
 var _name_input: LineEdit
 var _familie_input: LineEdit
 var _farbe_picker: ColorPickerButton
+var _art_auswahl: OptionButton
 var _beschreibung_input: TextEdit
+
+# Reiter "Merkmale": Merkmal-ID -> CheckBox
+var _merkmal_checks: Dictionary = {}
 
 # Reiter "Standort"
 var _licht_auswahl: OptionButton
@@ -79,6 +100,7 @@ func _ready() -> void:
 		_waehle_eintrag(datenbank.sortierte_eintraege()[0].id)
 	else:
 		_neue_pflanze_starten()
+	_zeige_modus(start_mit_deko)
 
 
 func oeffne_mit_pflanze(pflanze_id: String) -> void:
@@ -111,9 +133,15 @@ func _baue_ui() -> void:
 		body_margin.add_theme_constant_override(seite, 16)
 	root_vbox.add_child(body_margin)
 
+	_deko_ansicht = DekoKatalogAnsicht.new()
+	_deko_ansicht.datenbank = datenbank
+	_deko_ansicht.datenbank_geaendert.connect(datenbank_geaendert.emit)
+	body_margin.add_child(_deko_ansicht)
+
 	var split: HBoxContainer = HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
 	body_margin.add_child(split)
+	_pflanzen_bereich = split
 	split.add_child(_baue_liste())
 	split.add_child(VSeparator.new())
 
@@ -126,6 +154,7 @@ func _baue_ui() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	GartenTheme.style_tabs(tabs, 13, 14, 8, 14)
 	tabs.add_child(_baue_reiter_allgemein())
+	tabs.add_child(_baue_reiter_merkmale())
 	tabs.add_child(_baue_reiter_standort())
 	tabs.add_child(_baue_reiter_wuchs())
 	tabs.add_child(_baue_reiter_zeiten())
@@ -151,9 +180,19 @@ func _baue_kopf() -> PanelContainer:
 
 	var texte: VBoxContainer = VBoxContainer.new()
 	texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texte.add_child(GartenTheme.mache_label("Pflanzen-Datenbank", 21))
-	texte.add_child(GartenTheme.mache_label("Alle Pflanzen, Standorte, Zeiten und Beziehungen. Alles im Garten liest von hier.", 12, true))
+	_titel_lbl = GartenTheme.mache_label("Pflanzen-Datenbank", 21)
+	texte.add_child(_titel_lbl)
+	_untertitel_lbl = GartenTheme.mache_label("", 12, true)
+	texte.add_child(_untertitel_lbl)
 	zeile.add_child(texte)
+
+	_modus_knoepfe.clear()
+	for paar: Array in [["Pflanzen", false], ["Deko-Katalog", true]]:
+		var knopf: Button = GartenTheme.mache_button(String(paar[0]), "neutral", 14)
+		knopf.pressed.connect(_zeige_modus.bind(bool(paar[1])))
+		zeile.add_child(knopf)
+		_modus_knoepfe.append(knopf)
+	zeile.add_child(VSeparator.new())
 
 	var schliessen: Button = GartenTheme.mache_button("Schließen", "neutral", 14)
 	schliessen.pressed.connect(_on_schliessen)
@@ -170,10 +209,12 @@ func _baue_liste() -> VBoxContainer:
 	neu.pressed.connect(_neue_pflanze_starten)
 	spalte.add_child(neu)
 
-	_suche_input = GartenTheme.mache_eingabe("", "Pflanze suchen...")
-	_suche_input.clear_button_enabled = true
-	_suche_input.text_changed.connect(_aktualisiere_liste.unbind(1))
-	spalte.add_child(_suche_input)
+	var filter_leiste: PflanzenFilterLeiste = PflanzenFilterLeiste.new()
+	spalte.add_child(filter_leiste)
+	filter_leiste.zeige(_filter, "Pflanze oder Familie suchen...")
+	filter_leiste.geaendert.connect(_on_filter_geaendert)
+	_treffer_lbl = GartenTheme.mache_label("", 11, true)
+	spalte.add_child(_treffer_lbl)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -247,6 +288,9 @@ func _baue_reiter_allgemein() -> ScrollContainer:
 	_familie_input = GartenTheme.mache_eingabe("", "z. B. Kürbisgewächse")
 	_familie_input.custom_minimum_size = Vector2(220.0, 0.0)
 	_feld(zeile, "Pflanzenfamilie", _familie_input)
+	_art_auswahl = GartenTheme.mache_auswahl(PflanzenMerkmale.ART_TEXT, 0)
+	_art_auswahl.custom_minimum_size = Vector2(150.0, 0.0)
+	_feld(zeile, "Art", _art_auswahl)
 	_farbe_picker = ColorPickerButton.new()
 	_farbe_picker.custom_minimum_size = Vector2(120.0, 34.0)
 	_farbe_picker.edit_alpha = false
@@ -259,6 +303,23 @@ func _baue_reiter_allgemein() -> ScrollContainer:
 	_beschreibung_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	GartenTheme.style_input(_beschreibung_input, 10, 8, 14)
 	reiter.add_child(_beschreibung_input)
+	return reiter.get_parent() as ScrollContainer
+
+
+func _baue_reiter_merkmale() -> ScrollContainer:
+	var reiter: VBoxContainer = _neuer_reiter("Merkmale")
+	reiter.add_child(GartenTheme.mache_hinweis("Wofür ist die Pflanze gut? Danach kannst du in allen Pflanzenlisten filtern. "
+		+ "Bienenweide, Schmetterlings- und Nützlingsfreundlich zählen automatisch auch als insektenfreundlich."))
+	_merkmal_checks.clear()
+	var gruppe: String = ""
+	for m: Dictionary in PflanzenMerkmale.MERKMALE:
+		if String(m["gruppe"]) != gruppe:
+			gruppe = String(m["gruppe"])
+			reiter.add_child(GartenTheme.mache_sektion_titel(gruppe))
+		var check: CheckBox = GartenTheme.mache_checkbox("%s – %s" % [String(m["text"]), String(m["info"])])
+		check.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		reiter.add_child(check)
+		_merkmal_checks[String(m["id"])] = check
 	return reiter.get_parent() as ScrollContainer
 
 
@@ -284,14 +345,10 @@ func _baue_reiter_standort() -> ScrollContainer:
 	_temp_max_spin = _mache_temperatur_spin()
 	_feld(temp, "bis", _temp_max_spin)
 
-	_frost_check = CheckBox.new()
-	_frost_check.text = "Frostempfindlich (erst nach den Eisheiligen ins Freie)"
-	_frost_check.add_theme_color_override("font_color", GartenTheme.text_primaer())
+	_frost_check = GartenTheme.mache_checkbox("Frostempfindlich (erst nach den Eisheiligen ins Freie)")
 	reiter.add_child(_frost_check)
 
-	_mehrjaehrig_check = CheckBox.new()
-	_mehrjaehrig_check.text = "Mehrjährig (bleibt mehrere Jahre am selben Platz)"
-	_mehrjaehrig_check.add_theme_color_override("font_color", GartenTheme.text_primaer())
+	_mehrjaehrig_check = GartenTheme.mache_checkbox("Mehrjährig (bleibt mehrere Jahre am selben Platz)")
 	reiter.add_child(_mehrjaehrig_check)
 	return reiter.get_parent() as ScrollContainer
 
@@ -370,7 +427,8 @@ func _mache_temperatur_spin() -> SpinBox:
 
 func _baue_reiter_zeiten() -> ScrollContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Zeiten")
-	reiter.add_child(GartenTheme.mache_hinweis("Monate anklicken, in denen vorgezogen, ins Beet gesät bzw. gepflanzt oder geerntet wird."))
+	reiter.add_child(GartenTheme.mache_hinweis("Monate anklicken, in denen vorgezogen, gesät bzw. gepflanzt, geerntet wird oder die Pflanze blüht. "
+		+ "Bei Bäumen, Sträuchern und gekauften Stauden steht \"Aussaat\" für die Pflanzzeit."))
 
 	var raster: GridContainer = GridContainer.new()
 	raster.columns = 13
@@ -384,7 +442,7 @@ func _baue_reiter_zeiten() -> ScrollContainer:
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		raster.add_child(lbl)
 
-	var titel: Dictionary = {"vorzucht": "Vorzucht", "aussaat": "Aussaat", "ernte": "Ernte"}
+	var titel: Dictionary = {"vorzucht": "Vorzucht", "aussaat": "Aussaat", "ernte": "Ernte", "bluete": "Blüte"}
 	for reihe: String in ZEIT_REIHEN:
 		var farbe: Color = _reihen_farbe(reihe)
 		var name_lbl: HBoxContainer = GartenTheme.mache_punkt_label(String(titel[reihe]), farbe)
@@ -421,6 +479,8 @@ func _reihen_farbe(reihe: String) -> Color:
 			return GartenTheme.AKZENT_VORZUCHT
 		"aussaat":
 			return GartenTheme.AKZENT_AUSSAAT
+		"bluete":
+			return GartenTheme.AKZENT_BLUETE
 	return GartenTheme.AKZENT_ERNTE
 
 
@@ -440,8 +500,9 @@ func _stil_monatsknopf(knopf: Button, farbe: Color) -> void:
 func _baue_reiter_beziehungen() -> ScrollContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Beziehungen")
 	reiter.add_child(GartenTheme.mache_hinweis(
-		"Lege für jede andere Pflanze fest, ob sie ein guter, neutraler oder schlechter Nachbar ist. "
-		+ "Eine Beziehung gilt in beide Richtungen und steht nur einmal in der Datenbank."))
+		"Lege fest, ob eine andere Pflanze ein guter, neutraler oder schlechter Nachbar ist. "
+		+ "Eine Beziehung gilt in beide Richtungen und steht nur einmal in der Datenbank. "
+		+ "Angezeigt werden die gesetzten Beziehungen; für eine neue nach der Pflanze suchen."))
 
 	var kopf: HBoxContainer = HBoxContainer.new()
 	kopf.add_theme_constant_override("separation", 12)
@@ -449,7 +510,7 @@ func _baue_reiter_beziehungen() -> ScrollContainer:
 	_beziehung_suche = GartenTheme.mache_eingabe("", "Pflanze in der Liste suchen...", 13)
 	_beziehung_suche.clear_button_enabled = true
 	_beziehung_suche.custom_minimum_size = Vector2(240.0, 0.0)
-	_beziehung_suche.text_changed.connect(_filtere_beziehungen.unbind(1))
+	_beziehung_suche.text_changed.connect(_baue_beziehungs_zeilen.unbind(1))
 	kopf.add_child(_beziehung_suche)
 	_beziehung_summe = GartenTheme.mache_label("", 12, true)
 	_beziehung_summe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -487,14 +548,30 @@ func _baue_aktionen() -> HBoxContainer:
 #  LISTE LINKS
 # =====================================================================
 
+func _on_filter_geaendert() -> void:
+	_angezeigt = SEITE
+	_aktualisiere_liste()
+
+
+func _mehr_anzeigen() -> void:
+	_angezeigt += SEITE
+	_aktualisiere_liste()
+
+
 func _aktualisiere_liste() -> void:
 	GartenTheme.leere(_liste_vbox)
 	if datenbank == null:
 		return
-	var filter: String = _suche_input.text.to_lower().strip_edges()
-	for eintrag: PflanzeEintrag in datenbank.sortierte_eintraege():
-		if not filter.is_empty() and not eintrag.pflanzen_name.to_lower().contains(filter) and not eintrag.familie.to_lower().contains(filter):
-			continue
+	var treffer: Array[PflanzeEintrag] = _filter.filtere(datenbank.sortierte_eintraege())
+	_treffer_lbl.text = "%d von %d Pflanzen" % [treffer.size(), datenbank.eintraege.size()]
+	if treffer.size() > _angezeigt:
+		var mehr: Button = GartenTheme.mache_button("%d weitere anzeigen" % (treffer.size() - _angezeigt), "ghost", 12)
+		mehr.pressed.connect(_mehr_anzeigen)
+		_liste_vbox.add_child(mehr)
+		# Der Knopf soll unten stehen
+		_liste_vbox.move_child.call_deferred(mehr, -1)
+	for i: int in range(mini(treffer.size(), _angezeigt)):
+		var eintrag: PflanzeEintrag = treffer[i]
 		var aktiv: bool = not _ist_neu and eintrag.id == _ausgewaehlte_id
 		var akz: Color = GartenTheme.akzent()
 		var karte: PanelContainer = PanelContainer.new()
@@ -515,7 +592,11 @@ func _aktualisiere_liste() -> void:
 		zeile.add_child(texte)
 		var name_lbl: Label = GartenTheme.mache_label(eintrag.pflanzen_name if not eintrag.pflanzen_name.is_empty() else "Unbenannt", 14)
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_lbl.clip_text = true
 		texte.add_child(name_lbl)
+		var art_lbl: Label = GartenTheme.mache_label(eintrag.art_text(), 10, false, PflanzenMerkmale.art_farbe(eintrag.art))
+		art_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texte.add_child(art_lbl)
 		var kalender: JahresKalenderBar = JahresKalenderBar.new()
 		kalender.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		kalender.zeige_pflanze(eintrag, true)
@@ -557,7 +638,10 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_aktueller_bild_pfad = e.bild_pfad
 	_name_input.text = e.pflanzen_name
 	_familie_input.text = e.familie
+	_art_auswahl.selected = e.art
 	_farbe_picker.color = e.farbe
+	for m_id: Variant in _merkmal_checks:
+		(_merkmal_checks[m_id] as CheckBox).button_pressed = e.merkmale.has(String(m_id))
 	_hoehe_spin.value = e.wuchs_hoehe_cm
 	_breite_spin.value = e.wuchs_breite_cm
 	_wurzel_breite_spin.value = e.wurzel_breite_cm
@@ -577,6 +661,7 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_setze_monate("vorzucht", e.vorzucht_monate)
 	_setze_monate("aussaat", e.aussaat_monate)
 	_setze_monate("ernte", e.ernte_monate)
+	_setze_monate("bluete", e.bluete_monate)
 
 	_lade_beziehungen(e.id)
 	_aktualisiere_bild_vorschau()
@@ -604,7 +689,7 @@ func _lies_monate(reihe: String) -> Array[int]:
 
 
 func _aktualisiere_kalender_vorschau() -> void:
-	_kalender_bar.setze_monate(_lies_monate("vorzucht"), _lies_monate("aussaat"), _lies_monate("ernte"))
+	_kalender_bar.setze_monate(_lies_monate("vorzucht"), _lies_monate("aussaat"), _lies_monate("ernte"), false, _lies_monate("bluete"))
 
 
 func _aktualisiere_bild_vorschau() -> void:
@@ -629,13 +714,27 @@ func _lade_beziehungen(pflanze_id: String) -> void:
 	_baue_beziehungs_zeilen()
 
 
+## Zeigt die gesetzten Beziehungen und, wenn gesucht wird, die passenden Pflanzen (höchstens MAX_BEZIEHUNGS_ZEILEN).
 func _baue_beziehungs_zeilen() -> void:
 	GartenTheme.leere(_beziehung_liste)
 	_beziehung_zeilen.clear()
+	var suche: String = _beziehung_suche.text.to_lower().strip_edges()
+	var gezeigt: int = 0
+	var ausgelassen: int = 0
 	for partner: PflanzeEintrag in datenbank.sortierte_eintraege():
 		if not _akt_beziehungen.has(partner.id):
 			continue
 		var daten: Dictionary = _akt_beziehungen[partner.id]
+		var gesetzt: bool = int(daten["art"]) != KEINE_BEZIEHUNG
+		var gesucht: bool = not suche.is_empty() and partner.pflanzen_name.to_lower().contains(suche)
+		if suche.is_empty() and not gesetzt:
+			continue
+		if not suche.is_empty() and not gesucht:
+			continue
+		if gezeigt >= MAX_BEZIEHUNGS_ZEILEN:
+			ausgelassen += 1
+			continue
+		gezeigt += 1
 		var karte: PanelContainer = PanelContainer.new()
 		var zeile: HBoxContainer = HBoxContainer.new()
 		zeile.add_theme_constant_override("separation", 8)
@@ -660,7 +759,11 @@ func _baue_beziehungs_zeilen() -> void:
 		_beziehung_liste.add_child(karte)
 		_beziehung_zeilen[partner.id] = karte
 		_faerbe_zeile(partner.id)
-	_filtere_beziehungen()
+	if gezeigt == 0:
+		_beziehung_liste.add_child(GartenTheme.mache_hinweis(
+			"Noch keine Beziehungen. Oben nach einer Pflanze suchen, um eine festzulegen." if suche.is_empty() else "Keine Pflanze gefunden."))
+	if ausgelassen > 0:
+		_beziehung_liste.add_child(GartenTheme.mache_hinweis("... und %d weitere. Suche genauer, um sie zu sehen." % ausgelassen))
 	_aktualisiere_beziehungs_summe()
 
 
@@ -685,14 +788,6 @@ func _faerbe_zeile(partner_id: String) -> void:
 		deckkraft = 0.14
 	var karte: PanelContainer = _beziehung_zeilen[partner_id] as PanelContainer
 	karte.add_theme_stylebox_override("panel", GartenTheme.box(Color(farbe, deckkraft), Color(farbe, 0.6), 6, 1, 8, 5))
-
-
-func _filtere_beziehungen() -> void:
-	var filter: String = _beziehung_suche.text.to_lower().strip_edges()
-	for partner_id: Variant in _beziehung_zeilen:
-		var partner: PflanzeEintrag = datenbank.finde_nach_id(String(partner_id))
-		var karte: PanelContainer = _beziehung_zeilen[partner_id] as PanelContainer
-		karte.visible = filter.is_empty() or partner.pflanzen_name.to_lower().contains(filter)
 
 
 func _aktualisiere_beziehungs_summe() -> void:
@@ -742,6 +837,12 @@ func _on_speichern() -> void:
 		e.id = _ausgewaehlte_id
 	e.pflanzen_name = p_name
 	e.familie = _familie_input.text.strip_edges()
+	e.art = _art_auswahl.selected as PflanzenMerkmale.Art
+	var merkmale: Array[String] = []
+	for m_id: Variant in _merkmal_checks:
+		if (_merkmal_checks[m_id] as CheckBox).button_pressed:
+			merkmale.append(String(m_id))
+	e.merkmale = merkmale
 	e.bild_pfad = _aktueller_bild_pfad
 	e.farbe = _farbe_picker.color
 	e.wuchs_hoehe_cm = float(_hoehe_spin.value)
@@ -760,6 +861,7 @@ func _on_speichern() -> void:
 	e.vorzucht_monate = _lies_monate("vorzucht")
 	e.aussaat_monate = _lies_monate("aussaat")
 	e.ernte_monate = _lies_monate("ernte")
+	e.bluete_monate = _lies_monate("bluete")
 	# Erst die Pflanze, dann die Beziehungen (beide Seiten müssen in der Datenbank stehen)
 	datenbank.aktualisiere_oder_hinzufuegen(e)
 	_speichere_beziehungen(e.id)
@@ -811,6 +913,17 @@ func _on_loeschen() -> void:
 	else:
 		_waehle_eintrag(datenbank.sortierte_eintraege()[0].id)
 	_zeige_status("Pflanze und ihre Beziehungen gelöscht" if fehler == OK else SaveManager.meldung(fehler), fehler != OK)
+
+
+## false = Pflanzen, true = Deko-Katalog
+func _zeige_modus(deko: bool) -> void:
+	_pflanzen_bereich.visible = not deko
+	_deko_ansicht.visible = deko
+	_titel_lbl.text = "Deko-Katalog" if deko else "Pflanzen-Datenbank"
+	_untertitel_lbl.text = "Möbel, Spielgeräte, Wasser und Tierhilfen für den Garten." if deko \
+		else "Alle Pflanzen mit Art, Merkmalen, Standort, Zeiten und Beziehungen. Alles im Garten liest von hier."
+	for i: int in range(_modus_knoepfe.size()):
+		GartenTheme.style_button(_modus_knoepfe[i], "werkzeug_aktiv" if (i == 1) == deko else "neutral", 6, 12, 7, 14)
 
 
 func _zeige_status(text: String, ist_fehler: bool) -> void:

@@ -8,6 +8,8 @@ const TYP_STEINPLATTE: String = "steinplatte"
 const TYP_STEIN: String = "stein"
 const TYP_GRUENFLAECHE: String = "gruenflaeche"
 const TYP_PFLANZBEET: String = "pflanzbeet"
+## Möbel, Spielgeräte, Tierhilfen ... aus dem Deko-Katalog der Datenbank (obj["deko_id"]).
+const TYP_DEKO: String = "deko"
 
 const WERKZEUG_AUSWAHL: String = "auswahl"
 const WERKZEUG_PFLANZEN: String = "pflanzen"
@@ -23,8 +25,15 @@ const ALLE_OBJEKT_TYPEN: Array[String] = [
 ]
 
 
+## Flächen, die man öffnen und bepflanzen kann (Beete und Rasen).
+static func ist_bepflanzbar(typ: String) -> bool:
+	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE
+
+
 static func typ_label(typ: String) -> String:
 	match typ:
+		TYP_DEKO:
+			return "Deko-Objekt"
 		TYP_HUETTE:
 			return "Hütte / Gebäude"
 		TYP_TERRASSE:
@@ -45,6 +54,8 @@ static func typ_label(typ: String) -> String:
 
 static func typ_kurzname(typ: String) -> String:
 	match typ:
+		TYP_DEKO:
+			return "Deko"
 		TYP_HUETTE:
 			return "Hütte"
 		TYP_TERRASSE:
@@ -69,6 +80,8 @@ static func typ_kategorie(typ: String) -> String:
 			return "Natur"
 		TYP_PFLANZBEET:
 			return "Pflanzen"
+		TYP_DEKO:
+			return "Deko"
 		_:
 			return "Bau & Stein"
 
@@ -126,7 +139,10 @@ static func standard_stil(typ: String) -> String:
 
 
 ## Dicke des Beet-Rahmens in cm (Holzrahmen beim Hochbeet, schmaler Erdrand beim Bodenbeet).
+## Rasenflächen haben keinen Rand.
 static func beet_rahmen_cm(beet: Dictionary) -> float:
+	if String(beet.get("typ", "")) == TYP_GRUENFLAECHE:
+		return 0.0
 	var gr: Vector2 = beet.get("groesse", Vector2(200.0, 100.0)) as Vector2
 	var max_rahmen: float = minf(gr.x, gr.y) * 0.14
 	if String(beet.get("stil", "hochbeet")) == "hochbeet":
@@ -157,6 +173,19 @@ static func erstelle_objekt(
 		"stil": standard_stil(typ),
 		"pflanzen": [],
 	}
+	return obj
+
+
+## Deko-Objekt aus dem Katalog. Größe, Farbe und Stil werden ins Objekt kopiert,
+## damit der Garten auch ohne den Katalogeintrag richtig gezeichnet wird.
+static func erstelle_deko(eintrag: DekoEintrag, pos: Vector2, groesse: Vector2 = Vector2.ZERO) -> Dictionary:
+	var ziel_groesse: Vector2 = groesse
+	if ziel_groesse.x < 5.0 or ziel_groesse.y < 5.0:
+		ziel_groesse = Vector2(eintrag.breite_cm, eintrag.tiefe_cm)
+	var obj: Dictionary = erstelle_objekt(TYP_DEKO, pos, ziel_groesse, eintrag.deko_name)
+	obj["deko_id"] = eintrag.id
+	obj["farbe"] = eintrag.farbe
+	obj["stil"] = eintrag.stil
 	return obj
 
 

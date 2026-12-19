@@ -22,6 +22,8 @@ static func zeichne(ci: CanvasItem, obj: Dictionary, r: Rect2, farbe: Color, alp
 			_zeichne_stein(ci, r, farbe, alpha)
 		GartenObjektFactory.TYP_PFLANZBEET:
 			_zeichne_pflanzbeet(ci, obj, r, farbe, alpha)
+		GartenObjektFactory.TYP_DEKO:
+			DekoZeichner.zeichne(ci, String(obj.get("stil", "")), r, farbe, alpha)
 		_:
 			ci.draw_rect(r, farbe, true)
 

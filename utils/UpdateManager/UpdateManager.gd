@@ -37,6 +37,7 @@ const STANDARD: Dictionary = {
 	"eigene_url": "",
 	"datei_windows": "windows",
 	"datei_linux": "linux",
+	"datei_android": "android",
 	"ignorierte_version": "",
 }
 
@@ -250,7 +251,7 @@ func _lies_version_json(daten: Variant) -> Dictionary:
 	}
 
 
-## "windows", "linux" oder "macos"
+## "windows", "linux", "android" oder "macos"
 func _system_schluessel() -> String:
 	return OS.get_name().to_lower()
 
@@ -284,21 +285,13 @@ func _download_schluessel() -> String:
 
 
 func _standard_filter() -> String:
-	match _system_schluessel():
-		"windows":
-			return String(STANDARD["datei_windows"])
-		"linux":
-			return String(STANDARD["datei_linux"])
-	return ""
+	var schluessel: String = "datei_" + _system_schluessel()
+	return String(STANDARD.get(schluessel, ""))
 
 
 func _datei_filter() -> String:
-	match _system_schluessel():
-		"windows":
-			return String(einstellungen["datei_windows"]).strip_edges()
-		"linux":
-			return String(einstellungen["datei_linux"]).strip_edges()
-	return ""
+	var schluessel: String = "datei_" + _system_schluessel()
+	return String(einstellungen.get(schluessel, "")).strip_edges()
 
 
 func _fertig(neuer_status: Status, text: String = "") -> void:

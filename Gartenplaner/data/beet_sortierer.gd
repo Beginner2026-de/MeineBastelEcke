@@ -15,6 +15,10 @@ extends RefCounted
 ## verschenkt). Das wird mit mehreren Reihenfolgen und zwei Füllrichtungen (zeilenweise von oben,
 ## spaltenweise von links) versucht, das beste Ergebnis gewinnt.
 ## Was nirgends passt, kommt an die Stelle mit der kleinsten Überlappung und wird gemeldet.
+##
+## Hindernisse: Objekte, die auf der Fläche liegen (Terrasse, Hütte, Beet auf dem Rasen, ...).
+## Dort dürfen keine Wurzeln hin. Auf Rasenflächen darf die halbe Wurzel über den Rand hinausragen,
+## denn dort endet der Boden nicht wie bei einem Beet.
 
 ## So viele Reihenfolgen werden höchstens ausprobiert.
 const MAX_VERSUCHE: int = 16
@@ -51,7 +55,7 @@ const NOTE_GUT: float = 0.5
 ##   "positionen":      instanz_id -> Vector2 (lokal im Beet, wie in beet["pflanzen"])
 ##   "nicht_platziert": Array[String] der instanz_ids, die nicht ohne Überlappung passen
 ##   "gute_paare", "schlechte_paare": Mischkultur-Paare, die nah beieinander stehen
-static func sortiere(beet: Dictionary, datenbank: PflanzenDatenbank) -> Dictionary:
+static func sortiere(beet: Dictionary, datenbank: PflanzenDatenbank, hindernisse: Array[Rect2] = []) -> Dictionary:
 	var pflanzen: Array[Dictionary] = []
 	var eintraege: Array[PflanzeEintrag] = []
 	for item: Variant in beet.get("pflanzen", []):
@@ -68,7 +72,7 @@ static func sortiere(beet: Dictionary, datenbank: PflanzenDatenbank) -> Dictiona
 	if anzahl == 0:
 		return leer
 
-	var ctx: Dictionary = _baue_kontext(beet, eintraege, datenbank)
+	var ctx: Dictionary = _baue_kontext(beet, eintraege, datenbank, hindernisse)
 	var reihenfolgen: Array[Array] = _reihenfolgen(eintraege, pflanzen)
 
 	# Bei quadratischen oder hohen Beeten lohnt nur das zeilenweise Füllen von oben
@@ -101,8 +105,9 @@ static func sortiere(beet: Dictionary, datenbank: PflanzenDatenbank) -> Dictiona
 	return {"positionen": positionen, "nicht_platziert": nicht_platziert, "gute_paare": paare.x, "schlechte_paare": paare.y}
 
 
-## Prüft eine fertige Anordnung: instanz_ids, die eine Abstandsregel verletzen (zu eng oder am Rand).
-static func finde_konflikte(beet: Dictionary, datenbank: PflanzenDatenbank) -> Dictionary:
+## Prüft eine fertige Anordnung: instanz_ids, die eine Abstandsregel verletzen
+## (zu eng oder mit den Wurzeln unter einem Hindernis).
+static func finde_konflikte(beet: Dictionary, datenbank: PflanzenDatenbank, hindernisse: Array[Rect2] = []) -> Dictionary:
 	var konflikte: Dictionary = {}
 	if datenbank == null:
 		return konflikte
@@ -115,6 +120,10 @@ static func finde_konflikte(beet: Dictionary, datenbank: PflanzenDatenbank) -> D
 		if a == null:
 			continue
 		var pa: Vector2 = (liste[i] as Dictionary).get("pos", Vector2.ZERO) as Vector2
+		var wurzel: float = maxf(a.platz_radius_cm(), MIN_RAND_CM)
+		for h: Rect2 in hindernisse:
+			if _abstand_zu_rect(pa, h) < wurzel - MischkulturService.ZU_ENG_TOLERANZ_CM:
+				konflikte[String((liste[i] as Dictionary).get("instanz_id", ""))] = true
 		for j: int in range(i + 1, liste.size()):
 			var b: PflanzeEintrag = eintraege[j]
 			if b == null:
@@ -124,6 +133,43 @@ static func finde_konflikte(beet: Dictionary, datenbank: PflanzenDatenbank) -> D
 				konflikte[String((liste[i] as Dictionary).get("instanz_id", ""))] = true
 				konflikte[String((liste[j] as Dictionary).get("instanz_id", ""))] = true
 	return konflikte
+
+
+## Rechtecke (lokal in der Fläche) aller Objekte, die über der Fläche liegen und sie berühren.
+## Gedrehte Objekte zählen mit ihrem umschließenden Rechteck. Andere Rasenflächen sind kein Hindernis.
+static func hindernisse_fuer(plan: GartenPlan, flaeche: Dictionary) -> Array[Rect2]:
+	var ergebnis: Array[Rect2] = []
+	if plan == null or flaeche.is_empty():
+		return ergebnis
+	var flaeche_pos: Vector2 = flaeche.get("pos", Vector2.ZERO) as Vector2
+	var flaeche_rect: Rect2 = Rect2(flaeche_pos, flaeche.get("groesse", Vector2.ZERO) as Vector2)
+	var darueber: bool = false
+	for obj: Dictionary in plan.objekte:
+		if String(obj.get("id", "")) == String(flaeche.get("id", "")):
+			darueber = true
+			continue
+		if not darueber or String(obj.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE:
+			continue
+		var r: Rect2 = _umschliessendes_rect(obj)
+		if r.intersects(flaeche_rect):
+			ergebnis.append(Rect2(r.position - flaeche_pos, r.size))
+	return ergebnis
+
+
+static func _umschliessendes_rect(obj: Dictionary) -> Rect2:
+	var r: Rect2 = Rect2(obj.get("pos", Vector2.ZERO) as Vector2, obj.get("groesse", Vector2.ZERO) as Vector2)
+	var winkel: float = deg_to_rad(float(obj.get("rotation_deg", 0.0)))
+	if is_zero_approx(winkel):
+		return r
+	var halb: Vector2 = r.size * 0.5
+	var aussen: Vector2 = Vector2(
+		absf(halb.x * cos(winkel)) + absf(halb.y * sin(winkel)),
+		absf(halb.x * sin(winkel)) + absf(halb.y * cos(winkel)))
+	return Rect2(r.get_center() - aussen, aussen * 2.0)
+
+
+static func _abstand_zu_rect(p: Vector2, r: Rect2) -> float:
+	return p.distance_to(p.clamp(r.position, r.end))
 
 
 # =====================================================================
@@ -136,7 +182,7 @@ static func _boden_rect(beet: Dictionary) -> Rect2:
 
 
 ## Alles, was beim Setzen immer wieder gebraucht wird, einmal vorrechnen.
-static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], datenbank: PflanzenDatenbank) -> Dictionary:
+static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], datenbank: PflanzenDatenbank, hindernisse: Array[Rect2]) -> Dictionary:
 	var anzahl: int = eintraege.size()
 	var boden: Rect2 = _boden_rect(beet)
 	# Mindestabstände und Mischkultur-Beziehung (+1 gut, -1 schlecht, 0 neutral) für jedes Paar
@@ -154,10 +200,15 @@ static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], da
 		beziehung.append(zeile_beziehung)
 
 	# Erlaubter Bereich für die Mitte jeder Pflanze: Wurzeln bleiben im Beet
+	# (im Rasen darf die halbe Wurzel über den Rand ragen)
+	var rand_anteil: float = 0.5 if String(beet.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE else 1.0
 	var bereiche: Array[Rect2] = []
 	var hoehen: PackedFloat32Array = PackedFloat32Array()
+	var wurzel_radien: PackedFloat32Array = PackedFloat32Array()
 	for e: PflanzeEintrag in eintraege:
-		var rand: float = maxf(e.wurzel_breite_cm * 0.5, MIN_RAND_CM)
+		wurzel_radien.append(maxf(e.platz_radius_cm(), MIN_RAND_CM))
+		# Bei Gehölzen ist das schon nur die Baumscheibe: die muss ganz auf der Fläche liegen
+		var rand: float = maxf(e.platz_radius_cm() * (1.0 if e.ist_gehoelz() else rand_anteil), MIN_RAND_CM)
 		var lo: Vector2 = boden.position + Vector2(rand, rand)
 		var hi: Vector2 = boden.end - Vector2(rand, rand)
 		# Beet schmaler als die Wurzeln: dann eben mittig
@@ -178,6 +229,8 @@ static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], da
 		"bereiche": bereiche,
 		"hoehen": hoehen,
 		"reichweite": MischkulturService.STANDARD_NACHBAR_RADIUS_CM,
+		"hindernisse": hindernisse,
+		"wurzel_radien": wurzel_radien,
 	}
 
 
@@ -320,6 +373,22 @@ static func _kandidaten(i: int, gesetzt: Array[int], pos: Array[Vector2], ctx: D
 			var winkel: float = TAU * float(w) / float(WINKEL_SCHRITTE)
 			punkte.append(mitte + Vector2(cos(winkel), sin(winkel)) * r)
 
+	# Ecken und Kanten der Hindernisse (mit Wurzelabstand)
+	var wurzel_r: float = (ctx["wurzel_radien"] as PackedFloat32Array)[i]
+	for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
+		var aussen: Rect2 = h.grow(wurzel_r)
+		var schritt: float = maxf(wurzel_r, 15.0)
+		var x: float = aussen.position.x
+		while x <= aussen.end.x:
+			punkte.append(Vector2(x, aussen.position.y))
+			punkte.append(Vector2(x, aussen.end.y))
+			x += schritt
+		var y: float = aussen.position.y
+		while y <= aussen.end.y:
+			punkte.append(Vector2(aussen.position.x, y))
+			punkte.append(Vector2(aussen.end.x, y))
+			y += schritt
+
 	# Berührt zwei gesetzte Pflanzen gleichzeitig (die dichteste Packung)
 	for a: int in range(gesetzt.size()):
 		var ja: int = gesetzt[a]
@@ -349,6 +418,10 @@ static func _ist_frei(i: int, p: Vector2, gesetzt: Array[int], pos: Array[Vector
 		return false
 	if p.x > bereich.end.x + EPSILON or p.y > bereich.end.y + EPSILON:
 		return false
+	var wurzel_r: float = (ctx["wurzel_radien"] as PackedFloat32Array)[i]
+	for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
+		if _abstand_zu_rect(p, h) < wurzel_r - EPSILON:
+			return false
 	var abstand: PackedFloat32Array = (ctx["abstand"] as Array[PackedFloat32Array])[i]
 	for j: int in gesetzt:
 		if p.distance_to(pos[j]) < abstand[j] - EPSILON:
@@ -412,6 +485,8 @@ static func _geringste_ueberlappung(i: int, gesetzt: Array[int], pos: Array[Vect
 		while x <= bereich.end.x + EPSILON:
 			var p: Vector2 = Vector2(x, y)
 			var summe: float = 0.0
+			for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
+				summe += maxf(0.0, (ctx["wurzel_radien"] as PackedFloat32Array)[i] - _abstand_zu_rect(p, h)) * 2.0
 			for j: int in gesetzt:
 				summe += maxf(0.0, abstand[j] - p.distance_to(pos[j]))
 			if summe < beste_ueberlappung:

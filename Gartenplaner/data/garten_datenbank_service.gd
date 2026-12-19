@@ -1,6 +1,8 @@
 class_name GartenDatenbankService
 extends RefCounted
 ## Pflanzen-Datenbank: laden, speichern, Standard-Einträge und Pflanzenbilder.
+## Die 60 ersten Pflanzen stehen unten, alle weiteren Pflanzen und der Deko-Katalog
+## in PflanzenKatalog und DekoKatalog.
 ##
 ## Die Datenbank liegt über den SaveManager in  user://garten_datenbank/pflanzen.tres
 ## (eigener Ordner, damit sie nicht in der Liste der Gartenpläne auftaucht).
@@ -171,7 +173,10 @@ static func erstelle_standard_datenbank() -> PflanzenDatenbank:
 	var db: PflanzenDatenbank = PflanzenDatenbank.new()
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	_fuege_standard_pflanzen_hinzu(db)
+	PflanzenKatalog.fuege_neue_pflanzen_hinzu(db, EIGENE_SVG_ORDNER)
 	_fuege_standard_beziehungen_hinzu(db)
+	PflanzenKatalog.fuege_beziehungen_hinzu(db)
+	db.deko_eintraege = DekoKatalog.erstelle_standard()
 	return db
 
 
@@ -825,6 +830,9 @@ static func _zeiten(db: PflanzenDatenbank, vorzucht: Array[int], aussaat: Array[
 	# Wuchs, Wurzeln und Keimrate stehen gesammelt in PflanzenWuchsDaten
 	if not PflanzenWuchsDaten.wende_an(e):
 		Loggie.warn("Keine Wuchsdaten für Standard-Pflanze: ", e.id)
+	# Art, Blütezeit und Merkmale stehen in PflanzenKatalog.BESTAND
+	if not PflanzenKatalog.wende_bestand_an(e):
+		Loggie.warn("Keine Art und Merkmale für Standard-Pflanze: ", e.id)
 
 
 static func _b(db: PflanzenDatenbank, id_1: String, id_2: String, art: PflanzenBeziehung.Art, grund: String) -> void:

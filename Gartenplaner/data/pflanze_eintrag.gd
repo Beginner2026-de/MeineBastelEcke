@@ -31,6 +31,10 @@ const ALTE_FELDER: Array[String] = [
 @export_multiline var beschreibung: String = ""
 @export var bild_pfad: String = ""
 @export var farbe: Color = Color("#58b970")
+## Gemüse, Kräuter, Blumen, Sträucher oder Bäume (Reiter im Filter).
+@export var art: PflanzenMerkmale.Art = PflanzenMerkmale.Art.GEMUESE
+## Merkmal-IDs aus PflanzenMerkmale, z. B. ["bienenweide", "heimisch"].
+@export var merkmale: Array[String] = []
 
 @export_group("Wuchs")
 ## Höhe der ausgewachsenen Pflanze.
@@ -59,6 +63,8 @@ const ALTE_FELDER: Array[String] = [
 @export var vorzucht_monate: Array[int] = []
 @export var aussaat_monate: Array[int] = []
 @export var ernte_monate: Array[int] = []
+## Monate, in denen die Pflanze blüht (wichtig für Bienen und Falter).
+@export var bluete_monate: Array[int] = []
 
 ## Nur für die Migration, wird nicht gespeichert.
 var alte_felder: Dictionary = {}
@@ -80,10 +86,26 @@ func _set(eigenschaft: StringName, wert: Variant) -> bool:
 
 ## Mindestabstand Mitte zu Mitte zwischen zwei Pflanzen:
 ## Die Hauptwurzelbereiche dürfen sich nicht berühren, die Blattkreise höchstens um 10 % überlappen.
+## Ausnahme Unterpflanzung: Stauden, Blumen und Kräuter dürfen unter die Krone eines Baums oder
+## Strauchs, aber nicht auf die Baumscheibe und nicht in die innere Hälfte der Krone.
 static func mindestabstand_cm(a: PflanzeEintrag, b: PflanzeEintrag) -> float:
+	if a.ist_gehoelz() != b.ist_gehoelz():
+		var gehoelz: PflanzeEintrag = a if a.ist_gehoelz() else b
+		var klein: PflanzeEintrag = b if a.ist_gehoelz() else a
+		return maxf(gehoelz.platz_radius_cm() + klein.wurzel_breite_cm * 0.5,
+			gehoelz.wuchs_breite_cm * 0.25 + klein.wuchs_breite_cm * 0.5 * (1.0 - BLATT_UEBERLAPPUNG))
 	var wurzeln: float = (a.wurzel_breite_cm + b.wurzel_breite_cm) * 0.5
 	var blaetter: float = (a.wuchs_breite_cm + b.wuchs_breite_cm) * 0.5 * (1.0 - BLATT_UEBERLAPPUNG)
 	return maxf(wurzeln, blaetter)
+
+
+## Radius um die Mitte, der frei von Wegen, Möbeln usw. bleiben und auf der Fläche liegen muss:
+## bei Bäumen und Sträuchern die Baumscheibe (Stamm und Wurzelansatz, die Krone darf überall
+## hinüberragen), sonst der Hauptwurzelbereich.
+func platz_radius_cm() -> float:
+	if ist_gehoelz():
+		return clampf(wuchs_breite_cm * 0.15, 30.0, 150.0)
+	return wurzel_breite_cm * 0.5
 
 
 ## Pflanzabstand zur gleichen Sorte (wie auf der Samentüte, Mitte zu Mitte).
@@ -92,15 +114,42 @@ func pflanzabstand_cm() -> float:
 
 
 func wuchs_text() -> String:
-	return "%d cm hoch, %d cm breit" % [int(roundf(wuchs_hoehe_cm)), int(roundf(wuchs_breite_cm))]
+	return "%s hoch, %s breit" % [laenge_text(wuchs_hoehe_cm), laenge_text(wuchs_breite_cm)]
 
 
 func wurzel_text() -> String:
-	return "%d cm breit, %d cm tief" % [int(roundf(wurzel_breite_cm)), int(roundf(wurzel_tiefe_cm))]
+	return "%s breit, %s tief" % [laenge_text(wurzel_breite_cm), laenge_text(wurzel_tiefe_cm)]
+
+
+## 45 -> "45 cm", 450 -> "4,5 m", 1200 -> "12 m"
+static func laenge_text(cm: float) -> String:
+	if cm < 200.0:
+		return "%d cm" % int(roundf(cm))
+	var meter: String = String.num(cm / 100.0, 1).replace(".", ",")
+	return meter.trim_suffix(",0") + " m"
 
 
 func keimrate_text() -> String:
 	return "%d %%" % int(roundf(keimrate * 100.0))
+
+
+# --- Art & Merkmale ---
+
+func hat_merkmal(merkmal_id: String) -> bool:
+	return PflanzenMerkmale.hat(merkmale, merkmal_id)
+
+
+func art_text() -> String:
+	return PflanzenMerkmale.art_text(art)
+
+
+func ist_gehoelz() -> bool:
+	return PflanzenMerkmale.ist_gehoelz(art)
+
+
+## "Aussaat" passt nicht zu Bäumen und Stauden aus der Gärtnerei: dort heißt es "Pflanzen".
+func aussaat_wort() -> String:
+	return "Pflanzen" if ist_gehoelz() or keimrate >= 1.0 else "Aussaat"
 
 
 # --- Texte für die Anzeige ---

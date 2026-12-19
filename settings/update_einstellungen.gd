@@ -15,6 +15,7 @@ var _github_box: VBoxContainer
 var _repo_edit: LineEdit
 var _win_edit: LineEdit
 var _linux_edit: LineEdit
+var _android_edit: LineEdit
 var _url_box: VBoxContainer
 var _url_edit: LineEdit
 var _meldung_lbl: Label
@@ -76,6 +77,7 @@ func _baue() -> void:
 	_hinweis(_github_box, "Steht in der Adresse des Repositorys: github.com/besitzer/name")
 	_win_edit = _feld(_github_box, "Download-Datei enthält (Windows)", "windows")
 	_linux_edit = _feld(_github_box, "Download-Datei enthält (Linux)", "linux")
+	_android_edit = _feld(_github_box, "Download-Datei enthält (Android)", "android")
 	_hinweis(_github_box, "Daran wird im Release die passende Datei erkannt. Passt keine, öffnet sich die Release-Seite.")
 
 	_url_box = VBoxContainer.new()
@@ -162,6 +164,7 @@ func _zeige_werte() -> void:
 	_repo_edit.text = String(e["github_repo"])
 	_win_edit.text = String(e["datei_windows"])
 	_linux_edit.text = String(e["datei_linux"])
+	_android_edit.text = String(e["datei_android"])
 	_url_edit.text = String(e["eigene_url"])
 	_on_quelle_gewaehlt(_quelle_opt.selected)
 
@@ -197,6 +200,7 @@ func _speichern() -> void:
 	e["github_repo"] = repo
 	e["datei_windows"] = _win_edit.text.strip_edges()
 	e["datei_linux"] = _linux_edit.text.strip_edges()
+	e["datei_android"] = _android_edit.text.strip_edges()
 	e["eigene_url"] = url
 	_melde_ergebnis(UpdateManager.speichere_einstellungen(), "Gespeichert.")
 	# Mit der (vielleicht neuen) Quelle gleich einmal prüfen

@@ -225,8 +225,9 @@ func _aktualisiere_linke_leiste() -> void:
 	else:
 		var werkzeuge: GartenWerkzeuge = GartenWerkzeuge.new()
 		_links.add_child(werkzeuge)
-		werkzeuge.zeige(_plan, _canvas)
+		werkzeuge.zeige(_plan, _canvas, _datenbank)
 		werkzeuge.werkzeug_gewaehlt.connect(_on_werkzeug_gewaehlt)
+		werkzeuge.deko_katalog_gedrueckt.connect(_oeffne_deko_katalog)
 		werkzeuge.objekt_gewaehlt.connect(_waehle_objekt)
 		werkzeuge.beet_oeffnen.connect(_canvas.zoome_auf_beet.bind(true))
 
@@ -284,16 +285,20 @@ func _zeige_steckbrief(beet: Dictionary) -> Control:
 
 
 func _aktualisiere_statuszeile() -> void:
+	var flaeche: String = "Rasen" if String(_canvas.finde_objekt(_canvas.aktives_beet_id).get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE else "Beet"
 	if _canvas.ist_beet_modus() and _canvas.werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN:
 		var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(_canvas.aktive_pflanze_id)
 		var pflanzen_name: String = eintrag.pflanzen_name if eintrag != null else "Pflanze"
-		_status_lbl.text = "Beet-Modus: Klicke ins Beet, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % pflanzen_name
+		_status_lbl.text = "%s: Klicke hinein, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % [flaeche, pflanzen_name]
 	elif _canvas.ist_beet_modus():
-		_status_lbl.text = "Beet-Modus: Pflanze anklicken für Steckbrief & Position  ·  Ziehen zum Verschieben  ·  Esc oder Klick außerhalb = Übersicht"
+		_status_lbl.text = "%s: Pflanze anklicken für Steckbrief & Position  ·  Ziehen zum Verschieben  ·  Esc oder Klick außerhalb = Übersicht" % flaeche
+	elif _canvas.werkzeug == GartenObjektFactory.TYP_DEKO:
+		var deko: DekoEintrag = _datenbank.finde_deko(_canvas.aktive_deko_id)
+		_status_lbl.text = "%s: Klicken zum Aufstellen oder Fläche aufziehen  ·  Esc zum Abbrechen" % (deko.deko_name if deko != null else "Deko")
 	elif _canvas.werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
 		_status_lbl.text = "Zeichnen (%s): Auf der Fläche ziehen oder einfach klicken für Standardgröße  ·  Esc zum Abbrechen" % GartenObjektFactory.typ_label(_canvas.werkzeug)
 	else:
-		_status_lbl.text = "Auswählen & Ziehen zum Bewegen  ·  Ecken ziehen für Maße  ·  Klick auf Pflanzbeet = Heranzoomen & Bepflanzen  ·  Rechtsklick/Mittelklick = Verschieben"
+		_status_lbl.text = "Auswählen & Ziehen  ·  Klick auf Beet bzw. Doppelklick auf Rasen = Bepflanzen  ·  Ecken ziehen für Maße  ·  Rechts-/Mittelklick = Ansicht verschieben"
 
 
 # =====================================================================
@@ -378,7 +383,8 @@ func _waehle_pflanze_in_beet(beet_id: String, instanz_id: String) -> void:
 ## Klick auf ein Werkzeug oder eine Pflanze in der linken Leiste.
 ## Nochmal auf das aktive Werkzeug / die aktive Pflanze klicken schaltet zurück auf Auswählen.
 func _on_werkzeug_gewaehlt(neues_werkzeug: String, pflanze_id: String) -> void:
-	var schon_aktiv: bool = _canvas.werkzeug == neues_werkzeug and _canvas.aktive_pflanze_id == pflanze_id
+	var aktive_id: String = _canvas.aktive_deko_id if neues_werkzeug == GartenObjektFactory.TYP_DEKO else _canvas.aktive_pflanze_id
+	var schon_aktiv: bool = _canvas.werkzeug == neues_werkzeug and aktive_id == pflanze_id
 	if schon_aktiv and neues_werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
 		_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
 		_zeige_toast("Werkzeug abgewählt")
@@ -469,7 +475,7 @@ func _sortiere_beet() -> void:
 		var pflanze: Dictionary = item as Dictionary
 		vorher[String(pflanze.get("instanz_id", ""))] = pflanze.get("pos", Vector2.ZERO)
 
-	var ergebnis: Dictionary = BeetSortierer.sortiere(beet, _datenbank)
+	var ergebnis: Dictionary = BeetSortierer.sortiere(beet, _datenbank, BeetSortierer.hindernisse_fuer(_plan, beet))
 	var positionen: Dictionary = ergebnis["positionen"]
 	for item: Variant in liste:
 		var pflanze: Dictionary = item as Dictionary
@@ -481,9 +487,9 @@ func _sortiere_beet() -> void:
 	var nicht_platziert: int = (ergebnis["nicht_platziert"] as Array).size()
 	var text: String = ""
 	if nicht_platziert > 0:
-		text = "Beet sortiert: %d von %d Pflanzen passen nicht ohne Überlappung (rot markiert)" % [nicht_platziert, liste.size()]
+		text = "Sortiert: %d von %d Pflanzen passen nicht ohne Überlappung (rot markiert)" % [nicht_platziert, liste.size()]
 	else:
-		text = "Beet sortiert: alle %d Pflanzen passen" % liste.size()
+		text = "Sortiert: alle %d Pflanzen passen" % liste.size()
 	if int(ergebnis["gute_paare"]) > 0:
 		text += "  ·  %d gute Nachbarschaften" % int(ergebnis["gute_paare"])
 	if int(ergebnis["schlechte_paare"]) > 0:
@@ -525,6 +531,14 @@ func _oeffne_datenbank(vorauswahl_id: String) -> void:
 	add_child(dialog)
 	if not vorauswahl_id.is_empty():
 		dialog.oeffne_mit_pflanze(vorauswahl_id)
+	dialog.datenbank_geaendert.connect(_on_datenbank_geaendert)
+
+
+func _oeffne_deko_katalog() -> void:
+	var dialog: PflanzenDbDialog = PflanzenDbDialog.new()
+	dialog.datenbank = _datenbank
+	dialog.start_mit_deko = true
+	add_child(dialog)
 	dialog.datenbank_geaendert.connect(_on_datenbank_geaendert)
 
 

@@ -25,16 +25,24 @@ func zeige(obj: Dictionary, datenbank: PflanzenDatenbank, im_beet_modus: bool) -
 	var obj_id: String = String(obj.get("id", ""))
 	var typ: String = String(obj.get("typ", ""))
 	var ist_beet: bool = typ == GartenObjektFactory.TYP_PFLANZBEET
+	var bepflanzbar: bool = GartenObjektFactory.ist_bepflanzbar(typ)
+	var deko: DekoEintrag = datenbank.finde_deko(String(obj.get("deko_id", ""))) if typ == GartenObjektFactory.TYP_DEKO else null
 
 	var badge_farbe: Color = GartenTheme.akzent() if ist_beet else GartenObjektFactory.standard_farbe(typ).lightened(0.25)
 	var kopf: HBoxContainer = HBoxContainer.new()
+	kopf.add_theme_constant_override("separation", 6)
 	kopf.add_child(GartenTheme.mache_badge(GartenObjektFactory.typ_label(typ), badge_farbe))
+	if deko != null:
+		kopf.add_child(GartenTheme.mache_badge(DekoEintrag.kategorie_text(deko.kategorie), deko.farbe.lightened(0.2)))
 	add_child(kopf)
 
-	if ist_beet and not im_beet_modus:
-		var oeffnen: Button = GartenTheme.mache_button("Beet öffnen & bepflanzen", "primaer", 14)
+	if bepflanzbar and not im_beet_modus:
+		var text: String = "Beet öffnen & bepflanzen" if ist_beet else "Rasen öffnen & bepflanzen"
+		var oeffnen: Button = GartenTheme.mache_button(text, "primaer", 14)
 		oeffnen.pressed.connect(beet_oeffnen.emit.bind(obj_id))
 		add_child(oeffnen)
+	if deko != null:
+		_baue_deko_info(deko)
 
 	add_child(GartenTheme.mache_sektion_titel("Bezeichnung"))
 	var name_feld: LineEdit = GartenTheme.mache_eingabe(String(obj.get("name", "")))
@@ -42,13 +50,13 @@ func zeige(obj: Dictionary, datenbank: PflanzenDatenbank, im_beet_modus: bool) -
 	add_child(name_feld)
 
 	_baue_masse()
-	if not ist_beet:
-		_baue_drehung()
-	else:
+	if ist_beet:
 		_baue_beet_stil()
+	elif not bepflanzbar:
+		_baue_drehung()
 	_baue_farbe(ist_beet)
 
-	if ist_beet:
+	if bepflanzbar:
 		_baue_pflanzenliste(datenbank)
 	if not im_beet_modus:
 		_baue_aktionen(obj_id)
@@ -67,6 +75,32 @@ func synchronisiere() -> void:
 
 
 # --- Abschnitte ---
+
+func _baue_deko_info(deko: DekoEintrag) -> void:
+	var karte: PanelContainer = PanelContainer.new()
+	karte.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.karte_farbe(), GartenTheme.rand_farbe(), 8, 1, 10, 8))
+	var spalte: VBoxContainer = VBoxContainer.new()
+	spalte.add_theme_constant_override("separation", 6)
+	karte.add_child(spalte)
+	var zeile: HBoxContainer = HBoxContainer.new()
+	zeile.add_theme_constant_override("separation", 10)
+	zeile.add_child(DekoVorschau.erstelle(deko, 48.0))
+	var texte: VBoxContainer = VBoxContainer.new()
+	texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texte.add_child(GartenTheme.mache_label(deko.deko_name, 14))
+	texte.add_child(GartenTheme.mache_label("Katalog: " + deko.masse_text(), 11, true))
+	zeile.add_child(texte)
+	spalte.add_child(zeile)
+	if not deko.beschreibung.is_empty():
+		spalte.add_child(GartenTheme.mache_hinweis(deko.beschreibung))
+	if not deko.merkmale.is_empty():
+		var fluss: HFlowContainer = HFlowContainer.new()
+		fluss.add_theme_constant_override("h_separation", 4)
+		fluss.add_theme_constant_override("v_separation", 4)
+		for m: String in PflanzenMerkmale.sortiert_mit_abgeleiteten(deko.merkmale):
+			fluss.add_child(GartenTheme.mache_badge(PflanzenMerkmale.merkmal_text(m), PflanzenMerkmale.merkmal_farbe(m)))
+		spalte.add_child(fluss)
+	add_child(karte)
 
 func _baue_masse() -> void:
 	var gr: Vector2 = _obj.get("groesse", Vector2(100.0, 100.0)) as Vector2
@@ -151,9 +185,9 @@ func _baue_farbe(ist_beet: bool) -> void:
 func _baue_pflanzenliste(datenbank: PflanzenDatenbank) -> void:
 	var liste: Array = _obj.get("pflanzen", [])
 	add_child(HSeparator.new())
-	add_child(GartenTheme.mache_sektion_titel("Im Beet gepflanzt (%d)" % liste.size()))
+	add_child(GartenTheme.mache_sektion_titel("Gepflanzt (%d)" % liste.size()))
 	if liste.is_empty():
-		add_child(GartenTheme.mache_hinweis("Noch keine Pflanzen gesetzt. Öffne das Beet und wähle links eine Pflanze aus!"))
+		add_child(GartenTheme.mache_hinweis("Noch keine Pflanzen gesetzt. Öffne die Fläche und wähle links eine Pflanze aus!"))
 		return
 	var beet_id: String = String(_obj.get("id", ""))
 	for item: Variant in liste:

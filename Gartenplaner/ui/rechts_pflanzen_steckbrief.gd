@@ -22,7 +22,7 @@ func zeige(beet: Dictionary, instanz_id: String, datenbank: PflanzenDatenbank) -
 	_pflanze = GartenCanvas.finde_pflanze_im_beet(beet, instanz_id)
 	add_theme_constant_override("separation", 10)
 
-	var zurueck: Button = GartenTheme.mache_button("← Beet-Eigenschaften", "ghost", 12)
+	var zurueck: Button = GartenTheme.mache_button("← Eigenschaften der Fläche", "ghost", 12)
 	zurueck.pressed.connect(zurueck_gedrueckt.emit)
 	add_child(zurueck)
 
@@ -39,7 +39,7 @@ func zeige(beet: Dictionary, instanz_id: String, datenbank: PflanzenDatenbank) -
 		add_child(bearbeiten)
 
 	_baue_position()
-	var entfernen: Button = GartenTheme.mache_button("Pflanze aus Beet entfernen", "gefahr")
+	var entfernen: Button = GartenTheme.mache_button("Pflanze entfernen", "gefahr")
 	entfernen.pressed.connect(entfernen_gedrueckt.emit)
 	add_child(entfernen)
 
@@ -52,16 +52,26 @@ func synchronisiere() -> void:
 
 # --- Abschnitte ---
 
-func _kopf(eintrag: PflanzeEintrag) -> HBoxContainer:
+func _kopf(eintrag: PflanzeEintrag) -> Container:
 	var zeile: HBoxContainer = HBoxContainer.new()
 	zeile.add_theme_constant_override("separation", 10)
 	zeile.add_child(GartenTheme.mache_vorschaubild(58.0, eintrag.bild_pfad))
 	var texte: VBoxContainer = VBoxContainer.new()
 	texte.alignment = BoxContainer.ALIGNMENT_CENTER
 	texte.add_child(GartenTheme.mache_label(eintrag.pflanzen_name, 17))
-	texte.add_child(GartenTheme.mache_badge("Abstand: %d cm" % int(roundf(eintrag.pflanzabstand_cm())), eintrag.farbe))
+	var badges: HBoxContainer = HBoxContainer.new()
+	badges.add_theme_constant_override("separation", 4)
+	badges.add_child(GartenTheme.mache_badge(eintrag.art_text(), PflanzenMerkmale.art_farbe(eintrag.art)))
+	badges.add_child(GartenTheme.mache_badge("Abstand: " + PflanzeEintrag.laenge_text(eintrag.pflanzabstand_cm()), eintrag.farbe))
+	texte.add_child(badges)
 	zeile.add_child(texte)
-	return zeile
+	if eintrag.merkmale.is_empty():
+		return zeile
+	var spalte: VBoxContainer = VBoxContainer.new()
+	spalte.add_theme_constant_override("separation", 6)
+	spalte.add_child(zeile)
+	spalte.add_child(GartenTheme.mache_merkmal_badges(eintrag.merkmale))
+	return spalte
 
 
 func _zufriedenheit(analyse: Dictionary) -> PanelContainer:
@@ -126,7 +136,10 @@ func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	reiter.add_child(GartenTheme.mache_info_zeile("Dauer", eintrag.lebensdauer_text(), GartenTheme.AKZENT_VORZUCHT))
 	reiter.add_child(GartenTheme.mache_info_zeile("Wuchs", eintrag.wuchs_text(), eintrag.farbe))
 	reiter.add_child(GartenTheme.mache_info_zeile("Wurzeln", eintrag.wurzel_text(), Color("#a0785a")))
-	reiter.add_child(GartenTheme.mache_info_zeile("Keimrate", eintrag.keimrate_text(), GartenTheme.AKZENT_AUSSAAT))
+	if eintrag.keimrate < 1.0:
+		reiter.add_child(GartenTheme.mache_info_zeile("Keimrate", eintrag.keimrate_text(), GartenTheme.AKZENT_AUSSAAT))
+	if not eintrag.bluete_monate.is_empty():
+		reiter.add_child(GartenTheme.mache_info_zeile("Blüte", PflanzeEintrag.monate_text(eintrag.bluete_monate), GartenTheme.AKZENT_BLUETE))
 	if not eintrag.familie.is_empty():
 		reiter.add_child(GartenTheme.mache_info_zeile("Familie", eintrag.familie, GartenTheme.text_sekundaer()))
 	if not eintrag.beschreibung.is_empty():
@@ -221,8 +234,10 @@ func _partner_zeile(partner: Dictionary, status: String) -> PanelContainer:
 func _reiter_zeiten(eintrag: PflanzeEintrag) -> VBoxContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Zeiten")
 	reiter.add_child(GartenTheme.mache_info_zeile("Vorzucht", PflanzeEintrag.monate_text(eintrag.vorzucht_monate), GartenTheme.AKZENT_VORZUCHT))
-	reiter.add_child(GartenTheme.mache_info_zeile("Aussaat", PflanzeEintrag.monate_text(eintrag.aussaat_monate), GartenTheme.AKZENT_AUSSAAT))
+	reiter.add_child(GartenTheme.mache_info_zeile(eintrag.aussaat_wort(), PflanzeEintrag.monate_text(eintrag.aussaat_monate), GartenTheme.AKZENT_AUSSAAT))
 	reiter.add_child(GartenTheme.mache_info_zeile("Ernte", PflanzeEintrag.monate_text(eintrag.ernte_monate), GartenTheme.AKZENT_ERNTE))
+	if not eintrag.bluete_monate.is_empty():
+		reiter.add_child(GartenTheme.mache_info_zeile("Blüte", PflanzeEintrag.monate_text(eintrag.bluete_monate), GartenTheme.AKZENT_BLUETE))
 	var kalender: JahresKalenderBar = JahresKalenderBar.new()
 	kalender.zeige_pflanze(eintrag)
 	reiter.add_child(kalender)
@@ -231,7 +246,7 @@ func _reiter_zeiten(eintrag: PflanzeEintrag) -> VBoxContainer:
 
 func _baue_position() -> void:
 	var pos: Vector2 = _pflanze.get("pos", Vector2.ZERO) as Vector2
-	add_child(GartenTheme.mache_sektion_titel("Position im Beet (cm)"))
+	add_child(GartenTheme.mache_sektion_titel("Position auf der Fläche (cm)"))
 	var raster: GridContainer = GartenTheme.mache_raster(2)
 	_pos_x = GartenTheme.mache_cm_spin(pos.x, 0.0, 2000.0, 1.0)
 	_pos_y = GartenTheme.mache_cm_spin(pos.y, 0.0, 2000.0, 1.0)

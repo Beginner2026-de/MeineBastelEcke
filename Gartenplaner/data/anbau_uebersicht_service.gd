@@ -4,6 +4,7 @@ extends RefCounted
 ## bzw. säen sollte und was in einem Monat zu tun ist.
 
 ## Zusätzliche Pflanzen als Reserve, falls Jungpflanzen eingehen oder Schnecken zuschlagen.
+## Gekaufte Pflanzen (Keimrate 100 %, z. B. Bäume und Sträucher) bekommen keine Reserve.
 const RESERVE: int = 1
 
 
@@ -19,7 +20,7 @@ static func sammle(plan: GartenPlan, datenbank: PflanzenDatenbank) -> Dictionary
 	var unbekannt: Dictionary = {}
 	if plan != null and datenbank != null:
 		for obj: Dictionary in plan.objekte:
-			if String(obj.get("typ", "")) != GartenObjektFactory.TYP_PFLANZBEET:
+			if not GartenObjektFactory.ist_bepflanzbar(String(obj.get("typ", ""))):
 				continue
 			var beet_name: String = String(obj.get("name", "Beet"))
 			for item: Variant in obj.get("pflanzen", []):
@@ -54,12 +55,16 @@ static func sammle(plan: GartenPlan, datenbank: PflanzenDatenbank) -> Dictionary
 static func anbau_anzahl(geplant: int, keimrate: float) -> int:
 	if geplant <= 0:
 		return 0
-	return ceili(float(geplant) / clampf(keimrate, 0.05, 1.0) - 0.0001) + RESERVE
+	return ceili(float(geplant) / clampf(keimrate, 0.05, 1.0) - 0.0001) + reserve(keimrate)
 
 
-## Was im Monat (1–12) zu tun ist: {"vorziehen": [...], "aussaat": [...], "ernte": [...]} mit Zeilen aus sammle().
+static func reserve(keimrate: float) -> int:
+	return 0 if keimrate >= 0.999 else RESERVE
+
+
+## Was im Monat (1–12) los ist: {"vorziehen": [...], "aussaat": [...], "ernte": [...], "bluete": [...]} mit Zeilen aus sammle().
 static func aufgaben_im_monat(zeilen: Array[Dictionary], monat: int) -> Dictionary:
-	var aufgaben: Dictionary = {"vorziehen": [], "aussaat": [], "ernte": []}
+	var aufgaben: Dictionary = {"vorziehen": [], "aussaat": [], "ernte": [], "bluete": []}
 	for z: Dictionary in zeilen:
 		var e: PflanzeEintrag = z["eintrag"]
 		if monat in e.vorzucht_monate:
@@ -68,6 +73,8 @@ static func aufgaben_im_monat(zeilen: Array[Dictionary], monat: int) -> Dictiona
 			(aufgaben["aussaat"] as Array).append(z)
 		if monat in e.ernte_monate:
 			(aufgaben["ernte"] as Array).append(z)
+		if monat in e.bluete_monate:
+			(aufgaben["bluete"] as Array).append(z)
 	return aufgaben
 
 

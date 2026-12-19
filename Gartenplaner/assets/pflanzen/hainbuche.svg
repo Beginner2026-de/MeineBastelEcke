@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <circle cx="64" cy="64" r="60" fill="#162612"/>
+  <circle cx="64" cy="64" r="56" fill="#1f321a" stroke="#5c964e" stroke-opacity="0.35" stroke-width="2"/>
+  <clipPath id="k"><circle cx="64" cy="64" r="55"/></clipPath>
+  <g clip-path="url(#k)"><path d="M64 116 L64 74 M64 92 L52 80 M64 86 L76 76" stroke="#7a5232" stroke-width="7" stroke-linecap="round"/><circle cx="64" cy="52" r="32" fill="#46883f"/><circle cx="81.6" cy="52.0" r="16.0" fill="#4f9a48"/><circle cx="75.0" cy="64.5" r="16.0" fill="#4f9a48"/><circle cx="60.1" cy="67.6" r="16.0" fill="#4f9a48"/><circle cx="48.1" cy="58.9" r="16.0" fill="#4f9a48"/><circle cx="48.1" cy="45.1" r="16.0" fill="#4f9a48"/><circle cx="60.1" cy="36.4" r="16.0" fill="#4f9a48"/><circle cx="75.0" cy="39.5" r="16.0" fill="#4f9a48"/><circle cx="56.0" cy="42.4" r="11.2" fill="#69a963"/><circle cx="59.8" cy="47.1" r="3" fill="#7bb376"/><circle cx="75.2" cy="53.3" r="3" fill="#7bb376"/><circle cx="52.2" cy="60.5" r="3" fill="#7bb376"/><circle cx="67.5" cy="35.2" r="3" fill="#7bb376"/><circle cx="74.0" cy="68.8" r="3" fill="#7bb376"/><circle cx="43.4" cy="45.8" r="3" fill="#7bb376"/><circle cx="85.1" cy="41.8" r="3" fill="#7bb376"/><circle cx="54.7" cy="75.4" r="3" fill="#7bb376"/></g>
+</svg>

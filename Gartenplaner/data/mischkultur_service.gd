@@ -187,11 +187,17 @@ static func mache_tooltip_fuer_pflanze(e: PflanzeEintrag, grund: String = "") ->
 		return "\n".join(zeilen)
 	if not e.beschreibung.is_empty():
 		zeilen.append(e.beschreibung)
+	zeilen.append("Art: " + e.art_text() + (", mehrjährig" if e.mehrjaehrig else ""))
 	zeilen.append("Licht: " + e.licht_text())
 	zeilen.append("Wasser: " + e.wasser_text())
 	zeilen.append("Temperatur: " + e.temperatur_text())
-	if e.mehrjaehrig:
-		zeilen.append("Mehrjährig")
+	if not e.bluete_monate.is_empty():
+		zeilen.append("Blüte: " + PflanzeEintrag.monate_text(e.bluete_monate))
+	var merkmale: PackedStringArray = PackedStringArray()
+	for m: String in PflanzenMerkmale.sortiert_mit_abgeleiteten(e.merkmale):
+		merkmale.append(PflanzenMerkmale.merkmal_text(m))
+	if not merkmale.is_empty():
+		zeilen.append("Merkmale: " + ", ".join(merkmale))
 	return "\n".join(zeilen)
 
 

@@ -1,13 +1,13 @@
 class_name AnbauZeitstrahl
 extends Control
-## Zeitstrahl über das Jahr: pro Pflanze eine Zeile mit drei Balken (Vorzucht, Aussaat/Pflanzen, Ernte).
+## Zeitstrahl über das Jahr: pro Pflanze eine Zeile mit bis zu vier Balken (Vorzucht, Aussaat/Pflanzen, Ernte, Blüte).
 ## Eine senkrechte Linie zeigt das heutige Datum, der laufende Monat ist hinterlegt.
 
 const MONAT_KURZ: Array[String] = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 const NAMEN_BREITE: float = 190.0
 const KOPF_HOEHE: float = 26.0
-const ZEILEN_HOEHE: float = 34.0
-const BALKEN_HOEHE: float = 6.0
+const ZEILEN_HOEHE: float = 38.0
+const BALKEN_HOEHE: float = 5.0
 const BALKEN_ABSTAND: float = 3.0
 
 ## Zeilen aus AnbauUebersichtService.sammle()
@@ -50,11 +50,13 @@ func _tooltip(zeile: int) -> String:
 	if zeile < 0:
 		return ""
 	var e: PflanzeEintrag = _zeilen[zeile]["eintrag"]
-	return "%s\nVorzucht: %s\nAussaat / Pflanzen: %s\nErnte: %s" % [
+	return "%s\nVorzucht: %s\n%s: %s\nErnte: %s\nBlüte: %s" % [
 		e.pflanzen_name,
 		PflanzeEintrag.monate_text(e.vorzucht_monate),
+		e.aussaat_wort(),
 		PflanzeEintrag.monate_text(e.aussaat_monate),
-		PflanzeEintrag.monate_text(e.ernte_monate)]
+		PflanzeEintrag.monate_text(e.ernte_monate),
+		PflanzeEintrag.monate_text(e.bluete_monate)]
 
 
 func _draw() -> void:
@@ -94,10 +96,11 @@ func _draw() -> void:
 		var name_txt: String = "%s  ×%d" % [e.pflanzen_name, int(z["anzahl"])]
 		draw_string(font, Vector2(22.0, y + ZEILEN_HOEHE * 0.5 + 5.0), name_txt, HORIZONTAL_ALIGNMENT_LEFT, NAMEN_BREITE - 28.0, 13, text_farbe)
 
-		var balken_y: float = y + (ZEILEN_HOEHE - BALKEN_HOEHE * 3.0 - BALKEN_ABSTAND * 2.0) * 0.5
+		var balken_y: float = y + (ZEILEN_HOEHE - BALKEN_HOEHE * 4.0 - BALKEN_ABSTAND * 3.0) * 0.5
 		_zeichne_balken(e.vorzucht_monate, balken_y, monat_breite, GartenTheme.AKZENT_VORZUCHT)
 		_zeichne_balken(e.aussaat_monate, balken_y + BALKEN_HOEHE + BALKEN_ABSTAND, monat_breite, GartenTheme.AKZENT_AUSSAAT)
 		_zeichne_balken(e.ernte_monate, balken_y + (BALKEN_HOEHE + BALKEN_ABSTAND) * 2.0, monat_breite, GartenTheme.AKZENT_ERNTE)
+		_zeichne_balken(e.bluete_monate, balken_y + (BALKEN_HOEHE + BALKEN_ABSTAND) * 3.0, monat_breite, GartenTheme.AKZENT_BLUETE)
 
 	if _zeilen.is_empty():
 		draw_string(font, Vector2(NAMEN_BREITE + 12.0, KOPF_HOEHE + 22.0), "Noch keine Pflanzen im Plan.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, text_leise)

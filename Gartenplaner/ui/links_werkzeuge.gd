@@ -6,9 +6,20 @@ extends VBoxContainer
 signal werkzeug_gewaehlt(werkzeug: String, pflanze_id: String)
 signal objekt_gewaehlt(objekt_id: String)
 signal beet_oeffnen(beet_id: String)
+signal deko_katalog_gedrueckt()
+
+## Gewählte Deko-Kategorie bleibt beim Neuaufbau der Leiste erhalten.
+static var _deko_kategorie: int = 0
+
+var _plan: GartenPlan
+var _canvas: GartenCanvas
+var _datenbank: PflanzenDatenbank
 
 
-func zeige(plan: GartenPlan, canvas: GartenCanvas) -> void:
+func zeige(plan: GartenPlan, canvas: GartenCanvas, datenbank: PflanzenDatenbank) -> void:
+	_plan = plan
+	_canvas = canvas
+	_datenbank = datenbank
 	GartenTheme.leere(self)
 	add_theme_constant_override("separation", 8)
 
@@ -26,6 +37,8 @@ func zeige(plan: GartenPlan, canvas: GartenCanvas) -> void:
 	add_child(_werkzeug_knopf(GartenObjektFactory.TYP_STEINPLATTE, "Steinplatte", canvas))
 	add_child(_werkzeug_knopf(GartenObjektFactory.TYP_STEIN, "Stein", canvas))
 
+	_baue_deko(canvas, datenbank)
+
 	add_child(HSeparator.new())
 	add_child(GartenTheme.mache_sektion_titel("Elemente (%d)" % plan.objekte.size()))
 	# Oberstes Element (zuletzt gezeichnet) zuerst
@@ -41,6 +54,39 @@ func _werkzeug_knopf(werkzeug: String, text: String, canvas: GartenCanvas) -> Bu
 	return btn
 
 
+## Deko-Katalog: Kategorie wählen, dann ein Objekt anklicken und auf der Fläche aufziehen oder klicken.
+func _baue_deko(canvas: GartenCanvas, datenbank: PflanzenDatenbank) -> void:
+	add_child(GartenTheme.mache_sektion_titel("Deko & Möbel"))
+	var kategorie: OptionButton = GartenTheme.mache_auswahl(DekoEintrag.KATEGORIE_TEXT, _deko_kategorie, 12)
+	kategorie.item_selected.connect(_on_deko_kategorie)
+	add_child(kategorie)
+
+	var liste: VBoxContainer = VBoxContainer.new()
+	liste.add_theme_constant_override("separation", 6)
+	add_child(liste)
+	var anzahl: int = 0
+	for d: DekoEintrag in datenbank.sortierte_deko():
+		if d.kategorie != _deko_kategorie:
+			continue
+		var aktiv: bool = canvas.werkzeug == GartenObjektFactory.TYP_DEKO and canvas.aktive_deko_id == d.id
+		var btn: Button = GartenTheme.mache_listen_button(DekoVorschau.erstelle(d, 34.0), d.deko_name, "%d × %d cm" % [int(roundf(d.breite_cm)), int(roundf(d.tiefe_cm))], aktiv)
+		btn.clip_text = true
+		btn.tooltip_text = d.beschreibung
+		btn.pressed.connect(werkzeug_gewaehlt.emit.bind(GartenObjektFactory.TYP_DEKO, d.id))
+		liste.add_child(btn)
+		anzahl += 1
+	if anzahl == 0:
+		liste.add_child(GartenTheme.mache_hinweis("In dieser Kategorie gibt es noch nichts."))
+	var verwalten: Button = GartenTheme.mache_button("Deko-Katalog verwalten", "ghost", 12)
+	verwalten.pressed.connect(deko_katalog_gedrueckt.emit)
+	add_child(verwalten)
+
+
+func _on_deko_kategorie(index: int) -> void:
+	_deko_kategorie = index
+	zeige.call_deferred(_plan, _canvas, _datenbank)
+
+
 func _element_zeile(obj: Dictionary, ausgewaehlt_id: String) -> Control:
 	var obj_id: String = String(obj.get("id", ""))
 	var typ: String = String(obj.get("typ", ""))
@@ -54,10 +100,10 @@ func _element_zeile(obj: Dictionary, ausgewaehlt_id: String) -> Control:
 	btn.clip_text = true
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.pressed.connect(objekt_gewaehlt.emit.bind(obj_id))
-	if typ != GartenObjektFactory.TYP_PFLANZBEET:
+	if not GartenObjektFactory.ist_bepflanzbar(typ):
 		return btn
 
-	# Beete bekommen zusätzlich einen "Öffnen"-Knopf
+	# Beete und Rasen bekommen zusätzlich einen "Öffnen"-Knopf
 	var zeile: HBoxContainer = HBoxContainer.new()
 	zeile.add_theme_constant_override("separation", 4)
 	zeile.add_child(btn)

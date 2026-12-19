@@ -1,7 +1,7 @@
 class_name PflanzenMigration
 extends RefCounted
 ## Bringt eine gespeicherte Pflanzen-Datenbank einmalig auf den aktuellen Stand.
-## Jede Stufe läuft nur, wenn die Datei älter ist:  1 -> 2 -> 3 -> 4
+## Jede Stufe läuft nur, wenn die Datei älter ist:  1 -> 2 -> 3 -> 4 -> 5
 ##
 ## Version 1 -> 2:
 ## Version 1 hatte freie Texte ("Vollsonnig (6–8 Std.)", "Februar – März") und pro Pflanze
@@ -22,6 +22,12 @@ extends RefCounted
 ##   Statt eines festen Pflanzabstands gibt es Wuchshöhe, Wuchsbreite, Wurzelbereich und Keimrate.
 ##   1. Standard-Pflanzen bekommen die Werte aus PflanzenWuchsDaten
 ##   2. eigene Pflanzen bekommen geschätzte Werte, mit denen ihr bisheriger Pflanzabstand gleich bleibt
+##
+## Version 4 -> 5:
+##   1. Standard-Pflanzen bekommen Art, Blütezeit und Merkmale aus PflanzenKatalog.BESTAND
+##      (eigene Pflanzen bleiben "Gemüse" ohne Merkmale, das lässt sich in der Datenbank ändern)
+##   2. die neuen Pflanzen (Kräuter, Blumen, Sträucher, Bäume) samt Beziehungen ergänzen
+##   3. den Deko-Katalog anlegen (fehlende Standard-Objekte ergänzen)
 
 ## Alte Namen in Nachbarlisten, die nicht genau einem Pflanzennamen entsprechen.
 const NAMENS_ALIAS: Dictionary = {
@@ -75,6 +81,8 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		berichte.append("v2→3: " + _migriere_v2_auf_v3(db, standard))
 	if db.version < 4:
 		berichte.append("v3→4: " + _migriere_v3_auf_v4(db))
+	if db.version < 5:
+		berichte.append("v4→5: " + _migriere_v4_auf_v5(db, standard))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 
@@ -111,6 +119,30 @@ static func _migriere_v3_auf_v4(db: PflanzenDatenbank) -> String:
 			geschaetzt += 1
 	db.version = 4
 	return "%d Pflanzen mit Wuchsdaten, %d eigene Pflanzen geschätzt" % [aus_daten, geschaetzt]
+
+
+static func _migriere_v4_auf_v5(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
+	var mit_merkmalen: int = 0
+	for e: PflanzeEintrag in db.eintraege:
+		if e != null and PflanzenKatalog.wende_bestand_an(e):
+			mit_merkmalen += 1
+
+	# Nur die neuen Pflanzen ergänzen: Was du von den alten 60 gelöscht hast, bleibt gelöscht.
+	var neue_ids: Array[String] = []
+	for vorlage: PflanzeEintrag in standard.eintraege:
+		if PflanzenKatalog.ist_neue_pflanze(vorlage.id) and db.finde_nach_id(vorlage.id) == null:
+			db.eintraege.append(vorlage.duplicate(true) as PflanzeEintrag)
+			neue_ids.append(vorlage.id)
+	var neue_beziehungen: int = _uebernimm_standard_beziehungen(db, standard, neue_ids)
+
+	var neue_deko: int = 0
+	for vorlage: DekoEintrag in standard.deko_eintraege:
+		if db.finde_deko(vorlage.id) == null:
+			db.deko_eintraege.append(vorlage.duplicate(true) as DekoEintrag)
+			neue_deko += 1
+	db.version = 5
+	return "%d Pflanzen mit Art und Merkmalen, %d Pflanzen und %d Beziehungen ergänzt, %d Deko-Objekte" % [
+		mit_merkmalen, neue_ids.size(), neue_beziehungen, neue_deko]
 
 
 ## Typisierte Arrays (Monate) brauchen assign(), alles andere geht direkt.

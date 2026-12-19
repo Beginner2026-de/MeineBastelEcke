@@ -38,6 +38,8 @@ var datenbank: PflanzenDatenbank = null
 # Editor-Zustand – lesen darf jeder, ändern bitte über die Methoden unten
 var werkzeug: String = GartenObjektFactory.WERKZEUG_AUSWAHL
 var aktive_pflanze_id: String = ""
+## Gewählter Katalogeintrag, wenn das Werkzeug TYP_DEKO ist.
+var aktive_deko_id: String = ""
 var ausgewaehltes_objekt_id: String = ""
 var aktives_beet_id: String = ""
 var ausgewaehlte_pflanze_instanz_id: String = ""
@@ -50,6 +52,8 @@ var zeige_abstaende: bool = true
 
 ## Pflanzen im offenen Beet, die eine Abstandsregel verletzen (instanz_id -> true). Wird beim Zeichnen ermittelt.
 var _konflikte: Dictionary = {}
+## Objekte, die auf der offenen Fläche liegen (lokale Rechtecke), z. B. Terrasse auf dem Rasen.
+var _hindernisse: Array[Rect2] = []
 
 # Kamera
 var _cam_center: Vector2 = Vector2(400.0, 300.0)
@@ -111,9 +115,11 @@ func _process(delta: float) -> void:
 #  ÖFFENTLICH: Zustand ändern
 # =====================================================================
 
-func setze_werkzeug(neues_werkzeug: String, pflanze_id: String = "") -> void:
+## auswahl_id: Pflanze beim Pflanz-Werkzeug, Katalogeintrag beim Deko-Werkzeug.
+func setze_werkzeug(neues_werkzeug: String, auswahl_id: String = "") -> void:
 	werkzeug = neues_werkzeug
-	aktive_pflanze_id = pflanze_id
+	aktive_pflanze_id = auswahl_id if neues_werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN else ""
+	aktive_deko_id = auswahl_id if neues_werkzeug == GartenObjektFactory.TYP_DEKO else ""
 	_melde_zustand()
 
 
@@ -146,7 +152,9 @@ func zoome_auf_beet(beet_id: String, animiert: bool = true) -> void:
 	aktives_beet_id = beet_id
 	ausgewaehltes_objekt_id = beet_id
 	ausgewaehlte_pflanze_instanz_id = ""
-	_zoome_auf_rechteck(_objekt_rect(beet), 110.0, 0.8, 5.2, animiert)
+	werkzeug = GartenObjektFactory.WERKZEUG_AUSWAHL
+	aktive_deko_id = ""
+	_zoome_auf_rechteck(_objekt_rect(beet), 110.0, MIN_ZOOM, 5.2, animiert)
 	_melde_zustand()
 
 
@@ -270,6 +278,9 @@ func _pflanze_eintrag(pflanze: Dictionary) -> PflanzeEintrag:
 static func _symbol_radius_cm(eintrag: PflanzeEintrag) -> float:
 	if eintrag == null:
 		return 10.0
+	# Bäume und Sträucher bekommen größere Symbole, damit man sie auf dem Rasen sieht
+	if eintrag.ist_gehoelz():
+		return clampf(eintrag.wuchs_breite_cm * 0.16, 12.0, 60.0)
 	return clampf(eintrag.pflanzabstand_cm() * 0.30, 4.0, 15.0)
 
 
@@ -316,16 +327,20 @@ func _treffer_griff(obj: Dictionary, pos_bildschirm: Vector2) -> String:
 func _treffer_pflanze(beet: Dictionary, p_welt: Vector2) -> String:
 	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 	var liste: Array = beet.get("pflanzen", [])
-	var treffer_px: float = maxf(24.0, clampf(14.0 * _cam_zoom, 10.0, 34.0) + 6.0)
+	var mindest_px: float = maxf(24.0, clampf(14.0 * _cam_zoom, 10.0, 34.0) + 6.0)
 	for i: int in range(liste.size() - 1, -1, -1):
 		var p: Dictionary = liste[i] as Dictionary
 		var p_welt_pos: Vector2 = beet_pos + (p.get("pos", Vector2.ZERO) as Vector2)
+		var treffer_px: float = maxf(mindest_px, _symbol_radius_cm(_pflanze_eintrag(p)) * _cam_zoom)
 		if (p_welt_pos - p_welt).length() * _cam_zoom <= treffer_px:
 			return String(p.get("instanz_id", ""))
 	return ""
 
 
+## Bepflanzbare Flächen werden nie gedreht, sonst passen die Pflanzenpositionen nicht mehr.
 func _rotation_rad(obj: Dictionary) -> float:
+	if GartenObjektFactory.ist_bepflanzbar(String(obj.get("typ", ""))):
+		return 0.0
 	return deg_to_rad(float(obj.get("rotation_deg", 0.0)))
 
 
@@ -386,6 +401,14 @@ func _maustaste(mb: InputEventMouseButton) -> void:
 
 	if mb.button_index != MOUSE_BUTTON_LEFT:
 		return
+	# Doppelklick auf eine Rasenfläche öffnet sie zum Bepflanzen
+	# (ein einfacher Klick wählt sie nur aus, damit man Dinge darauf noch anklicken kann)
+	if mb.pressed and mb.double_click and not ist_beet_modus() and werkzeug == GartenObjektFactory.WERKZEUG_AUSWAHL:
+		var treffer: Dictionary = finde_objekt(_treffer_objekt(bildschirm_zu_welt(mb.position)))
+		if String(treffer.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE:
+			_ziehen = Ziehen.NICHTS
+			zoome_auf_beet(String(treffer.get("id", "")), true)
+			return
 	if mb.pressed:
 		grab_focus()
 		_linksklick(mb.position, mb.shift_pressed)
@@ -586,12 +609,30 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 func _beende_zeichnen(pos_welt: Vector2) -> void:
 	var pos: Vector2 = _neues_rechteck.position
 	var gr: Vector2 = _neues_rechteck.size
+	var deko: DekoEintrag = _aktive_deko()
 	# Nur geklickt (oder winzig gezogen): Standardgröße um den Mauszeiger
 	if not _hat_bewegt or gr.x < MIN_OBJEKT_CM or gr.y < MIN_OBJEKT_CM:
-		gr = GartenObjektFactory.standard_groesse(werkzeug)
+		gr = _standard_groesse_werkzeug()
 		pos = _fang_vec(pos_welt - gr * 0.5)
 	_neues_rechteck = Rect2()
+	if werkzeug == GartenObjektFactory.TYP_DEKO:
+		if deko != null:
+			objekt_erstellt.emit(GartenObjektFactory.erstelle_deko(deko, pos, gr))
+		return
 	objekt_erstellt.emit(GartenObjektFactory.erstelle_objekt(werkzeug, pos, gr))
+
+
+func _aktive_deko() -> DekoEintrag:
+	if werkzeug != GartenObjektFactory.TYP_DEKO or datenbank == null:
+		return null
+	return datenbank.finde_deko(aktive_deko_id)
+
+
+func _standard_groesse_werkzeug() -> Vector2:
+	var deko: DekoEintrag = _aktive_deko()
+	if deko != null:
+		return Vector2(deko.breite_cm, deko.tiefe_cm)
+	return GartenObjektFactory.standard_groesse(werkzeug)
 
 
 func _aktualisiere_hover(pos_bildschirm: Vector2) -> void:
@@ -658,8 +699,10 @@ func _draw() -> void:
 	var analyse: Dictionary = {}
 	if not beet.is_empty():
 		analyse = MischkulturService.analysiere_beet_nachbarn(beet, ausgewaehlte_pflanze_instanz_id, datenbank)
-		_konflikte = BeetSortierer.finde_konflikte(beet, datenbank)
+		_hindernisse = BeetSortierer.hindernisse_fuer(plan, beet)
+		_konflikte = BeetSortierer.finde_konflikte(beet, datenbank, _hindernisse)
 		_zeichne_beet_fokus(beet)
+		_zeichne_hindernisse(beet)
 		_zeichne_beet_pflanzen(beet, analyse)
 		_zeichne_pflanz_vorschau(beet)
 
@@ -749,7 +792,7 @@ func _zeichne_objekt(obj: Dictionary, alpha: float, hover: bool) -> void:
 	draw_set_transform(welt_zu_bildschirm(r.get_center()), _rotation_rad(obj), Vector2(_cam_zoom, _cam_zoom))
 	ObjektZeichner.zeichne(self, obj, lokal, farbe, alpha)
 	# Im geöffneten Beet zeichnet _zeichne_beet_pflanzen die großen Symbole
-	if typ == GartenObjektFactory.TYP_PFLANZBEET and String(obj.get("id", "")) != aktives_beet_id:
+	if GartenObjektFactory.ist_bepflanzbar(typ) and String(obj.get("id", "")) != aktives_beet_id:
 		_zeichne_beet_pflanzen_mini(obj, alpha)
 	if hover:
 		draw_rect(lokal, Color(1.0, 1.0, 1.0, 0.7), false, _px(2.0))
@@ -759,9 +802,45 @@ func _zeichne_objekt(obj: Dictionary, alpha: float, hover: bool) -> void:
 ## Kleine Pflanzen-Symbole im Beet (Übersicht). Koordinaten relativ zur Beetmitte.
 func _zeichne_beet_pflanzen_mini(beet: Dictionary, alpha: float) -> void:
 	var halbe_groesse: Vector2 = (beet.get("groesse", Vector2(200.0, 100.0)) as Vector2) * 0.5
+	# Erst die Kronen der Bäume und Sträucher, dann alle Symbole darüber
+	for item: Variant in beet.get("pflanzen", []):
+		var pflanze: Dictionary = item as Dictionary
+		var eintrag: PflanzeEintrag = _pflanze_eintrag(pflanze)
+		if eintrag != null and eintrag.ist_gehoelz():
+			_zeichne_krone(eintrag, (pflanze.get("pos", Vector2.ZERO) as Vector2) - halbe_groesse, alpha)
 	for item: Variant in beet.get("pflanzen", []):
 		var pflanze: Dictionary = item as Dictionary
 		_zeichne_pflanzen_symbol(pflanze, (pflanze.get("pos", Vector2.ZERO) as Vector2) - halbe_groesse, alpha, false)
+
+
+## Baumkrone von oben: Kreis mit der ausgewachsenen Breite, etwas dunkler am Rand.
+func _zeichne_krone(eintrag: PflanzeEintrag, mitte: Vector2, alpha: float) -> void:
+	var r: float = eintrag.wuchs_breite_cm * 0.5
+	var gruen: Color = Color("#3f7f3a")
+	draw_circle(mitte + Vector2(r * 0.06, r * 0.08), r, Color(0.0, 0.0, 0.0, 0.18 * alpha))
+	draw_circle(mitte, r, Color(gruen, 0.42 * alpha))
+	draw_circle(mitte - Vector2(r * 0.2, r * 0.2), r * 0.6, Color(gruen.lightened(0.15), 0.25 * alpha))
+	draw_arc(mitte, r, 0.0, TAU, 48, Color(gruen.darkened(0.3), 0.6 * alpha), _px(1.4))
+
+
+## Objekte, die auf der offenen Fläche liegen (z. B. Terrasse oder Beet auf dem Rasen), bleiben sichtbar.
+## Gestrichelter Rahmen: Hier dürfen keine Wurzeln hin.
+func _zeichne_hindernisse(flaeche: Dictionary) -> void:
+	if _hindernisse.is_empty():
+		return
+	var idx: int = finde_objekt_index(String(flaeche.get("id", "")))
+	for i: int in range(idx + 1, plan.objekte.size()):
+		var obj: Dictionary = plan.objekte[i]
+		if String(obj.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE:
+			continue
+		if _objekt_rect(obj).intersects(_objekt_rect(flaeche)):
+			_zeichne_objekt(obj, 0.75, false)
+	var pos: Vector2 = flaeche.get("pos", Vector2.ZERO) as Vector2
+	for h: Rect2 in _hindernisse:
+		var welt: Rect2 = Rect2(h.position + pos, h.size)
+		var ecken: Array[Vector2] = [welt.position, Vector2(welt.end.x, welt.position.y), welt.end, Vector2(welt.position.x, welt.end.y)]
+		for k: int in range(4):
+			draw_dashed_line(ecken[k], ecken[(k + 1) % 4], Color(1.0, 1.0, 1.0, 0.55), _px(1.4), _px(6.0))
 
 
 func _zeichne_beet_fokus(beet: Dictionary) -> void:
@@ -858,12 +937,12 @@ func _zeichne_pflanzen_symbol(pflanze: Dictionary, mitte: Vector2, alpha: float,
 		draw_arc(mitte, radius + 2.4, 0.0, TAU, 36, GartenTheme.AKZENT_GEFAHR, _px(2.6))
 
 
-## Blattkreis (gefüllt, Durchmesser ausgewachsen) und Hauptwurzelbereich (gestrichelt).
-## Bei verletzten Abständen werden beide rot.
+## Blattkreis (gefüllt, Durchmesser ausgewachsen) und Hauptwurzelbereich (gestrichelt,
+## bei Gehölzen die Baumscheibe). Bei verletzten Abständen werden beide rot.
 func _zeichne_wuchs_kreise(eintrag: PflanzeEintrag, mitte: Vector2, hervorheben: bool, konflikt: bool) -> void:
 	var farbe: Color = GartenTheme.AKZENT_GEFAHR if konflikt else eintrag.farbe
 	var blatt_r: float = eintrag.wuchs_breite_cm * 0.5
-	var wurzel_r: float = eintrag.wurzel_breite_cm * 0.5
+	var wurzel_r: float = eintrag.platz_radius_cm()
 	draw_circle(mitte, blatt_r, Color(farbe, 0.18 if hervorheben or konflikt else 0.09))
 	draw_arc(mitte, blatt_r, 0.0, TAU, 48, Color(farbe, 0.70 if hervorheben or konflikt else 0.35), _px(1.8 if hervorheben else 1.1))
 	_zeichne_gestrichelter_kreis(mitte, wurzel_r, Color(farbe.darkened(0.35), 0.85 if hervorheben or konflikt else 0.55), _px(1.4 if hervorheben else 1.0))
@@ -943,7 +1022,8 @@ func _zeichne_objekt_namen() -> void:
 		var name_txt: String = String(obj.get("name", ""))
 		var r: Rect2 = _objekt_rect(obj)
 		var gr_px: Vector2 = r.size * _cam_zoom
-		if name_txt.is_empty() or gr_px.x <= 42.0 or gr_px.y <= 24.0:
+		var ist_deko: bool = String(obj.get("typ", "")) == GartenObjektFactory.TYP_DEKO
+		if name_txt.is_empty() or (not ist_deko and (gr_px.x <= 42.0 or gr_px.y <= 24.0)):
 			continue
 		var mitte: Vector2 = welt_zu_bildschirm(r.get_center())
 		match String(obj.get("typ", "")):
@@ -953,6 +1033,10 @@ func _zeichne_objekt_namen() -> void:
 				draw_string(ThemeDB.fallback_font, mitte + Vector2(-gr_px.x * 0.5 + 10.0, gr_px.y * 0.5 - 10.0), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 1.0, 0.95, 0.75))
 			GartenObjektFactory.TYP_STEIN, GartenObjektFactory.TYP_STEINPLATTE:
 				pass
+			GartenObjektFactory.TYP_DEKO:
+				var obj_id: String = String(obj.get("id", ""))
+				if obj_id == _hover_objekt_id or obj_id == ausgewaehltes_objekt_id:
+					_zeichne_pille(name_txt, mitte - Vector2(0.0, gr_px.y * 0.5 + 12.0), 11, Color(0.06, 0.08, 0.09, 0.8), Color.TRANSPARENT, Color(0.96, 0.98, 0.99, 0.95))
 			_:
 				_zeichne_pille(name_txt, mitte, 12, Color(0.06, 0.08, 0.09, 0.72), Color.TRANSPARENT, Color(0.96, 0.98, 0.99, 0.95))
 
@@ -1051,10 +1135,12 @@ func _zeichne_beet_klick_hinweis() -> void:
 	if werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL or _ziehen != Ziehen.NICHTS:
 		return
 	var obj: Dictionary = finde_objekt(_hover_objekt_id)
-	if String(obj.get("typ", "")) != GartenObjektFactory.TYP_PFLANZBEET:
+	var typ: String = String(obj.get("typ", ""))
+	if not GartenObjektFactory.ist_bepflanzbar(typ):
 		return
-	var mitte: Vector2 = welt_zu_bildschirm(_objekt_rect(obj).get_center())
-	_zeichne_pille("Klicken zum Bepflanzen", mitte, 12, GartenTheme.akzent(), Color(1.0, 1.0, 1.0, 0.35), GartenTheme.akzent_text())
+	var text: String = "Klicken zum Bepflanzen" if typ == GartenObjektFactory.TYP_PFLANZBEET else "Doppelklick zum Bepflanzen"
+	var mitte: Vector2 = welt_zu_bildschirm(_maus_welt + Vector2(0.0, 40.0 / _cam_zoom)) if typ == GartenObjektFactory.TYP_GRUENFLAECHE else welt_zu_bildschirm(_objekt_rect(obj).get_center())
+	_zeichne_pille(text, mitte, 12, GartenTheme.akzent(), Color(1.0, 1.0, 1.0, 0.35), GartenTheme.akzent_text())
 
 
 func _zeichne_neues_objekt_vorschau() -> void:
@@ -1062,9 +1148,12 @@ func _zeichne_neues_objekt_vorschau() -> void:
 		return
 	var oben_links: Vector2 = welt_zu_bildschirm(_neues_rechteck.position)
 	var rect: Rect2 = Rect2(oben_links, welt_zu_bildschirm(_neues_rechteck.end) - oben_links)
-	draw_rect(rect, Color(GartenObjektFactory.standard_farbe(werkzeug), 0.42), true)
+	var deko: DekoEintrag = _aktive_deko()
+	var farbe: Color = deko.farbe if deko != null else GartenObjektFactory.standard_farbe(werkzeug)
+	var kurzname: String = deko.deko_name if deko != null else GartenObjektFactory.typ_kurzname(werkzeug)
+	draw_rect(rect, Color(farbe, 0.42), true)
 	draw_rect(rect, GartenTheme.akzent(), false, 2.2)
-	var text: String = "%s: %d × %d cm" % [GartenObjektFactory.typ_kurzname(werkzeug), int(roundf(_neues_rechteck.size.x)), int(roundf(_neues_rechteck.size.y))]
+	var text: String = "%s: %d × %d cm" % [kurzname, int(roundf(_neues_rechteck.size.x)), int(roundf(_neues_rechteck.size.y))]
 	_zeichne_info_pille(text, Vector2(rect.get_center().x, rect.position.y - 17.0), 12)
 
 

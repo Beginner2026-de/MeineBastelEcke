@@ -1,12 +1,14 @@
 class_name JahresKalenderBar
 extends Control
-## Zeigt Vorzucht, Aussaat und Ernte als drei Reihen über die zwölf Monate.
+## Zeigt Vorzucht, Aussaat, Ernte und (falls vorhanden) Blüte als Reihen über die zwölf Monate.
 
 const MONAT_KURZ: Array[String] = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
 
 var _vorzucht: Array[bool] = []
 var _aussaat: Array[bool] = []
 var _ernte: Array[bool] = []
+var _bluete: Array[bool] = []
+var _mit_bluete: bool = false
 var _kompakt: bool = false
 
 
@@ -19,25 +21,31 @@ func _reset_arrays() -> void:
 	_vorzucht.resize(12)
 	_aussaat.resize(12)
 	_ernte.resize(12)
+	_bluete.resize(12)
 	for i: int in range(12):
 		_vorzucht[i] = false
 		_aussaat[i] = false
 		_ernte[i] = false
+		_bluete[i] = false
 
 
 ## Monate als Nummern 1–12, so wie sie in PflanzeEintrag stehen.
-func setze_monate(vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], kompakt: bool = false) -> void:
+## Ohne Blütemonate bleibt es bei drei Reihen.
+func setze_monate(vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], kompakt: bool = false, bluete: Array[int] = []) -> void:
 	_kompakt = kompakt
-	custom_minimum_size = Vector2(140.0, 26.0) if kompakt else Vector2(180.0, 64.0)
+	_mit_bluete = not bluete.is_empty()
+	var reihen: float = 4.0 if _mit_bluete else 3.0
+	custom_minimum_size = Vector2(140.0, 5.0 + reihen * 7.0) if kompakt else Vector2(180.0, 16.0 + reihen * 16.0)
 	_reset_arrays()
 	_markiere(_vorzucht, vorzucht)
 	_markiere(_aussaat, aussaat)
 	_markiere(_ernte, ernte)
+	_markiere(_bluete, bluete)
 	queue_redraw()
 
 
 func zeige_pflanze(eintrag: PflanzeEintrag, kompakt: bool = false) -> void:
-	setze_monate(eintrag.vorzucht_monate, eintrag.aussaat_monate, eintrag.ernte_monate, kompakt)
+	setze_monate(eintrag.vorzucht_monate, eintrag.aussaat_monate, eintrag.ernte_monate, kompakt, eintrag.bluete_monate)
 
 
 static func _markiere(ziel: Array[bool], monate: Array[int]) -> void:
@@ -66,10 +74,13 @@ func _draw() -> void:
 			draw_rect(Rect2(x, y0, zell_w, zeile_h), GartenTheme.AKZENT_VORZUCHT if _vorzucht[i] else leer_col, true)
 			draw_rect(Rect2(x, y0 + zeile_h + 2.0, zell_w, zeile_h), GartenTheme.AKZENT_AUSSAAT if _aussaat[i] else leer_col, true)
 			draw_rect(Rect2(x, y0 + (zeile_h + 2.0) * 2.0, zell_w, zeile_h), GartenTheme.AKZENT_ERNTE if _ernte[i] else leer_col, true)
+			if _mit_bluete:
+				draw_rect(Rect2(x, y0 + (zeile_h + 2.0) * 3.0, zell_w, zeile_h), GartenTheme.AKZENT_BLUETE if _bluete[i] else leer_col, true)
 		return
 
 	var kopf_h: float = 16.0
-	var reihe_h: float = (h - kopf_h - 10.0) / 3.0
+	var reihen: float = 4.0 if _mit_bluete else 3.0
+	var reihe_h: float = (h - kopf_h - 3.0 * (reihen - 1.0)) / reihen
 	for i: int in range(12):
 		var x: float = float(i) * (zell_w + gap)
 		var m_txt: String = MONAT_KURZ[i]
@@ -83,6 +94,8 @@ func _draw() -> void:
 		_draw_pill(Rect2(x, y_v, zell_w, reihe_h), GartenTheme.AKZENT_VORZUCHT if _vorzucht[i] else leer_col)
 		_draw_pill(Rect2(x, y_a, zell_w, reihe_h), GartenTheme.AKZENT_AUSSAAT if _aussaat[i] else leer_col)
 		_draw_pill(Rect2(x, y_e, zell_w, reihe_h), GartenTheme.AKZENT_ERNTE if _ernte[i] else leer_col)
+		if _mit_bluete:
+			_draw_pill(Rect2(x, kopf_h + (reihe_h + 3.0) * 3.0, zell_w, reihe_h), GartenTheme.AKZENT_BLUETE if _bluete[i] else leer_col)
 
 
 func _draw_pill(rect: Rect2, col: Color) -> void:

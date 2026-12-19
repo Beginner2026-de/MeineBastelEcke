@@ -90,6 +90,7 @@ func _baue_ui() -> void:
 	inhalt.add_child(_pflanzen_tabelle(zeilen))
 	inhalt.add_child(GartenTheme.mache_hinweis(
 		"„Vorziehen / säen“ = geplante Anzahl ÷ Keimrate, aufgerundet, plus %d als Reserve, falls Jungpflanzen eingehen. " % AnbauUebersichtService.RESERVE
+		+ "Gekaufte Bäume, Sträucher und Stauden (Anwachsrate 100 %) zählen ohne Reserve. "
 		+ "Bei Knollen, Steckzwiebeln und Ablegern gilt die Keimrate als Anwachsrate.", 11))
 
 	inhalt.add_child(GartenTheme.mache_sektion_titel("Zeitstrahl"))
@@ -159,7 +160,7 @@ func _monats_karte(titel: String, zeilen: Array[Dictionary], monat: int, hervorh
 
 	var aufgaben: Dictionary = AnbauUebersichtService.aufgaben_im_monat(zeilen, monat)
 	var gesamt: int = 0
-	for art: String in ["vorziehen", "aussaat", "ernte"]:
+	for art: String in ["vorziehen", "aussaat", "ernte", "bluete"]:
 		var liste: Array = aufgaben[art]
 		gesamt += liste.size()
 		if liste.is_empty():
@@ -171,8 +172,9 @@ func _monats_karte(titel: String, zeilen: Array[Dictionary], monat: int, hervorh
 
 
 func _aufgaben_zeile(art: String, liste: Array) -> HBoxContainer:
-	var titel: Dictionary = {"vorziehen": "Vorziehen", "aussaat": "Säen / Pflanzen", "ernte": "Ernten"}
-	var farben: Dictionary = {"vorziehen": GartenTheme.AKZENT_VORZUCHT, "aussaat": GartenTheme.AKZENT_AUSSAAT, "ernte": GartenTheme.AKZENT_ERNTE}
+	var titel: Dictionary = {"vorziehen": "Vorziehen", "aussaat": "Säen / Pflanzen", "ernte": "Ernten", "bluete": "Blüht"}
+	var farben: Dictionary = {"vorziehen": GartenTheme.AKZENT_VORZUCHT, "aussaat": GartenTheme.AKZENT_AUSSAAT,
+		"ernte": GartenTheme.AKZENT_ERNTE, "bluete": GartenTheme.AKZENT_BLUETE}
 	var zeile: HBoxContainer = HBoxContainer.new()
 	zeile.add_theme_constant_override("separation", 10)
 	var kopf: HBoxContainer = GartenTheme.mache_punkt_label(String(titel[art]), farben[art] as Color)
@@ -221,7 +223,7 @@ func _pflanzen_tabelle(zeilen: Array[Dictionary]) -> GridContainer:
 		tabelle.add_child(_zahl(str(int(z["anzahl"]))))
 
 		var anbau: HBoxContainer = GartenTheme.mache_punkt_label(
-			"Vorziehen" if vorziehen else "Direkt ins Beet",
+			"Vorziehen" if vorziehen else ("Pflanzen" if e.aussaat_wort() == "Pflanzen" else "Direkt säen"),
 			GartenTheme.AKZENT_VORZUCHT if vorziehen else GartenTheme.AKZENT_AUSSAAT)
 		tabelle.add_child(anbau)
 
@@ -229,7 +231,7 @@ func _pflanzen_tabelle(zeilen: Array[Dictionary]) -> GridContainer:
 		anzahl_lbl.add_theme_color_override("font_color", GartenTheme.akzent())
 		anzahl_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 		anzahl_lbl.tooltip_text = "%d geplant ÷ %s Keimrate = %.1f → aufgerundet, plus %d Reserve" % [
-			int(z["anzahl"]), e.keimrate_text(), float(int(z["anzahl"])) / maxf(e.keimrate, 0.05), AnbauUebersichtService.RESERVE]
+			int(z["anzahl"]), e.keimrate_text(), float(int(z["anzahl"])) / maxf(e.keimrate, 0.05), AnbauUebersichtService.reserve(e.keimrate)]
 		tabelle.add_child(anzahl_lbl)
 
 		tabelle.add_child(GartenTheme.mache_label(e.keimrate_text(), 13, true))
@@ -255,6 +257,7 @@ func _legende() -> HBoxContainer:
 	leiste.add_child(GartenTheme.mache_punkt_label("Vorzucht", GartenTheme.AKZENT_VORZUCHT))
 	leiste.add_child(GartenTheme.mache_punkt_label("Aussaat / Pflanzen", GartenTheme.AKZENT_AUSSAAT))
 	leiste.add_child(GartenTheme.mache_punkt_label("Ernte", GartenTheme.AKZENT_ERNTE))
+	leiste.add_child(GartenTheme.mache_punkt_label("Blüte", GartenTheme.AKZENT_BLUETE))
 	leiste.add_child(GartenTheme.mache_punkt_label("Heute", GartenTheme.AKZENT_GEFAHR))
 	return leiste
 
