@@ -1,6 +1,8 @@
 extends GraphEdit
 
 const SPEICHER_APP: String = "welle"
+const ERSTELLER_SZENE: PackedScene = preload("uid://doc504xbfauql")
+const ZUSAMMENFUEGER_SZENE: PackedScene = preload("uid://cypx130nkc2j7")
 @onready var nachrichten: LineEdit = $MarginContainer2/nachrichten
 
 # Ein Verzeichnis, das speichert, welches Node-Skript welches Ergebnis liefert
@@ -91,6 +93,7 @@ func speicher_den_grapf(Speicher_name: String) -> void:
 				"title": child.title, # Name des Nodes (wichtig zum Wiederfinden)
 				"position": child.position_offset,
 				"frequency": child.local_data.frequency,
+				"amplitude": child.local_data.amplitude,
 				"visible_cycles": child.local_data.visible_cycles,
 				"num_points": child.local_data.num_points
 				}
@@ -137,4 +140,64 @@ func _on_laden_pressed() -> void:
 func _speicher_stand_laden(path: String) -> void:
 	if SaveManager.app_aus_pfad(path) != SPEICHER_APP:
 		return
-	Loggie.debug("Speicherstand laden mit der Datei: ", path, " Gestartet")
+	var speicher: GameData = SaveManager.laden(path) as GameData
+	if speicher == null:
+		print_nachricten("Speicherstand konnte nicht geladen werden")
+		return
+
+	_leere_graph()
+
+	# Alte Namen -> neue Nodes. Godot erlaubt kein "@" in Namen, deshalb können
+	# gespeicherte Namen wie "@GraphNode@31" nicht 1:1 wiederhergestellt werden.
+	var neue_namen: Dictionary = {}
+	for info: Dictionary in speicher.saved_nodes:
+		var node: GraphNode = _erstelle_node_aus(info)
+		neue_namen[StringName(info.get("name", ""))] = node.name
+
+	for verbindung: Dictionary in speicher.saved_connections:
+		var von: StringName = StringName(verbindung.get("from_node", ""))
+		var nach: StringName = StringName(verbindung.get("to_node", ""))
+		if not neue_namen.has(von) or not neue_namen.has(nach):
+			Loggie.warn("Verbindung übersprungen, Node fehlt: ", von, " -> ", nach)
+			continue
+		_on_connection_request(neue_namen[von], int(verbindung.get("from_port", 0)), neue_namen[nach], int(verbindung.get("to_port", 0)))
+
+	Loggie.info("Wellen-Graph geladen: ", path, " (", speicher.saved_nodes.size(), " Nodes)")
+	print_nachricten("Geladen: " + speicher.graph_name)
+
+
+## Entfernt alle Wellen-Nodes und Verbindungen (Buttons & Leisten bleiben).
+func _leere_graph() -> void:
+	clear_connections()
+	Liste_der_verbundenen_nodes_paare.clear()
+	for child: Node in get_children():
+		if child is GraphNode:
+			# Sofort aus dem Baum nehmen, damit die Namen wieder frei sind
+			remove_child(child)
+			child.queue_free()
+
+
+func _erstelle_node_aus(info: Dictionary) -> GraphNode:
+	var ist_ersteller: bool = info.has("frequency")
+	var szene: PackedScene = ERSTELLER_SZENE if ist_ersteller else ZUSAMMENFUEGER_SZENE
+	var node: GraphNode = szene.instantiate() as GraphNode
+	node.name = String(info.get("name", node.name)).validate_node_name()
+	add_child(node, true)
+	node.title = String(info.get("title", node.title))
+	node.position_offset = info.get("position", Vector2.ZERO) as Vector2
+	if ist_ersteller:
+		_setze_ersteller_werte(node as Wellen_Ersteller, info)
+	return node
+
+
+func _setze_ersteller_werte(ersteller: Wellen_Ersteller, info: Dictionary) -> void:
+	var eingaben: String = "HBoxContainer/VBoxContainer/Text_Eingabe/"
+	var felder: Dictionary = {"frequency": "Fre_Eingabe1", "amplitude": "Amp_Eingabe1", "visible_cycles": "Sekundem"}
+	for key: String in felder:
+		if not info.has(key):
+			continue
+		var wert: float = float(info[key])
+		ersteller.set_data(key, wert)
+		(ersteller.get_node(eingaben + String(felder[key])) as LineEdit).text = str(wert)
+	if info.has("num_points"):
+		ersteller.set_data("num_points", int(info["num_points"]))
