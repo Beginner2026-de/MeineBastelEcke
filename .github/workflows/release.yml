@@ -1,0 +1,157 @@
+# Baut bei jedem Push auf main/master die Programme für Windows und Linux
+# und veröffentlicht sie als GitHub-Release – aber nur, wenn in der
+# Commit-Nachricht eine Versionsnummer in eckigen Klammern steht:
+#
+#   git commit -m "[v1.2.0] Gartenplaner: Beete drehen"
+#   git push
+#
+# Ohne [vX.Y.Z] wird nichts gebaut. Mit Zusatz (z. B. [v1.3.0-beta]) wird es eine Vorabversion.
+# Alternativ: auf GitHub unter "Actions" → "Release bauen" → "Run workflow" die Version eintippen.
+
+name: Release bauen
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versionsnummer, z. B. 1.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_STATUS: "stable"
+  SPIEL_NAME: "MeineBastelEcke"
+
+jobs:
+  version:
+    name: Versionsnummer lesen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.lesen.outputs.version }}
+    steps:
+      - id: lesen
+        env:
+          # Über env statt direkt im Skript, damit eine Commit-Nachricht keinen Code ausführen kann
+          NACHRICHT: ${{ github.event.head_commit.message }}
+          EINGABE: ${{ github.event.inputs.version }}
+        run: |
+          if [ -n "$EINGABE" ]; then
+            roh="$EINGABE"
+          else
+            roh=$(printf '%s' "$NACHRICHT" | grep -oE '\[[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\]' | head -n1 | tr -d '[]' || true)
+          fi
+          version="${roh#[vV]}"
+          if [ -z "$version" ]; then
+            echo "::notice::Keine Versionsnummer wie [v1.2.0] in der Commit-Nachricht – es wird nichts gebaut."
+          elif ! printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Ungültige Versionsnummer: '$roh' (erwartet z. B. 1.2.0 oder 1.3.0-beta)"
+            exit 1
+          else
+            echo "Version: $version"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  bauen:
+    name: Bauen & veröffentlichen
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prüfen, ob es die Version schon gibt
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            echo "::error::Version v${VERSION} gibt es schon. Bitte eine höhere Nummer verwenden."
+            exit 1
+          fi
+
+      - name: Godot & Export-Vorlagen aus dem Cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}
+
+      - name: Godot & Export-Vorlagen herunterladen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          basis="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}"
+          cd "$RUNNER_TEMP"
+          wget -q "$basis/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
+          wget -q "$basis/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
+          mkdir -p ~/godot
+          unzip -q "Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip" -d ~/godot
+          mv ~/godot/Godot_v*_linux.x86_64 ~/godot/godot
+          vorlagen=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}
+          mkdir -p "$vorlagen"
+          unzip -q "Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
+          mv templates/* "$vorlagen/"
+
+      - name: Versionsnummer ins Projekt schreiben
+        run: |
+          if grep -q '^config/version=' project.godot; then
+            sed -i "s|^config/version=.*|config/version=\"${VERSION}\"|" project.godot
+          else
+            sed -i "/^config\/name=/a config/version=\"${VERSION}\"" project.godot
+          fi
+          # Windows-Dateiinfos bräuchten das Tool rcedit, das es hier nicht gibt
+          sed -i 's|^application/modify_resources=true|application/modify_resources=false|' export_presets.cfg
+          grep '^config/version=' project.godot
+
+      - name: Projekt importieren
+        run: ~/godot/godot --headless --import
+
+      - name: Exportieren
+        run: |
+          mkdir -p build
+          win="build/${SPIEL_NAME}-v${VERSION}-windows.exe"
+          lin="${SPIEL_NAME}-v${VERSION}-linux.x86_64"
+          ~/godot/godot --headless --export-release "Windows" "$GITHUB_WORKSPACE/$win"
+          ~/godot/godot --headless --export-release "Linux" "$GITHUB_WORKSPACE/build/$lin"
+          test -f "$win" || { echo "::error::Windows-Export fehlt"; exit 1; }
+          test -f "build/$lin" || { echo "::error::Linux-Export fehlt"; exit 1; }
+          # Linux als zip, damit die Datei ausführbar bleibt
+          cd build
+          chmod +x "$lin"
+          zip -q "${SPIEL_NAME}-v${VERSION}-linux.zip" "$lin"
+          rm "$lin"
+          ls -lh
+
+      - name: version.json erstellen
+        run: |
+          basis="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg seite "https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}" \
+            --arg windows "$basis/${SPIEL_NAME}-v${VERSION}-windows.exe" \
+            --arg linux "$basis/${SPIEL_NAME}-v${VERSION}-linux.zip" \
+            '{version: $version, seite: $seite, downloads: {windows: $windows, linux: $linux}}' \
+            > build/version.json
+          cat build/version.json
+
+      - name: Release-Text aus der Commit-Nachricht
+        env:
+          NACHRICHT: ${{ github.event.head_commit.message }}
+        run: |
+          printf '%s\n' "${NACHRICHT:-Version $VERSION}" | sed -E 's/\[[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\] *//' > "$RUNNER_TEMP/notizen.md"
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: ${{ env.SPIEL_NAME }} v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          body_path: ${{ runner.temp }}/notizen.md
+          prerelease: ${{ contains(env.VERSION, '-') }}
+          files: build/*
+          fail_on_unmatched_files: true

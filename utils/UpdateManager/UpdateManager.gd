@@ -1,0 +1,296 @@
+extends Node
+## UpdateManager (Autoload) – schaut nach, ob es eine neuere Version des Programms gibt.
+##
+## Woher die Info kommt, steht in den Einstellungen (Einstellungen → Tab "Updates"):
+##   GITHUB      – neuestes Release eines GitHub-Repositorys (über die GitHub-API)
+##   EIGENE_URL  – eine version.json auf einem beliebigen Server
+##
+## Format der version.json (der GitHub-Workflow legt genau diese Datei jedem Release bei,
+## ein Umzug auf einen anderen Server braucht also nur die Dateien und eine neue Adresse):
+##   {
+##     "version": "1.2.3",
+##     "seite": "https://…/seite-zum-release",
+##     "downloads": { "windows": "https://….exe", "linux": "https://….zip" }
+##   }
+##
+## Das Programm lädt selbst nichts herunter: der Download-Knopf öffnet die Datei im Browser.
+## Die eigene Version steht in den Projekteinstellungen (application/config/version),
+## beim Bauen auf GitHub trägt der Workflow sie automatisch ein.
+
+## Status oder Ergebnis haben sich geändert (Prüfung gestartet / fertig).
+signal status_geaendert()
+
+enum Quelle { GITHUB, EIGENE_URL }
+enum Status { NICHT_GEPRUEFT, PRUEFT, AKTUELL, UPDATE_VERFUEGBAR, FEHLER }
+
+const EINSTELLUNGEN_PFAD: String = "user://update_einstellungen.cfg"
+const ABSCHNITT: String = "update"
+const ZEITLIMIT_S: float = 10.0
+
+## Standardwerte. In der Datei landet nur, was davon abweicht – ändert sich hier später
+## z. B. das Repository, bekommen alle Nutzer ohne eigene Einstellung den neuen Wert.
+const STANDARD: Dictionary = {
+	"automatisch_pruefen": true,
+	"vorabversionen": false,
+	"quelle": Quelle.GITHUB,
+	"github_repo": "Beginner2026-de/MeineBastelEcke",
+	"eigene_url": "",
+	"datei_windows": "windows",
+	"datei_linux": "linux",
+	"ignorierte_version": "",
+}
+
+var einstellungen: Dictionary = {}
+var status: Status = Status.NICHT_GEPRUEFT
+## Ergebnis der letzten Prüfung: { version, seite, download } – download passt zum System, kann leer sein.
+var neueste: Dictionary = {}
+var fehler_text: String = ""
+
+var _http: HTTPRequest
+
+
+func _ready() -> void:
+	_http = HTTPRequest.new()
+	_http.timeout = ZEITLIMIT_S
+	_http.request_completed.connect(_on_antwort)
+	add_child(_http)
+	lade_einstellungen()
+	if bool(einstellungen["automatisch_pruefen"]):
+		pruefe.call_deferred()
+
+
+# --- Versionen ---
+
+## Die Version dieses Programms, z. B. "1.2.3" (beim Entwickeln im Editor "0.0.0").
+func installierte_version() -> String:
+	var version: String = String(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	return version if not version.is_empty() else "0.0.0"
+
+
+## true, wenn kandidat neuer ist als aktuell.  "1.10.0" > "1.9.2",  "1.2.0" > "1.2.0-beta"
+static func ist_neuer(kandidat: String, aktuell: String) -> bool:
+	var a: Array[int] = _zahlen(kandidat)
+	var b: Array[int] = _zahlen(aktuell)
+	for i: int in range(3):
+		if a[i] != b[i]:
+			return a[i] > b[i]
+	return _hat_zusatz(aktuell) and not _hat_zusatz(kandidat)
+
+
+static func _zahlen(version: String) -> Array[int]:
+	var teile: PackedStringArray = _ohne_v(version).get_slice("-", 0).split(".")
+	var zahlen: Array[int] = [0, 0, 0]
+	for i: int in range(mini(3, teile.size())):
+		zahlen[i] = teile[i].to_int()
+	return zahlen
+
+
+static func _hat_zusatz(version: String) -> bool:
+	return _ohne_v(version).contains("-")
+
+
+static func _ohne_v(version: String) -> String:
+	return version.strip_edges().trim_prefix("v").trim_prefix("V")
+
+
+# --- Einstellungen ---
+
+func lade_einstellungen() -> void:
+	einstellungen = STANDARD.duplicate()
+	var datei: ConfigFile = ConfigFile.new()
+	if datei.load(EINSTELLUNGEN_PFAD) != OK:
+		return
+	for key: String in STANDARD:
+		einstellungen[key] = datei.get_value(ABSCHNITT, key, STANDARD[key])
+
+
+func speichere_einstellungen() -> Error:
+	var datei: ConfigFile = ConfigFile.new()
+	for key: String in STANDARD:
+		if einstellungen[key] != STANDARD[key]:
+			datei.set_value(ABSCHNITT, key, einstellungen[key])
+	var fehler: Error = datei.save(EINSTELLUNGEN_PFAD)
+	if fehler == OK:
+		Loggie.info("Update-Einstellungen gespeichert")
+	else:
+		Loggie.error("Update-Einstellungen nicht gespeichert: ", error_string(fehler))
+	return fehler
+
+
+func setze_standard() -> Error:
+	einstellungen = STANDARD.duplicate()
+	return speichere_einstellungen()
+
+
+## "besitzer/name" – so, wie es in github.com/besitzer/name steht.
+static func ist_gueltiges_repo(repo: String) -> bool:
+	var muster: RegEx = RegEx.create_from_string("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+	return muster.search(repo) != null
+
+
+## Nur verschlüsselte Adressen werden abgefragt oder im Browser geöffnet.
+static func ist_sichere_url(url: String) -> bool:
+	return url.begins_with("https://") and url.length() > 8
+
+
+# --- Prüfen ---
+
+func pruefe() -> void:
+	if status == Status.PRUEFT:
+		return
+	var url: String = _abfrage_url()
+	if url.is_empty():
+		_fertig(Status.FEHLER, "Keine gültige Update-Quelle eingestellt")
+		return
+	status = Status.PRUEFT
+	fehler_text = ""
+	status_geaendert.emit()
+	var kopfzeilen: PackedStringArray = ["User-Agent: MeineBastelEcke-Updater", "Accept: application/json"]
+	var fehler: Error = _http.request(url, kopfzeilen)
+	if fehler != OK:
+		_fertig(Status.FEHLER, "Anfrage konnte nicht gestartet werden (%s)" % error_string(fehler))
+
+
+func _abfrage_url() -> String:
+	if int(einstellungen["quelle"]) == Quelle.EIGENE_URL:
+		var url: String = String(einstellungen["eigene_url"]).strip_edges()
+		return url if ist_sichere_url(url) else ""
+	var repo: String = String(einstellungen["github_repo"]).strip_edges()
+	if not ist_gueltiges_repo(repo):
+		return ""
+	if bool(einstellungen["vorabversionen"]):
+		# "latest" kennt keine Vorabversionen – daher die Liste, neueste zuerst
+		return "https://api.github.com/repos/%s/releases?per_page=10" % repo
+	return "https://api.github.com/repos/%s/releases/latest" % repo
+
+
+func _on_antwort(ergebnis: int, code: int, _kopfzeilen: PackedStringArray, inhalt: PackedByteArray) -> void:
+	if ergebnis != HTTPRequest.RESULT_SUCCESS:
+		_fertig(Status.FEHLER, "Keine Verbindung zum Server (Fehler %d)" % ergebnis)
+		return
+	if code == 404:
+		_fertig(Status.FEHLER, "Nichts gefunden (404) – stimmt die Quelle und gibt es schon ein Release?")
+		return
+	if code == 403 or code == 429:
+		_fertig(Status.FEHLER, "Zu viele Anfragen (%d) – bitte später nochmal versuchen" % code)
+		return
+	if code != 200:
+		_fertig(Status.FEHLER, "Server antwortet mit Code %d" % code)
+		return
+
+	var daten: Variant = JSON.parse_string(inhalt.get_string_from_utf8())
+	var info: Dictionary
+	if int(einstellungen["quelle"]) == Quelle.EIGENE_URL:
+		info = _lies_version_json(daten)
+	else:
+		info = _lies_github(daten)
+	if info.is_empty():
+		_fertig(Status.FEHLER, "Antwort des Servers nicht verstanden")
+		return
+
+	neueste = info
+	if ist_neuer(String(info["version"]), installierte_version()):
+		Loggie.info("Update verfügbar: ", info["version"], " (installiert: ", installierte_version(), ")")
+		_fertig(Status.UPDATE_VERFUEGBAR)
+	else:
+		_fertig(Status.AKTUELL)
+
+
+func _lies_github(daten: Variant) -> Dictionary:
+	var release: Dictionary = {}
+	if daten is Array:
+		for eintrag: Variant in daten as Array:
+			if eintrag is Dictionary and not bool((eintrag as Dictionary).get("draft", false)):
+				release = eintrag as Dictionary
+				break
+	elif daten is Dictionary:
+		release = daten as Dictionary
+	if not release.has("tag_name"):
+		return {}
+
+	var download: String = ""
+	var filter: String = _datei_filter().to_lower()
+	if not filter.is_empty():
+		for asset: Variant in release.get("assets", []):
+			if asset is Dictionary and String((asset as Dictionary).get("name", "")).to_lower().contains(filter):
+				download = String((asset as Dictionary).get("browser_download_url", ""))
+				break
+	return {
+		"version": _ohne_v(String(release["tag_name"])),
+		"seite": String(release.get("html_url", "")),
+		"download": download,
+	}
+
+
+func _lies_version_json(daten: Variant) -> Dictionary:
+	if not daten is Dictionary or not (daten as Dictionary).has("version"):
+		return {}
+	var d: Dictionary = daten as Dictionary
+	var download: String = ""
+	var downloads: Variant = d.get("downloads", {})
+	if downloads is Dictionary:
+		download = String((downloads as Dictionary).get(_system_schluessel(), ""))
+	return {
+		"version": _ohne_v(String(d["version"])),
+		"seite": String(d.get("seite", "")),
+		"download": download,
+	}
+
+
+## "windows", "linux" oder "macos"
+func _system_schluessel() -> String:
+	return OS.get_name().to_lower()
+
+
+func _datei_filter() -> String:
+	match _system_schluessel():
+		"windows":
+			return String(einstellungen["datei_windows"]).strip_edges()
+		"linux":
+			return String(einstellungen["datei_linux"]).strip_edges()
+	return ""
+
+
+func _fertig(neuer_status: Status, text: String = "") -> void:
+	status = neuer_status
+	fehler_text = text
+	if not text.is_empty():
+		Loggie.warn("Update-Prüfung: ", text)
+	status_geaendert.emit()
+
+
+# --- Für die Oberfläche ---
+
+func status_text() -> String:
+	match status:
+		Status.PRUEFT:
+			return "Suche nach Updates …"
+		Status.AKTUELL:
+			return "Du hast die neueste Version."
+		Status.UPDATE_VERFUEGBAR:
+			return "Neue Version %s ist verfügbar." % String(neueste.get("version", "?"))
+		Status.FEHLER:
+			return "Prüfung fehlgeschlagen: " + fehler_text
+	return "Noch nicht geprüft."
+
+
+## Soll das Hauptmenü den Hinweis zeigen? (nicht, wenn der Nutzer diese Version übersprungen hat)
+func soll_hinweis_zeigen() -> bool:
+	return status == Status.UPDATE_VERFUEGBAR \
+		and String(neueste.get("version", "")) != String(einstellungen["ignorierte_version"])
+
+
+func ueberspringe_version(version: String) -> void:
+	einstellungen["ignorierte_version"] = version
+	speichere_einstellungen()
+
+
+## Öffnet die passende Datei im Browser – oder die Release-Seite, wenn keine Datei passt.
+func oeffne_download() -> void:
+	var url: String = String(neueste.get("download", ""))
+	if not ist_sichere_url(url):
+		url = String(neueste.get("seite", ""))
+	if not ist_sichere_url(url):
+		Loggie.warn("Kein Download-Link für Version ", neueste.get("version", "?"))
+		return
+	OS.shell_open(url)

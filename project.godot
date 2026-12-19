@@ -15,6 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="MeineDenckEcke"
+config/version="0.0.0"
 run/main_scene="uid://cai3brn5qfu2v"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
@@ -25,6 +26,7 @@ ThemeManager="*uid://ijj2046pa6vk"
 SaveManager="*uid://cg65s5vnsjh8v"
 DateiBus="*uid://cqlelrm551wq8"
 Loggie="*uid://bmh2auo806k0k"
+UpdateManager="*res://utils/UpdateManager/UpdateManager.gd"
 
 [debug]
 

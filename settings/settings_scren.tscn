@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://df0nvjdqecv0p" path="res://settings/settings_scren.gd" id="1_5w5f0"]
 [ext_resource type="Script" uid="uid://b8iw2i1k7gsd" path="res://settings/option_button_theme.gd" id="2_ii845"]
+[ext_resource type="Script" path="res://settings/update_einstellungen.gd" id="3_upd"]
 
 [node name="Settings-scren" type="Control" unique_id=990046942]
 layout_mode = 3
@@ -136,6 +137,12 @@ popup/item_2/id = 2
 popup/item_3/text = "Blau"
 popup/item_3/id = 3
 script = ExtResource("2_ii845")
+
+[node name="Updates" type="MarginContainer" parent="VBoxContainer/MarginContainer/TabContainer" unique_id=1473920581]
+visible = false
+layout_mode = 2
+script = ExtResource("3_upd")
+metadata/_tab_index = 2
 
 [connection signal="pressed" from="VBoxContainer/setting-label/scen-exit-Button" to="." method="_on_scenexit_button_pressed"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box/HBoxContainer/Auflösung-aussuchen" to="." method="_on_auflösungaussuchen_item_selected"]
