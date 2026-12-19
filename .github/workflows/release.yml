@@ -5,7 +5,9 @@
 #   git commit -m "[v1.2.0] Gartenplaner: Beete drehen"
 #   git push
 #
-# Ohne [vX.Y.Z] wird nichts gebaut. Mit Zusatz (z. B. [v1.3.0-beta]) wird es eine Vorabversion.
+#   git commit -m "v1.2.0 Gartenplaner: Beete drehen"   (Nummer ganz am Anfang geht auch)
+#
+# Ohne Versionsnummer wird nichts gebaut. Mit Zusatz (z. B. [v1.3.0-beta]) wird es eine Vorabversion.
 # Alternativ: auf GitHub unter "Actions" → "Release bauen" → "Run workflow" die Version eintippen.
 
 name: Release bauen
@@ -43,7 +45,12 @@ jobs:
           if [ -n "$EINGABE" ]; then
             roh="$EINGABE"
           else
+            # 1. "[v1.2.0]" irgendwo in der Nachricht
             roh=$(printf '%s' "$NACHRICHT" | grep -oE '\[[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\]' | head -n1 | tr -d '[]' || true)
+            # 2. oder die erste Zeile beginnt mit "v1.2.0"
+            if [ -z "$roh" ]; then
+              roh=$(printf '%s' "$NACHRICHT" | head -n1 | grep -oE '^[vV][0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?([[:space:]]|$)' | tr -d '[:space:]' || true)
+            fi
           fi
           version="${roh#[vV]}"
           if [ -z "$version" ]; then
@@ -143,7 +150,9 @@ jobs:
         env:
           NACHRICHT: ${{ github.event.head_commit.message }}
         run: |
-          printf '%s\n' "${NACHRICHT:-Version $VERSION}" | sed -E 's/\[[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\] *//' > "$RUNNER_TEMP/notizen.md"
+          text=$(printf '%s\n' "$NACHRICHT" | sed -E 's/\[[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\] *//; 1s/^[vV][0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?[[:space:]]*//')
+          if [ -z "$(printf '%s' "$text" | tr -d '[:space:]')" ]; then text="Version $VERSION"; fi
+          printf '%s\n' "$text" > "$RUNNER_TEMP/notizen.md"
 
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v2
