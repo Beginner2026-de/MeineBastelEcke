@@ -38,6 +38,9 @@ var _toast_lbl: Label
 var _toast_rest: float = 0.0
 ## Lade-Fenster, das beim Start nach dem Speicherstand fragt.
 var _start_popup: POPUP_ZUM_LADEN = null
+## Dateiname des geöffneten Speicherstands ("" = noch nie gespeichert, z. B. neuer Garten oder Beispiel).
+## Ist einer offen, speichert "Speichern" ohne Nachfrage direkt dorthin.
+var _speicher_datei: String = ""
 ## Positionen vor dem letzten automatischen Sortieren: {"beet_id": String, "positionen": {instanz_id: Vector2}}
 var _sortier_backup: Dictionary = {}
 
@@ -581,19 +584,31 @@ func _lege_neuen_garten_an(plan_name: String, breite_cm: float, laenge_cm: float
 	plan.breite_cm = breite_cm
 	plan.laenge_cm = laenge_cm
 	_setze_plan(plan)
+	# Neuer Garten: beim ersten Speichern nach dem Namen fragen
+	_speicher_datei = ""
 	Loggie.info("Neuer Garten angelegt: %s (%d × %d cm)" % [plan_name, int(breite_cm), int(laenge_cm)])
 	_zeige_toast("Neue Gartenfläche (%d × %d cm) angelegt" % [int(roundf(breite_cm)), int(roundf(laenge_cm))])
 
 
+## Ist ein Speicherstand offen, direkt dorthin speichern; sonst nach dem Namen fragen.
 func _oeffne_speichern() -> void:
+	if not _speicher_datei.is_empty():
+		_schreibe_plan(_speicher_datei)
+		return
 	var fenster: POPUP_ZUM_SPEICHERN = POPUP_ZUM_SPEICHERN.oeffnen(_plan.plan_name)
 	fenster.name_bestaetigt.connect(_speichere_plan)
 
 
+## Speichern unter einem (neuen) Namen; danach ist dieser Speicherstand der geöffnete.
 func _speichere_plan(speicher_name: String) -> void:
 	_plan.plan_name = speicher_name
-	var datei_name: String = speicher_name.validate_filename()
+	_schreibe_plan(speicher_name.validate_filename())
+
+
+func _schreibe_plan(datei_name: String) -> void:
 	var fehler: Error = SaveManager.speichern(_plan, SPEICHER_APP, datei_name)
+	if fehler == OK:
+		_speicher_datei = datei_name
 	_kopfleiste.zeige_plan(_plan)
 	_aktualisiere_rechte_leiste()
 	_zeige_toast(SaveManager.meldung(fehler))
@@ -612,6 +627,7 @@ func _on_speicherstand_laden(pfad: String) -> void:
 		_zeige_toast("Fehler: Datei konnte nicht geladen werden")
 		return
 	_setze_plan(plan)
+	_speicher_datei = SaveManager.name_aus_pfad(pfad)
 	_zeige_toast("Gartenplan geladen: " + plan.plan_name)
 
 
