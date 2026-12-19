@@ -36,6 +36,8 @@ var _cursor_lbl: Label
 var _toast: PanelContainer
 var _toast_lbl: Label
 var _toast_rest: float = 0.0
+## Lade-Fenster, das beim Start nach dem Speicherstand fragt.
+var _start_popup: POPUP_ZUM_LADEN = null
 
 
 func _ready() -> void:
@@ -46,6 +48,21 @@ func _ready() -> void:
 	ThemeManager.theme_changed.connect(_on_theme_gewechselt)
 	DateiBus.speicherstand_laden_gedrückt.connect(_on_speicherstand_laden)
 	Loggie.info("Gartenplaner gestartet (", _datenbank.eintraege.size(), " Pflanzenarten)")
+	_frage_nach_speicherstand.call_deferred()
+
+
+## Beim Start fragen, welcher Garten geladen werden soll.
+## Ohne Speicherstände (oder beim Schließen des Fensters) bleibt der Beispielgarten.
+func _frage_nach_speicherstand() -> void:
+	if SaveManager.liste(SPEICHER_APP).is_empty():
+		return
+	_start_popup = POPUP_ZUM_LADEN.oeffnen(SPEICHER_APP)
+
+
+func _exit_tree() -> void:
+	# Das Fenster hängt am Root – beim Verlassen des Gartenplaners mit schließen
+	if is_instance_valid(_start_popup):
+		_start_popup.queue_free()
 
 
 func _process(delta: float) -> void:
