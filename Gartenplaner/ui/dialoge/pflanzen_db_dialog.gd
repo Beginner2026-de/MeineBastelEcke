@@ -118,7 +118,7 @@ func _baue_ui() -> void:
 	add_child(center)
 
 	var modal: PanelContainer = PanelContainer.new()
-	modal.custom_minimum_size = Vector2(1100.0, 700.0)
+	modal.custom_minimum_size = GartenTheme.fenster_groesse(Vector2(1100.0, 700.0), self)
 	modal.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.rand_farbe(), 10, 28, 0, 0))
 	center.add_child(modal)
 

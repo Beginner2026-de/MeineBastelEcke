@@ -78,6 +78,10 @@ var _zieh_start_kamera: Vector2 = Vector2.ZERO
 var _zieh_griff: String = ""
 var _hat_bewegt: bool = false
 var _neues_rechteck: Rect2 = Rect2()
+## Was ein kurzer Tipp im Beet tun soll, wenn der Finger nicht gezogen hat (sonst wird nur die Ansicht verschoben):
+## "" = nichts, "pflanzen", "abwaehlen", "verlassen"
+var _tipp_aktion: String = ""
+var _tipp_lokal: Vector2 = Vector2.ZERO
 
 # Maus-Hover
 var _maus_welt: Vector2 = Vector2.ZERO
@@ -445,6 +449,7 @@ func _brich_ziehen_ab() -> void:
 				geometrie_geaendert.emit(false)
 		Ziehen.OBJEKT_ZEICHNEN:
 			_neues_rechteck = Rect2()
+	_tipp_aktion = ""
 	_ziehen = Ziehen.NICHTS
 	queue_redraw()
 
@@ -537,11 +542,13 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 		verlasse_beet_modus(true)
 		return
 
-	# 1. Pflanz-Werkzeug aktiv: Pflanze setzen (Klicks daneben werden ignoriert)
+	# 1. Pflanz-Werkzeug aktiv: beim Loslassen ohne Ziehen Pflanze setzen (Klicks daneben werden ignoriert),
+	#    mit Ziehen die Ansicht verschieben
 	if werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN and not aktive_pflanze_id.is_empty():
+		_starte_tipp_oder_verschieben("")
 		if _beet_boden_rect(beet).has_point(pos_welt):
-			var lokal: Vector2 = _klemme_ins_beet(beet, _fang_vec(pos_welt - _objekt_rect(beet).position))
-			pflanze_platziert.emit(aktives_beet_id, aktive_pflanze_id, lokal)
+			_tipp_aktion = "pflanzen"
+			_tipp_lokal = _klemme_ins_beet(beet, _fang_vec(pos_welt - _objekt_rect(beet).position))
 		return
 
 	# 2. Auf eine Pflanze geklickt: auswählen und Ziehen vorbereiten
@@ -554,14 +561,20 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 		waehle_pflanze(inst_id)
 		return
 
-	# 3. Leere Stelle im Beet: Pflanzenauswahl aufheben
+	# 3. Leere Stelle im Beet: Tipp hebt die Pflanzenauswahl auf, Ziehen verschiebt die Ansicht
 	if _objekt_rect(beet).has_point(pos_welt):
-		waehle_pflanze("")
+		_starte_tipp_oder_verschieben("abwaehlen")
 		return
 
-	# 4. Außerhalb des Beets: zurück zur Übersicht
-	if not shift:
-		verlasse_beet_modus(true)
+	# 4. Außerhalb des Beets: Tipp geht zurück zur Übersicht, Ziehen verschiebt die Ansicht
+	_starte_tipp_oder_verschieben("" if shift else "verlassen")
+
+
+## Ziehen verschiebt die Ansicht (auch mit einem Finger), ein kurzer Tipp führt beim Loslassen "aktion" aus.
+func _starte_tipp_oder_verschieben(aktion: String) -> void:
+	var start: Vector2 = _zieh_start_bildschirm
+	_starte_ansicht_ziehen(start)
+	_tipp_aktion = aktion
 
 
 func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> void:
@@ -675,7 +688,12 @@ func _ziehe_pflanze() -> void:
 func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 	var war: Ziehen = _ziehen
 	_ziehen = Ziehen.NICHTS
+	var tipp: String = _tipp_aktion
+	_tipp_aktion = ""
 	match war:
+		Ziehen.ANSICHT:
+			if not _hat_bewegt:
+				_fuehre_tipp_aus(tipp)
 		Ziehen.OBJEKT_ZEICHNEN:
 			_beende_zeichnen(bildschirm_zu_welt(pos_bildschirm))
 		Ziehen.OBJEKT_BEWEGEN:
@@ -694,6 +712,17 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 				waehle_pflanze("")
 	_aktualisiere_cursor()
 	queue_redraw()
+
+
+func _fuehre_tipp_aus(tipp: String) -> void:
+	match tipp:
+		"pflanzen":
+			if not aktive_pflanze_id.is_empty():
+				pflanze_platziert.emit(aktives_beet_id, aktive_pflanze_id, _tipp_lokal)
+		"abwaehlen":
+			waehle_pflanze("")
+		"verlassen":
+			verlasse_beet_modus(true)
 
 
 func _beende_zeichnen(pos_welt: Vector2) -> void:

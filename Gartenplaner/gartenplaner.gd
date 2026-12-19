@@ -103,9 +103,10 @@ func _baue_oberflaeche() -> void:
 	mitte.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mitte.add_theme_constant_override("separation", 0)
 	spalte.add_child(mitte)
-	_links = _mache_seitenleiste(mitte, 262.0)
+	# Auf Handy/Tablet etwas schmalere Seitenleisten, damit die Zeichenfläche Platz behält
+	_links = _mache_seitenleiste(mitte, 240.0 if TouchAnpassung.aktiv else 262.0)
 	mitte.add_child(_mache_canvas_bereich())
-	_rechts = _mache_seitenleiste(mitte, 356.0)
+	_rechts = _mache_seitenleiste(mitte, 300.0 if TouchAnpassung.aktiv else 356.0)
 
 	spalte.add_child(_mache_statuszeile())
 
@@ -171,6 +172,9 @@ func _mache_statuszeile() -> PanelContainer:
 
 	_status_lbl = GartenTheme.mache_label("", 12, true)
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Lange Hinweise werden gekürzt, statt das Fenster breiter zu machen
+	_status_lbl.clip_text = true
+	_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	zeile.add_child(_status_lbl)
 	_cursor_lbl = GartenTheme.mache_label("X: 0 cm   Y: 0 cm", 12)
 	zeile.add_child(_cursor_lbl)
@@ -289,14 +293,22 @@ func _aktualisiere_statuszeile() -> void:
 	if _canvas.ist_beet_modus() and _canvas.werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN:
 		var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(_canvas.aktive_pflanze_id)
 		var pflanzen_name: String = eintrag.pflanzen_name if eintrag != null else "Pflanze"
-		_status_lbl.text = "%s: Klicke hinein, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % [flaeche, pflanzen_name]
+		if TouchAnpassung.aktiv:
+			_status_lbl.text = "%s: Tippen, um %s zu pflanzen  ·  Ziehen verschiebt die Ansicht  ·  Zwei Finger zoomen" % [flaeche, pflanzen_name]
+		else:
+			_status_lbl.text = "%s: Klicke hinein, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % [flaeche, pflanzen_name]
 	elif _canvas.ist_beet_modus():
-		_status_lbl.text = "%s: Pflanze anklicken für Steckbrief & Position  ·  Ziehen zum Verschieben  ·  Esc oder Klick außerhalb = Übersicht" % flaeche
+		if TouchAnpassung.aktiv:
+			_status_lbl.text = "%s: Pflanze antippen für Steckbrief  ·  Pflanze ziehen = umsetzen, sonst Ansicht verschieben  ·  Tipp daneben = Übersicht" % flaeche
+		else:
+			_status_lbl.text = "%s: Pflanze anklicken für Steckbrief & Position  ·  Ziehen zum Verschieben  ·  Esc oder Klick außerhalb = Übersicht" % flaeche
 	elif _canvas.werkzeug == GartenObjektFactory.TYP_DEKO:
 		var deko: DekoEintrag = _datenbank.finde_deko(_canvas.aktive_deko_id)
 		_status_lbl.text = "%s: Klicken zum Aufstellen oder Fläche aufziehen  ·  Esc zum Abbrechen" % (deko.deko_name if deko != null else "Deko")
 	elif _canvas.werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
 		_status_lbl.text = "Zeichnen (%s): Auf der Fläche ziehen oder einfach klicken für Standardgröße  ·  Esc zum Abbrechen" % GartenObjektFactory.typ_label(_canvas.werkzeug)
+	elif TouchAnpassung.aktiv:
+		_status_lbl.text = "Beet antippen bzw. Rasen doppelt antippen = Bepflanzen  ·  Ecken ziehen für Maße  ·  Zwei Finger zoomen & verschieben"
 	else:
 		_status_lbl.text = "Auswählen & Ziehen  ·  Klick auf Beet bzw. Doppelklick auf Rasen = Bepflanzen  ·  Ecken ziehen für Maße  ·  Rechts-/Mittelklick = Ansicht verschieben"
 

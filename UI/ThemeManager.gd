@@ -218,4 +218,6 @@ func apply_colors_to_theme(color_bg_dark: Color,
 	my_theme.set_color("default_color", "RichTextLabel", color_text_primary)
 
 func _ready() -> void:
+	# Auf Handy/Tablet die Oberfläche vergrößern und für Finger anpassen (am PC passiert nichts)
+	TouchAnpassung.einrichten(get_tree())
 	GetColorForThemesByIndex(0)

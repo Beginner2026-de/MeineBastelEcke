@@ -348,6 +348,11 @@ static func mache_button(text: String, typ: String = "neutral", schrift_groesse:
 	return btn
 
 
+## Wunschgröße eines Fensters, aber nie größer als der Bildschirm (wichtig auf Handys).
+static func fenster_groesse(wunsch: Vector2, ctrl: Control) -> Vector2:
+	return wunsch.min(ctrl.get_viewport_rect().size - Vector2(24.0, 24.0))
+
+
 static func mache_checkbox(text: String, schrift_groesse: int = 13) -> CheckBox:
 	var check: CheckBox = CheckBox.new()
 	check.text = text

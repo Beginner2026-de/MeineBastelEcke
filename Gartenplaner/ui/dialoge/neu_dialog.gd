@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(mitte)
 
 	var fenster: PanelContainer = PanelContainer.new()
-	fenster.custom_minimum_size = Vector2(520.0, 260.0)
+	fenster.custom_minimum_size = GartenTheme.fenster_groesse(Vector2(520.0, 260.0), self)
 	fenster.add_theme_stylebox_override("panel", GartenTheme.schatten_box(GartenTheme.panel_farbe(), GartenTheme.rand_farbe(), 14, 24, 22, 20))
 	mitte.add_child(fenster)
 

@@ -36,6 +36,9 @@ func _ready() -> void:
 	# Links: Zurück (bzw. Beenden in der eigenen App) + Name des Gartens
 	var zurueck_text: String = "✕ Beenden" if ist_eigene_app() else "← Menü"
 	zeile.add_child(_knopf(zurueck_text, "ghost", zurueck_gedrueckt.emit))
+	if TouchAnpassung.aktiv:
+		_baue_kompakt(zeile)
+		return
 	zeile.add_child(VSeparator.new())
 	zeile.add_child(GartenTheme.mache_label("Gartenplaner", 17))
 	_titel_lbl = GartenTheme.mache_label("", 13, true)
@@ -70,13 +73,75 @@ static func ist_eigene_app() -> bool:
 	return OS.has_feature(FEATURE_EIGENE_APP)
 
 
+## Handy/Tablet: wenig Platz. Zoomen geht mit zwei Fingern, Raster/Maße/Fang und Neu/Laden stecken in Menüs.
+func _baue_kompakt(zeile: HBoxContainer) -> void:
+	_titel_lbl = GartenTheme.mache_label("", 15)
+	_titel_lbl.clip_text = true
+	_titel_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_titel_lbl.custom_minimum_size = Vector2(80.0, 0.0)
+	_titel_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zeile.add_child(_titel_lbl)
+
+	zeile.add_child(_knopf("Einpassen", "neutral", einpassen_gedrueckt.emit))
+	var ansicht: MenuButton = _menue_knopf("Ansicht")
+	var popup: PopupMenu = ansicht.get_popup()
+	popup.add_check_item("Raster", 0)
+	popup.set_item_checked(0, true)
+	popup.add_check_item("Maße", 1)
+	popup.set_item_checked(1, true)
+	popup.add_separator("Fang")
+	for cm: int in FANG_STUFEN_CM:
+		popup.add_radio_check_item("Fang aus" if cm == 0 else "Fang %d cm" % cm, 100 + cm)
+		popup.set_item_checked(popup.item_count - 1, cm == FANG_STANDARD_CM)
+	popup.id_pressed.connect(_on_ansicht_menue.bind(popup))
+	zeile.add_child(ansicht)
+
+	zeile.add_child(_knopf("Anbau", "werkzeug_aktiv", uebersicht_gedrueckt.emit))
+	zeile.add_child(_knopf("Datenbank", "werkzeug_aktiv", datenbank_gedrueckt.emit))
+	var datei: MenuButton = _menue_knopf("Datei")
+	datei.get_popup().add_item("Neuer Garten", 0)
+	datei.get_popup().add_item("Garten laden", 1)
+	datei.get_popup().id_pressed.connect(func(id: int) -> void: (neu_gedrueckt if id == 0 else laden_gedrueckt).emit())
+	zeile.add_child(datei)
+	zeile.add_child(_knopf("Speichern", "primaer", speichern_gedrueckt.emit))
+
+
+func _menue_knopf(text: String) -> MenuButton:
+	var knopf: MenuButton = MenuButton.new()
+	knopf.text = text
+	knopf.flat = false
+	GartenTheme.style_button(knopf, "neutral", 7, 10, 6, 13)
+	var popup: PopupMenu = knopf.get_popup()
+	popup.add_theme_font_size_override("font_size", 16)
+	popup.add_theme_font_size_override("font_separator_size", 13)
+	popup.add_theme_constant_override("v_separation", 18)
+	return knopf
+
+
+func _on_ansicht_menue(id: int, popup: PopupMenu) -> void:
+	var index: int = popup.get_item_index(id)
+	if id < 100:
+		var an: bool = not popup.is_item_checked(index)
+		popup.set_item_checked(index, an)
+		(raster_umgeschaltet if id == 0 else masse_umgeschaltet).emit(an)
+		return
+	for i: int in range(popup.item_count):
+		if popup.get_item_id(i) >= 100:
+			popup.set_item_checked(i, i == index)
+	fang_geaendert.emit(float(id - 100))
+
+
 func zeige_plan(plan: GartenPlan) -> void:
+	if _groesse_lbl == null:
+		_titel_lbl.text = plan.plan_name
+		return
 	_titel_lbl.text = "·  " + plan.plan_name
 	_groesse_lbl.text = "%d × %d cm" % [int(roundf(plan.breite_cm)), int(roundf(plan.laenge_cm))]
 
 
 func zeige_zoom(zoom_wert: float) -> void:
-	_zoom_lbl.text = "%d%%" % int(roundf(zoom_wert * 100.0))
+	if _zoom_lbl != null:
+		_zoom_lbl.text = "%d%%" % int(roundf(zoom_wert * 100.0))
 
 
 # --- Bausteine ---
