@@ -1,0 +1,246 @@
+class_name PflanzenMigration
+extends RefCounted
+## Wandelt eine alte Pflanzen-Datenbank (Version 1) einmalig in das neue Format um.
+##
+## Version 1 hatte freie Texte ("Vollsonnig (6–8 Std.)", "Februar – März") und pro Pflanze
+## eigene Listen guter/schlechter Nachbarn, die auch auf Pflanzen zeigen konnten, die es
+## gar nicht gab. Danach:
+##   1. fehlende Standard-Pflanzen ergänzen (z. B. Petersilie, auf die verwiesen wurde)
+##   2. freie Texte in strukturierte Felder umwandeln
+##   3. Nachbarlisten zu einmaligen Beziehungen zusammenführen (bei Widerspruch gewinnt "schlecht")
+##   4. Standard-Beziehungen der neu ergänzten Pflanzen übernehmen
+## IDs bleiben erhalten, damit gespeicherte Gärten weiter funktionieren.
+
+## Alte Namen in Nachbarlisten, die nicht genau einem Pflanzennamen entsprechen.
+const NAMENS_ALIAS: Dictionary = {
+	"kohlarten": "kohl",
+	"erbsen": "erbse",
+}
+
+const MONAT_NAMEN: Dictionary = {
+	"januar": 1, "jan": 1, "jänner": 1,
+	"februar": 2, "feb": 2,
+	"märz": 3, "maerz": 3, "mrz": 3, "mär": 3,
+	"april": 4, "apr": 4,
+	"mai": 5,
+	"juni": 6, "jun": 6,
+	"juli": 7, "jul": 7,
+	"august": 8, "aug": 8,
+	"september": 9, "sep": 9, "sept": 9,
+	"oktober": 10, "okt": 10,
+	"november": 11, "nov": 11,
+	"dezember": 12, "dez": 12,
+}
+
+
+## Ändert db direkt und gibt einen kurzen Bericht zurück.
+static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
+	var neue_ids: Array[String] = _ergaenze_fehlende_pflanzen(db, standard)
+
+	for e: PflanzeEintrag in db.eintraege:
+		if not e.alte_felder.is_empty():
+			_wandle_felder(e, standard.finde_nach_id(e.id))
+
+	var zaehler: Dictionary = {"uebernommen": 0, "widersprueche": 0}
+	var nicht_gefunden: PackedStringArray = PackedStringArray()
+	for e: PflanzeEintrag in db.eintraege:
+		_uebernimm_nachbarn(db, e, "gute_nachbarn", PflanzenBeziehung.Art.GUT, zaehler, nicht_gefunden)
+		_uebernimm_nachbarn(db, e, "schlechte_nachbarn", PflanzenBeziehung.Art.SCHLECHT, zaehler, nicht_gefunden)
+
+	var aus_standard: int = _uebernimm_standard_beziehungen(db, standard, neue_ids)
+
+	for e: PflanzeEintrag in db.eintraege:
+		e.alte_felder.clear()
+	db.version = PflanzenDatenbank.AKTUELLE_VERSION
+
+	var bericht: String = "%d Pflanzen ergänzt (%s), %d Beziehungen übernommen, %d aus Standard, %d Widersprüche" % [
+		neue_ids.size(), ", ".join(neue_ids), int(zaehler["uebernommen"]), aus_standard, int(zaehler["widersprueche"])]
+	if not nicht_gefunden.is_empty():
+		bericht += ", nicht zugeordnet: " + ", ".join(nicht_gefunden)
+	return bericht
+
+
+# --- 1. Pflanzen ---
+
+static func _ergaenze_fehlende_pflanzen(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Array[String]:
+	var neue_ids: Array[String] = []
+	for s: PflanzeEintrag in standard.eintraege:
+		if db.finde_nach_id(s.id) == null and _finde_nach_name(db, s.pflanzen_name) == null:
+			db.eintraege.append(s)
+			neue_ids.append(s.id)
+	return neue_ids
+
+
+static func _finde_nach_name(db: PflanzenDatenbank, p_name: String) -> PflanzeEintrag:
+	var gesucht: String = p_name.to_lower().strip_edges()
+	for e: PflanzeEintrag in db.eintraege:
+		if e.pflanzen_name.to_lower().strip_edges() == gesucht:
+			return e
+	return null
+
+
+# --- 2. Felder ---
+
+static func _wandle_felder(e: PflanzeEintrag, vorlage: PflanzeEintrag) -> void:
+	var alt: Dictionary = e.alte_felder
+	if vorlage != null:
+		# Diese Felder gab es früher nicht – Startwert aus der Standard-Pflanze
+		e.familie = vorlage.familie
+		e.naehrstoffbedarf = vorlage.naehrstoffbedarf
+
+	e.licht = lies_licht(String(alt.get("sonne", "")), vorlage.licht if vorlage != null else e.licht)
+	e.wasserbedarf = lies_wasser(String(alt.get("wasser", "")), vorlage.wasserbedarf if vorlage != null else e.wasserbedarf)
+	_lies_temperatur(e, String(alt.get("temperatur", "")))
+	e.vorzucht_monate = lies_monate(String(alt.get("vorzucht_zeitpunkt", "")))
+	e.aussaat_monate = lies_monate(String(alt.get("aussaat_zeitpunkt", "")))
+	e.ernte_monate = lies_monate(String(alt.get("ernte_zeitpunkt", "")))
+
+
+static func lies_licht(text: String, ersatz: PflanzeEintrag.Licht) -> PflanzeEintrag.Licht:
+	var t: String = text.to_lower()
+	if t.contains("vollsonn"):
+		return PflanzeEintrag.Licht.VOLLSONNE
+	if t.contains("halbschatt"):
+		return PflanzeEintrag.Licht.HALBSCHATTEN
+	if t.contains("schatt"):
+		return PflanzeEintrag.Licht.SCHATTEN
+	if t.contains("sonn"):
+		return PflanzeEintrag.Licht.SONNIG
+	return ersatz
+
+
+## Das zuerst genannte Wort zählt: "Gering – mittel" -> gering, "Mittel – hoch" -> mittel.
+static func lies_wasser(text: String, ersatz: PflanzeEintrag.Wasser) -> PflanzeEintrag.Wasser:
+	var t: String = text.to_lower()
+	var stellen: Dictionary = {
+		PflanzeEintrag.Wasser.GERING: t.find("gering"),
+		PflanzeEintrag.Wasser.MITTEL: t.find("mittel"),
+		PflanzeEintrag.Wasser.HOCH: t.find("hoch"),
+	}
+	var bestes: PflanzeEintrag.Wasser = ersatz
+	var beste_stelle: int = t.length() + 1
+	for stufe: Variant in stellen:
+		var stelle: int = int(stellen[stufe])
+		if stelle >= 0 and stelle < beste_stelle:
+			beste_stelle = stelle
+			bestes = stufe as PflanzeEintrag.Wasser
+	return bestes
+
+
+static func _lies_temperatur(e: PflanzeEintrag, text: String) -> void:
+	var regex: RegEx = RegEx.create_from_string("(-?\\d+)\\s*[–-]\\s*(-?\\d+)\\s*°")
+	var treffer: RegExMatch = regex.search(text)
+	if treffer != null:
+		e.temperatur_min = int(treffer.get_string(1))
+		e.temperatur_max = int(treffer.get_string(2))
+	e.frostempfindlich = text.to_lower().contains("frostempfindlich")
+
+
+## "Februar – März", "Okt – Nov oder März", "Keine Vorzucht" -> Monatsnummern 1–12
+static func lies_monate(text: String) -> Array[int]:
+	var monate: Array[int] = []
+	var t: String = text.to_lower().strip_edges()
+	if t.is_empty() or t.contains("keine") or t == "-":
+		return monate
+	if t.contains("ganzjährig") or t.contains("ganzjaehrig"):
+		for m: int in range(1, 13):
+			monate.append(m)
+		return monate
+
+	t = t.replace("–", " - ").replace("—", " - ").replace(" bis ", " - ")
+	for zeichen: String in ["(", ")", ",", ";", ".", "/"]:
+		t = t.replace(zeichen, " ")
+	var vorher: int = -1
+	var bereich: bool = false
+	for wort: String in t.split(" ", false):
+		if wort == "-":
+			bereich = vorher > 0
+			continue
+		var m: int = _wort_zu_monat(wort)
+		if m < 0:
+			continue
+		if bereich:
+			_fuege_bereich_hinzu(monate, vorher, m)
+		elif not monate.has(m):
+			monate.append(m)
+		vorher = m
+		bereich = false
+	monate.sort()
+	return monate
+
+
+static func _wort_zu_monat(wort: String) -> int:
+	if MONAT_NAMEN.has(wort):
+		return int(MONAT_NAMEN[wort])
+	for schluessel: Variant in MONAT_NAMEN:
+		var k: String = String(schluessel)
+		if k.length() >= 4 and wort.begins_with(k):
+			return int(MONAT_NAMEN[k])
+	return -1
+
+
+static func _fuege_bereich_hinzu(monate: Array[int], von: int, bis: int) -> void:
+	var m: int = von
+	while true:
+		if not monate.has(m):
+			monate.append(m)
+		if m == bis:
+			break
+		m = m % 12 + 1
+
+
+# --- 3. und 4. Beziehungen ---
+
+static func _uebernimm_nachbarn(
+	db: PflanzenDatenbank,
+	e: PflanzeEintrag,
+	feld: String,
+	art: PflanzenBeziehung.Art,
+	zaehler: Dictionary,
+	nicht_gefunden: PackedStringArray
+) -> void:
+	var liste: Array = e.alte_felder.get(feld, [])
+	for eintrag: Variant in liste:
+		if not (eintrag is Dictionary):
+			continue
+		var regel: Dictionary = eintrag as Dictionary
+		var partner: PflanzeEintrag = _finde_partner(db, regel)
+		if partner == null or partner.id == e.id:
+			var name_alt: String = String(regel.get("name", regel.get("id", "?")))
+			if not nicht_gefunden.has(name_alt):
+				nicht_gefunden.append(name_alt)
+			continue
+		var grund: String = String(regel.get("grund", ""))
+		var vorhanden: PflanzenBeziehung = db.beziehung(e.id, partner.id)
+		if vorhanden == null:
+			db.setze_beziehung(e.id, partner.id, art, grund)
+			zaehler["uebernommen"] = int(zaehler["uebernommen"]) + 1
+		elif vorhanden.art != art:
+			# Eine Seite sagt gut, die andere schlecht: vorsichtshalber schlecht
+			zaehler["widersprueche"] = int(zaehler["widersprueche"]) + 1
+			Loggie.warn("Widerspruch ", e.id, " – ", partner.id, ": als schlecht übernommen")
+			if art == PflanzenBeziehung.Art.SCHLECHT:
+				vorhanden.art = art
+				vorhanden.grund = grund
+
+
+static func _finde_partner(db: PflanzenDatenbank, regel: Dictionary) -> PflanzeEintrag:
+	var p_id: String = String(regel.get("id", "")).strip_edges()
+	if not p_id.is_empty() and db.finde_nach_id(p_id) != null:
+		return db.finde_nach_id(p_id)
+	var p_name: String = String(regel.get("name", "")).to_lower().strip_edges()
+	if NAMENS_ALIAS.has(p_name):
+		return db.finde_nach_id(String(NAMENS_ALIAS[p_name]))
+	return _finde_nach_name(db, p_name)
+
+
+static func _uebernimm_standard_beziehungen(db: PflanzenDatenbank, standard: PflanzenDatenbank, neue_ids: Array[String]) -> int:
+	var anzahl: int = 0
+	for b: PflanzenBeziehung in standard.beziehungen:
+		if not (b.pflanze_a in neue_ids or b.pflanze_b in neue_ids):
+			continue
+		if db.beziehung(b.pflanze_a, b.pflanze_b) != null:
+			continue
+		if db.setze_beziehung(b.pflanze_a, b.pflanze_b, b.art, b.grund):
+			anzahl += 1
+	return anzahl

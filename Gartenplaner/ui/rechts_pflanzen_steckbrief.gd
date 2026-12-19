@@ -119,9 +119,12 @@ func _neuer_reiter(titel: String) -> VBoxContainer:
 
 func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Info")
-	reiter.add_child(GartenTheme.mache_info_zeile("Sonne", eintrag.sonne, GartenTheme.AKZENT_AUSSAAT))
-	reiter.add_child(GartenTheme.mache_info_zeile("Wasser", eintrag.wasser, Color("#38bdf8")))
-	reiter.add_child(GartenTheme.mache_info_zeile("Temperatur", eintrag.temperatur, Color("#ef7d57")))
+	reiter.add_child(GartenTheme.mache_info_zeile("Licht", eintrag.licht_text(), GartenTheme.AKZENT_AUSSAAT))
+	reiter.add_child(GartenTheme.mache_info_zeile("Wasser", eintrag.wasser_text(), Color("#38bdf8")))
+	reiter.add_child(GartenTheme.mache_info_zeile("Temperatur", eintrag.temperatur_text(), Color("#ef7d57")))
+	reiter.add_child(GartenTheme.mache_info_zeile("Nährstoffe", eintrag.naehrstoff_text(), GartenTheme.AKZENT_ERNTE))
+	if not eintrag.familie.is_empty():
+		reiter.add_child(GartenTheme.mache_info_zeile("Familie", eintrag.familie, GartenTheme.text_sekundaer()))
 	if not eintrag.beschreibung.is_empty():
 		reiter.add_child(HSeparator.new())
 		reiter.add_child(GartenTheme.mache_hinweis(eintrag.beschreibung))
@@ -166,60 +169,58 @@ func _reiter_passt_dazu(eintrag: PflanzeEintrag, datenbank: PflanzenDatenbank) -
 	var reiter: VBoxContainer = _neuer_reiter("Passt dazu")
 	var empfehlungen: Dictionary = MischkulturService.sammle_empfehlungen(eintrag, datenbank)
 	reiter.add_child(GartenTheme.mache_label("Maus über einen Namen halten für Details.", 11, true))
-
-	reiter.add_child(GartenTheme.mache_sektion_titel("Gute Nachbarn"))
-	var gute: Array = empfehlungen.get("gute", [])
-	if gute.is_empty():
-		reiter.add_child(GartenTheme.mache_label("Keine hinterlegt.", 11, true))
-	for partner: Variant in gute:
-		reiter.add_child(_partner_zeile(partner as Dictionary, true, datenbank))
-
-	var schlechte: Array = empfehlungen.get("schlechte", [])
-	if not schlechte.is_empty():
-		reiter.add_child(GartenTheme.mache_sektion_titel("Vermeiden"))
-	for partner: Variant in schlechte:
-		reiter.add_child(_partner_zeile(partner as Dictionary, false, datenbank))
+	_partner_abschnitt(reiter, "Gute Nachbarn", empfehlungen, MischkulturService.STATUS_GUT, true)
+	_partner_abschnitt(reiter, "Neutral", empfehlungen, MischkulturService.STATUS_NEUTRAL, false)
+	_partner_abschnitt(reiter, "Vermeiden", empfehlungen, MischkulturService.STATUS_SCHLECHT, false)
 	return reiter
 
 
-func _partner_zeile(partner: Dictionary, ist_gut: bool, datenbank: PflanzenDatenbank) -> PanelContainer:
-	var p_id: String = String(partner.get("id", ""))
-	var p_name: String = String(partner.get("name", ""))
-	var in_db: PflanzeEintrag = datenbank.finde_nach_id(p_id) if bool(partner.get("in_db", false)) else null
-	var farbe: Color = GartenTheme.AKZENT_ERNTE if ist_gut else GartenTheme.AKZENT_GEFAHR
+func _partner_abschnitt(reiter: VBoxContainer, titel: String, empfehlungen: Dictionary, status: String, immer_zeigen: bool) -> void:
+	var partner: Array = empfehlungen.get(status, [])
+	if partner.is_empty() and not immer_zeigen:
+		return
+	reiter.add_child(GartenTheme.mache_sektion_titel(titel))
+	if partner.is_empty():
+		reiter.add_child(GartenTheme.mache_label("Keine in der Datenbank eingetragen.", 11, true))
+	for item: Variant in partner:
+		reiter.add_child(_partner_zeile(item as Dictionary, status))
+
+
+func _partner_zeile(partner: Dictionary, status: String) -> PanelContainer:
+	var eintrag: PflanzeEintrag = partner["eintrag"] as PflanzeEintrag
+	var farbe: Color = GartenTheme.text_sekundaer() if status == MischkulturService.STATUS_NEUTRAL else GartenTheme.status_farbe(status)
 
 	var karte: PanelContainer = PanelContainer.new()
 	karte.add_theme_stylebox_override("panel", GartenTheme.box(Color(farbe, 0.12 if GartenTheme.ist_hell() else 0.18), Color(farbe, 0.56), 6, 1, 10, 7))
-	karte.tooltip_text = MischkulturService.mache_tooltip_fuer_pflanze(in_db, String(partner.get("grund", "")))
+	karte.tooltip_text = MischkulturService.mache_tooltip_fuer_pflanze(eintrag, String(partner.get("grund", "")))
 	var zeile: HBoxContainer = HBoxContainer.new()
 	zeile.add_theme_constant_override("separation", 7)
 	zeile.mouse_filter = Control.MOUSE_FILTER_PASS
 	karte.add_child(zeile)
 
-	if in_db != null:
-		zeile.add_child(GartenTheme.mache_vorschaubild(22.0, in_db.bild_pfad))
-	var lbl: Label = GartenTheme.mache_label(p_name, 12)
+	zeile.add_child(GartenTheme.mache_vorschaubild(22.0, eintrag.bild_pfad))
+	var lbl: Label = GartenTheme.mache_label(eintrag.pflanzen_name, 12)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.clip_text = true
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zeile.add_child(lbl)
 
-	# Gute Partner aus der Datenbank kann man direkt setzen
-	if ist_gut and in_db != null:
+	# Gute und neutrale Partner kann man direkt ins Beet setzen
+	if status != MischkulturService.STATUS_SCHLECHT:
 		var setzen: Button = GartenTheme.mache_button("Setzen", "werkzeug_aktiv", 10)
-		setzen.tooltip_text = "Klicke und platziere %s direkt im Beet." % p_name
-		setzen.pressed.connect(pflanze_setzen.emit.bind(p_id))
+		setzen.tooltip_text = "Klicke und platziere %s direkt im Beet." % eintrag.pflanzen_name
+		setzen.pressed.connect(pflanze_setzen.emit.bind(eintrag.id))
 		zeile.add_child(setzen)
 	return karte
 
 
 func _reiter_zeiten(eintrag: PflanzeEintrag) -> VBoxContainer:
 	var reiter: VBoxContainer = _neuer_reiter("Zeiten")
-	reiter.add_child(GartenTheme.mache_info_zeile("Vorzucht", eintrag.vorzucht_zeitpunkt, GartenTheme.AKZENT_VORZUCHT))
-	reiter.add_child(GartenTheme.mache_info_zeile("Aussaat", eintrag.aussaat_zeitpunkt, GartenTheme.AKZENT_AUSSAAT))
-	reiter.add_child(GartenTheme.mache_info_zeile("Ernte", eintrag.ernte_zeitpunkt, GartenTheme.AKZENT_ERNTE))
+	reiter.add_child(GartenTheme.mache_info_zeile("Vorzucht", PflanzeEintrag.monate_text(eintrag.vorzucht_monate), GartenTheme.AKZENT_VORZUCHT))
+	reiter.add_child(GartenTheme.mache_info_zeile("Aussaat", PflanzeEintrag.monate_text(eintrag.aussaat_monate), GartenTheme.AKZENT_AUSSAAT))
+	reiter.add_child(GartenTheme.mache_info_zeile("Ernte", PflanzeEintrag.monate_text(eintrag.ernte_monate), GartenTheme.AKZENT_ERNTE))
 	var kalender: JahresKalenderBar = JahresKalenderBar.new()
-	kalender.setze_zeitraeume(eintrag.vorzucht_zeitpunkt, eintrag.aussaat_zeitpunkt, eintrag.ernte_zeitpunkt)
+	kalender.zeige_pflanze(eintrag)
 	reiter.add_child(kalender)
 	return reiter
 

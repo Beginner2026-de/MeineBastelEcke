@@ -78,7 +78,7 @@ func _fuelle_liste() -> void:
 	GartenTheme.leere(_liste)
 	var filter: String = _suchtext.to_lower().strip_edges()
 	var treffer: int = 0
-	for eintrag: PflanzeEintrag in _datenbank.eintraege:
+	for eintrag: PflanzeEintrag in _datenbank.sortierte_eintraege():
 		if not filter.is_empty() and not eintrag.pflanzen_name.to_lower().contains(filter):
 			continue
 		treffer += 1

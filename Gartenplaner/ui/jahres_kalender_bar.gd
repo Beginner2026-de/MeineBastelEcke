@@ -1,21 +1,8 @@
 class_name JahresKalenderBar
 extends Control
+## Zeigt Vorzucht, Aussaat und Ernte als drei Reihen über die zwölf Monate.
 
 const MONAT_KURZ: Array[String] = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
-const MONAT_NAMEN: Dictionary = {
-	"januar": 0, "jan": 0, "jänner": 0,
-	"februar": 1, "feb": 1,
-	"märz": 2, "maerz": 2, "mrz": 2, "mär": 2,
-	"april": 3, "apr": 3,
-	"mai": 4,
-	"juni": 5, "jun": 5,
-	"juli": 6, "jul": 6,
-	"august": 7, "aug": 7,
-	"september": 8, "sep": 8, "sept": 8,
-	"oktober": 9, "okt": 9,
-	"november": 10, "nov": 10,
-	"dezember": 11, "dez": 11,
-}
 
 var _vorzucht: Array[bool] = []
 var _aussaat: Array[bool] = []
@@ -38,84 +25,25 @@ func _reset_arrays() -> void:
 		_ernte[i] = false
 
 
-func setze_zeitraeume(vorzucht_txt: String, aussaat_txt: String, ernte_txt: String, kompakt: bool = false) -> void:
+## Monate als Nummern 1–12, so wie sie in PflanzeEintrag stehen.
+func setze_monate(vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], kompakt: bool = false) -> void:
 	_kompakt = kompakt
 	custom_minimum_size = Vector2(140.0, 26.0) if kompakt else Vector2(180.0, 64.0)
-	_vorzucht = parse_monate(vorzucht_txt)
-	_aussaat = parse_monate(aussaat_txt)
-	_ernte = parse_monate(ernte_txt)
+	_reset_arrays()
+	_markiere(_vorzucht, vorzucht)
+	_markiere(_aussaat, aussaat)
+	_markiere(_ernte, ernte)
 	queue_redraw()
 
 
-static func parse_monate(text: String) -> Array[bool]:
-	var monate: Array[bool] = []
-	monate.resize(12)
-	for i: int in range(12):
-		monate[i] = false
-	var clean: String = text.to_lower().strip_edges()
-	if clean.is_empty() or clean.contains("keine") or clean.contains("nein") or clean == "-":
-		return monate
-	if clean.contains("ganzjährig") or clean.contains("ganzjaehrig"):
-		for i: int in range(12):
-			monate[i] = true
-		return monate
-
-	# Erkenne Bereiche wie "februar – märz" oder "mai-okt" oder einzelne Monate
-	var norm: String = clean.replace("–", "-").replace("—", "-").replace(" bis ", "-")
-	norm = norm.replace("(", " ").replace(")", " ").replace(",", " ").replace(";", " ").replace(".", " ")
-	var teile: PackedStringArray = norm.split(" ", false)
-
-	var gefundene_indizes: Array[int] = []
-	var ist_bereich_nach: Array[bool] = []
-	for teil: String in teile:
-		if teil == "-":
-			if not ist_bereich_nach.is_empty():
-				ist_bereich_nach[ist_bereich_nach.size() - 1] = true
-			continue
-		if teil.contains("-"):
-			var sub: PackedStringArray = teil.split("-", false)
-			if sub.size() == 2:
-				var m1: int = _wort_zu_monat(sub[0])
-				var m2: int = _wort_zu_monat(sub[1])
-				if m1 >= 0 and m2 >= 0:
-					_markiere_bereich(monate, m1, m2)
-					continue
-		var m: int = _wort_zu_monat(teil)
-		if m >= 0:
-			gefundene_indizes.append(m)
-			ist_bereich_nach.append(false)
-
-	var idx: int = 0
-	while idx < gefundene_indizes.size():
-		if idx < gefundene_indizes.size() - 1 and ist_bereich_nach[idx]:
-			_markiere_bereich(monate, gefundene_indizes[idx], gefundene_indizes[idx + 1])
-			idx += 2
-		else:
-			monate[gefundene_indizes[idx]] = true
-			idx += 1
-	return monate
+func zeige_pflanze(eintrag: PflanzeEintrag, kompakt: bool = false) -> void:
+	setze_monate(eintrag.vorzucht_monate, eintrag.aussaat_monate, eintrag.ernte_monate, kompakt)
 
 
-static func _wort_zu_monat(wort: String) -> int:
-	var w: String = wort.strip_edges()
-	if MONAT_NAMEN.has(w):
-		return int(MONAT_NAMEN[w])
-	for schluessel: Variant in MONAT_NAMEN.keys():
-		var k: String = String(schluessel)
-		if k.length() >= 4 and w.begins_with(k):
-			return int(MONAT_NAMEN[k])
-	return -1
-
-
-static func _markiere_bereich(monate: Array[bool], start: int, ende: int) -> void:
-	if start <= ende:
-		for i: int in range(start, ende + 1):
-			monate[i] = true
-	else:
-		for i: int in range(start, 12):
-			monate[i] = true
-		for i: int in range(0, ende + 1):
-			monate[i] = true
+static func _markiere(ziel: Array[bool], monate: Array[int]) -> void:
+	for m: int in monate:
+		if m >= 1 and m <= 12:
+			ziel[m - 1] = true
 
 
 func _draw() -> void:

@@ -355,6 +355,15 @@ static func mache_eingabe(text: String, platzhalter: String = "", schrift_groess
 	return edit
 
 
+static func mache_auswahl(eintraege: Array[String], gewaehlt: int, schrift_groesse: int = 13) -> OptionButton:
+	var auswahl: OptionButton = OptionButton.new()
+	for text: String in eintraege:
+		auswahl.add_item(text)
+	auswahl.selected = gewaehlt
+	style_button(auswahl, "neutral", 7, 10, 6, schrift_groesse)
+	return auswahl
+
+
 static func mache_cm_spin(wert: float, min_wert: float, max_wert: float, schritt: float) -> SpinBox:
 	var sb: SpinBox = SpinBox.new()
 	sb.min_value = min_wert

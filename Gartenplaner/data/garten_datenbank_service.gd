@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## Die Datenbank liegt über den SaveManager in  user://garten_datenbank/pflanzen.tres
 ## (eigener Ordner, damit sie nicht in der Liste der Gartenpläne auftaucht).
+## Sie ist die einzige Quelle für Pflanzen und Beziehungen: hier wird nichts nachgetragen.
 
 const DB_APP_NAME: String = "garten_datenbank"
 const DB_DATEI_NAME: String = "pflanzen"
@@ -18,50 +19,40 @@ static var _runde_bilder_cache: Dictionary = {}
 
 static func lade_datenbank() -> PflanzenDatenbank:
 	var pfad: String = SaveManager.pfad_von(DB_APP_NAME, DB_DATEI_NAME)
-	if FileAccess.file_exists(pfad):
-		var db: PflanzenDatenbank = SaveManager.laden(pfad) as PflanzenDatenbank
-		if db != null and not db.eintraege.is_empty():
-			if _ergaenze_standardwerte(db):
-				Loggie.info("Pflanzen-Datenbank um Standardwerte ergänzt")
-				speichere_datenbank(db)
-			return db
-		Loggie.warn("Pflanzen-Datenbank leer oder unlesbar – Standard-Datenbank wird angelegt")
+	if not FileAccess.file_exists(pfad):
+		Loggie.info("Keine Pflanzen-Datenbank gefunden – Standard-Datenbank wird angelegt")
+		return _lege_standard_an()
 
-	var neue_db: PflanzenDatenbank = erstelle_standard_datenbank()
-	speichere_datenbank(neue_db)
-	return neue_db
+	var db: PflanzenDatenbank = SaveManager.laden(pfad) as PflanzenDatenbank
+	if db == null:
+		# Defekte Datei nicht überschreiben, sondern zur Seite legen
+		_sichere_datei(pfad, "pflanzen_defekt")
+		Loggie.error("Pflanzen-Datenbank unlesbar, gesichert als pflanzen_defekt.tres")
+		return _lege_standard_an()
+
+	if db.version < PflanzenDatenbank.AKTUELLE_VERSION:
+		_sichere_datei(pfad, "pflanzen_backup_v%d" % db.version)
+		var bericht: String = PflanzenMigration.migriere(db, erstelle_standard_datenbank())
+		Loggie.notice("Pflanzen-Datenbank migriert: ", bericht)
+		speichere_datenbank(db)
+	return db
 
 
 static func speichere_datenbank(db: PflanzenDatenbank) -> Error:
 	return SaveManager.speichern(db, DB_APP_NAME, DB_DATEI_NAME)
 
 
-## Fehlende Standard-Pflanzen und leere Felder aus der Standard-Datenbank nachtragen.
-## Gibt true zurück, wenn etwas geändert wurde.
-static func _ergaenze_standardwerte(db: PflanzenDatenbank) -> bool:
-	var geaendert: bool = false
-	for std_e: PflanzeEintrag in erstelle_standard_datenbank().eintraege:
-		var vorh: PflanzeEintrag = db.finde_nach_id(std_e.id)
-		if vorh == null:
-			db.eintraege.append(std_e)
-			geaendert = true
-			continue
-		if vorh.sonne.is_empty():
-			vorh.sonne = std_e.sonne
-			geaendert = true
-		if vorh.wasser.is_empty():
-			vorh.wasser = std_e.wasser
-			geaendert = true
-		if vorh.temperatur.is_empty():
-			vorh.temperatur = std_e.temperatur
-			geaendert = true
-		if vorh.gute_nachbarn.is_empty() and not std_e.gute_nachbarn.is_empty():
-			vorh.gute_nachbarn = std_e.gute_nachbarn.duplicate(true)
-			geaendert = true
-		if vorh.schlechte_nachbarn.is_empty() and not std_e.schlechte_nachbarn.is_empty():
-			vorh.schlechte_nachbarn = std_e.schlechte_nachbarn.duplicate(true)
-			geaendert = true
-	return geaendert
+static func _lege_standard_an() -> PflanzenDatenbank:
+	var db: PflanzenDatenbank = erstelle_standard_datenbank()
+	speichere_datenbank(db)
+	return db
+
+
+static func _sichere_datei(pfad: String, neuer_name: String) -> void:
+	var ziel: String = SaveManager.pfad_von(DB_APP_NAME, neuer_name)
+	var err: Error = DirAccess.copy_absolute(ProjectSettings.globalize_path(pfad), ProjectSettings.globalize_path(ziel))
+	if err != OK:
+		Loggie.warn("Sicherungskopie fehlgeschlagen: ", ziel, " – ", error_string(err))
 
 
 static func generiere_id(praefix: String = "pflanze") -> String:
@@ -174,358 +165,283 @@ static func _schneide_rund(basis: Texture2D) -> Texture2D:
 
 
 # --- Standard-Datenbank ---
-
-static func _n(p_id: String, p_name: String, p_grund: String) -> Dictionary:
-	return {"id": p_id, "name": p_name, "grund": p_grund}
-
+# Wird nur beim allerersten Start angelegt. Danach ist allein die gespeicherte Datei maßgeblich.
 
 static func erstelle_standard_datenbank() -> PflanzenDatenbank:
 	var db: PflanzenDatenbank = PflanzenDatenbank.new()
-
-	db.eintraege.append(_erstelle_eintrag(
-		"tomate", "Tomate", "res://Gartenplaner/assets/pflanzen/tomate.svg",
-		"Sonniger Starkzehrer mit rankendem Wuchs. Regelmäßig ausgeizen, von unten gießen und die Blätter möglichst trocken halten.",
-		"Februar – März", "Mai (nach Eisheiligen)", "Juli – Oktober",
-		Color("#e04b3e"), 50.0,
-		"Vollsonnig (6–8 Std.)", "Hoch & regelmäßig", "20–25 °C (frostempfindlich)",
-		[
-			_n("basilikum", "Basilikum", "Klassiker: Der Duft hält Weiße Fliegen fern und soll das Aroma verbessern."),
-			_n("karotte", "Karotte", "Nutzt andere Wurzeltiefen als Tomaten – keine direkte Konkurrenz im Boden."),
-			_n("salat", "Kopfsalat", "Flachwurzler bedeckt den Boden und hält ihn feucht & kühl."),
-			_n("ringelblume", "Ringelblume", "Vertreibt schädliche Nematoden und lockt Nützlinge gegen Blattläuse an."),
-			_n("spinat", "Spinat", "Schnelle Unter-/Zwischenkultur, lockert den Boden ohne Nährstoffdruck."),
-			_n("knoblauch", "Knoblauch", "Ätherische Öle wirken vorbeugend gegen Pilzkrankheiten."),
-			_n("zwiebel", "Zwiebel", "Hilft durch ihren Duft Schädlinge zu verwirren."),
-			_n("paprika", "Paprika", "Teilt ähnliche Wärme- & Sonnenansprüche (auf ausreichend Luftzug achten)."),
-		],
-		[
-			_n("gurke", "Gurke", "Ähnliche Krankheitsanfälligkeit und hoher Nährstoffbedarf – besser getrennt pflanzen."),
-			_n("zucchini", "Zucchini", "Große Blätter nehmen Licht und konkurrieren stark um Wasser & Nährstoffe."),
-			_n("", "Kartoffel", "Beide sind Nachtschattengewächse: extrem hohe Gefahr von Kraut- und Braunfäule."),
-			_n("", "Fenchel", "Wurzelausscheidungen des Fenchels hemmen Tomaten deutlich."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"basilikum", "Basilikum", "res://Gartenplaner/assets/pflanzen/basilikum.svg",
-		"Aromatisches Küchenkraut für warme, windgeschützte Plätze. Triebspitzen regelmäßig ernten fördert buschigen Wuchs.",
-		"März – April", "Mai – Juni", "Juni – September",
-		Color("#59be64"), 25.0,
-		"Sonnig (windgeschützt)", "Mittel (nicht austrocknen)", "18–26 °C (frostempfindlich)",
-		[
-			_n("tomate", "Tomate", "Schützt die Tomate mit Duftstoffen vor Schädlingen und passt ideal vom Klima."),
-			_n("paprika", "Paprika", "Liebt denselben warmen, sonnigen Standort und hält Schädlinge auf Abstand."),
-			_n("zucchini", "Zucchini", "Fördert die Bestäubung durch Bienen und schützt vor Mehltau-Anfälligkeit."),
-			_n("gurke", "Gurke", "Guter aromatischer Begleiter an warmen, feuchten Tagen."),
-			_n("ringelblume", "Ringelblume", "Lockt Bestäuber an und schützt den Boden rundherum."),
-		],
-		[
-			_n("", "Salbei", "Starkes Aroma und sehr unterschiedliche Wasserbedürfnisse (Salbei mag es trocken)."),
-			_n("", "Melisse", "Wuchert stark und verdrängt das zartere Basilikum."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"karotte", "Karotte", "res://Gartenplaner/assets/pflanzen/karotte.svg",
-		"Mag lockere, steinfreie Erde ohne frischen Mist. Saatbett bis zur Keimung konstant feucht halten.",
-		"Keine Vorzucht", "März – Juli", "Juni – Oktober",
-		Color("#f08529"), 15.0,
-		"Sonnig", "Mittel (gleichmäßig feucht)", "15–20 °C (keimt ab 7 °C)",
-		[
-			_n("zwiebel", "Zwiebel", "Traumpaar: Zwiebeln vertreiben die Möhrenfliege, Möhren die Zwiebelfliege."),
-			_n("knoblauch", "Knoblauch", "Starker Duft schützt zuverlässig vor Wurzel- und Fliegenschädlingen."),
-			_n("radieschen", "Radieschen", "Markiert die Reihe früh und lockert den Boden für die langsamere Karotte."),
-			_n("salat", "Kopfsalat", "Flachwurzler nutzt die obere Schicht, Karotte wächst tief darunter."),
-			_n("tomate", "Tomate", "Harmonische Wurzelschichtung und unproblematische Mischkultur."),
-			_n("ringelblume", "Ringelblume", "Wurzeln vertreiben Bodennematoden, ideal für gesundes Wurzelgemüse."),
-			_n("buschbohne", "Buschbohne", "Lockert den Boden und liefert wertvollen Stickstoff."),
-		],
-		[
-			_n("", "Petersilie", "Gleiche Pflanzenfamilie (Doldenblütler) – Konkurrenz & gemeinsame Krankheiten."),
-			_n("", "Sellerie", "Doldenblütler ziehen dieselben Schädlinge (z. B. Möhrenfliege) an."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"salat", "Kopfsalat", "res://Gartenplaner/assets/pflanzen/salat.svg",
-		"Schnellwachsender Klassiker für Frühbeet und Hochbeet. Nicht zu tief setzen, damit das Herz frei bleibt.",
-		"Februar – März", "März – August", "Mai – Oktober",
-		Color("#84d45b"), 30.0,
-		"Sonnig bis halbschattig", "Mittel – hoch (regelmäßig)", "12–18 °C (leicht frostfest)",
-		[
-			_n("radieschen", "Radieschen", "Beide wachsen schnell und nutzen den Platz optimal ohne Konkurrenz."),
-			_n("karotte", "Karotte", "Unterschiedliche Wurzeltiefen sorgen für sehr gute Platzausnutzung."),
-			_n("erdbeere", "Erdbeere", "Hält die Erde unter den Erdbeeren schattig und feucht."),
-			_n("tomate", "Tomate", "Salat bedeckt den Boden rund um hohe Tomaten als natürlicher Lebendmulch."),
-			_n("zwiebel", "Zwiebel", "Schützt vor Blattläusen und nutzt wenig Schattenfläche."),
-			_n("knoblauch", "Knoblauch", "Hilft Pilzbefall und Schädlinge am Salat zu reduzieren."),
-			_n("buschbohne", "Buschbohne", "Spendet im Hochsommer leichten Schatten gegen schnelles Schießen."),
-			_n("gurke", "Gurke", "Ideale schnelle Vorkultur oder Unterpflanzung."),
-			_n("ringelblume", "Ringelblume", "Hält Bodenlebewesen gesund und lockt Nützlinge an."),
-		],
-		[
-			_n("", "Petersilie", "Kann das Wachstum von Salat im selben Beet leicht hemmen."),
-			_n("", "Sellerie", "Ungünstige Nährstoff- und Duftkonkurrenz."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"erdbeere", "Erdbeere", "res://Gartenplaner/assets/pflanzen/erdbeere.svg",
-		"Mehrjährige Naschfrucht für sonnige Beete oder den Hochbeet-Rand. Strohmulch schützt die reifen Früchte vor Schmutz & Fäulnis.",
-		"Januar – Februar", "März – April", "Juni – August",
-		Color("#e63d5f"), 30.0,
-		"Vollsonnig (für Süße)", "Mittel – hoch (Fruchtphase)", "15–22 °C (robust, Blüte schützen)",
-		[
-			_n("knoblauch", "Knoblauch", "Bester Schutzpartner gegen Grauschimmel und Pilzkrankheiten."),
-			_n("zwiebel", "Zwiebel", "Ätherische Öle halten Pilzsporen und Schädlinge zuverlässig fern."),
-			_n("salat", "Kopfsalat", "Weiche Lückenfüller, die Unkraut unterdrücken und den Boden feucht halten."),
-			_n("radieschen", "Radieschen", "Schnelle Nebenkultur vor dem dichten Erdbeerwachstum."),
-			_n("spinat", "Spinat", "Guter Bodendecker, gibt im Herbst/Frühjahr gute Bodenstruktur."),
-			_n("ringelblume", "Ringelblume", "Lockt Bestäuber für reichen Fruchtansatz an."),
-			_n("buschbohne", "Buschbohne", "Lockert den Boden und liefert dezent Stickstoff."),
-		],
-		[
-			_n("", "Kohlarten", "Starke Nährstoffkonkurrenz – Erdbeeren bleiben kleiner und tragen weniger."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"zucchini", "Zucchini", "res://Gartenplaner/assets/pflanzen/zucchini.svg",
-		"Ertragreicher Starkzehrer mit großem Platzbedarf. Früchte am besten jung bei 15–20 cm Länge laufend abernten.",
-		"April", "Mai – Juni", "Juli – September",
-		Color("#409c5a"), 80.0,
-		"Sonnig bis halbschattig", "Sehr hoch (große Blätter)", "18–24 °C (frostempfindlich)",
-		[
-			_n("buschbohne", "Buschbohne", "Bindet Stickstoff im Boden, den der Starkzehrer Zucchini direkt nutzt."),
-			_n("zwiebel", "Zwiebel", "Wehrt Schädlinge durch ihren Duft ab und beansprucht wenig Fläche."),
-			_n("knoblauch", "Knoblauch", "Hilft gegen Mehltau und andere Pilzerkrankungen."),
-			_n("basilikum", "Basilikum", "Stärkt die Pflanze gegen Pilze und lockt Bestäuber an."),
-			_n("karotte", "Karotte", "Niedrige Randkultur, die kaum Platz wegnimmt."),
-			_n("ringelblume", "Ringelblume", "Fördert Insektenbestäubung für deutlich mehr Zucchini-Früchte."),
-			_n("spinat", "Spinat", "Perfekte schnelle Vor- oder Randkultur im Frühjahr."),
-		],
-		[
-			_n("gurke", "Gurke", "Gleiche Familie (Kürbisgewächse): starke Krankheits- und Nährstoffkonkurrenz."),
-			_n("tomate", "Tomate", "Beide sind starke Nährstoff- & Platzverbraucher – besser trennen."),
-			_n("", "Kartoffel", "Sehr starke Konkurrenz um Raum und Bodennährstoffe."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"radieschen", "Radieschen", "res://Gartenplaner/assets/pflanzen/radieschen.svg",
-		"Ideal als schnelle Lückenfüller zwischen langsamer wachsenden Kulturen. Gleichmäßig gießen, sonst werden sie scharf oder holzig.",
-		"Keine Vorzucht", "März – September", "April – Oktober",
-		Color("#e04a7d"), 12.0,
-		"Sonnig bis halbschattig", "Mittel – hoch (konstant)", "10–20 °C (mag kühle Monate)",
-		[
-			_n("karotte", "Karotte", "Klassiker: Radieschen sind längst geerntet, wenn die Karotte Platz braucht."),
-			_n("salat", "Kopfsalat", "Schnelle Mischkultur, lockert den Boden und nutzt jede Lücke."),
-			_n("erdbeere", "Erdbeere", "Unkomplizierte Nebenkultur am Beetrand."),
-			_n("spinat", "Spinat", "Ähnliches kühles Klima – super für Frühjahrs- und Herbstbeete."),
-			_n("buschbohne", "Buschbohne", "Harmonische Nutzung ohne Wurzelkonkurrenz."),
-			_n("tomate", "Tomate", "Schnelle Vorkultur am Fuß der Tomatenpflanzen."),
-			_n("ringelblume", "Ringelblume", "Hält Erdflöhe und Bodenschädlinge in Schach."),
-		],
-		[
-			_n("gurke", "Gurke", "Gurken vertragen die Konkurrenz im Wurzelbereich schlecht."),
-			_n("", "Kohlarten", "Ziehen gemeinsame Schädlinge wie den Erdfloh an."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"paprika", "Paprika", "res://Gartenplaner/assets/pflanzen/paprika.svg",
-		"Wärmeliebendes Fruchtgemüse für sonnige, geschützte Lagen oder das Gewächshaus. Die erste Blüte (Königsblüte) kann ausgebrochen werden.",
-		"Februar – März", "Mai", "August – Oktober",
-		Color("#f0b526"), 45.0,
-		"Vollsonnig & sehr warm", "Mittel – hoch (keine Staunässe)", "22–28 °C (sehr frostempfindlich)",
-		[
-			_n("basilikum", "Basilikum", "Hält Schädlinge fern und teilt die Vorliebe für viel Wärme."),
-			_n("tomate", "Tomate", "Ähnliche Standortansprüche an Wärme, Licht und Pflege."),
-			_n("karotte", "Karotte", "Flachere/tiefere Bewurzelung ergänzt sich sehr gut im Beet."),
-			_n("zwiebel", "Zwiebel", "Schützt die Paprika vorbeugend vor Pilzbefall."),
-			_n("ringelblume", "Ringelblume", "Lockt Nützlinge gegen Blattläuse an."),
-			_n("spinat", "Spinat", "Guter Bodendecker, solange die Paprika noch klein ist."),
-		],
-		[
-			_n("gurke", "Gurke", "Unterschiedlicher Luftfeuchtebedarf & starke Nährstoffkonkurrenz."),
-			_n("", "Fenchel", "Wurzelausscheidungen hemmen das Wachstum deutlich."),
-			_n("", "Kartoffel", "Gleiche Familie (Nachtschattengewächse) – Risiko für Pilzkrankheiten."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"zwiebel", "Zwiebel", "res://Gartenplaner/assets/pflanzen/zwiebel.svg",
-		"Luftiger, sonniger Platz sorgt dafür, dass das Laub rasch abtrocknet. Gegen Ende der Reifezeit nicht mehr gießen.",
-		"Februar (bei Aussaat)", "März – April", "Juli – September",
-		Color("#d99443"), 15.0,
-		"Sonnig & luftig", "Gering – mittel", "12–22 °C (keimt ab 7 °C)",
-		[
-			_n("karotte", "Karotte", "Schützen sich gegenseitig vor Möhren- und Zwiebelfliege!"),
-			_n("erdbeere", "Erdbeere", "Wehrt Grauschimmel ab und hält das Beet gesund."),
-			_n("salat", "Kopfsalat", "Kaum Konkurrenz, hält Schädlinge fern."),
-			_n("gurke", "Gurke", "Duft verwirrt Schädlinge und beugt Pilzbefall vor."),
-			_n("tomate", "Tomate", "Hält Schädlinge fern und braucht wenig Platz."),
-			_n("spinat", "Spinat", "Unkomplizierte Zwischenfrucht mit kurzer Kulturdauer."),
-			_n("ringelblume", "Ringelblume", "Schützt den Boden vor schädlichen Nematoden."),
-			_n("zucchini", "Zucchini", "Platzsparender Schutzpartner am Rand."),
-		],
-		[
-			_n("buschbohne", "Buschbohne", "Wurzelausscheidungen der Zwiebel hemmen Bohnen stark!"),
-			_n("", "Erbsen", "Wie bei Bohnen: starke Unverträglichkeit mit Hülsenfrüchten."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"knoblauch", "Knoblauch", "res://Gartenplaner/assets/pflanzen/knoblauch.svg",
-		"Sehr guter Gesundheitsschutz fürs ganze Beet. Staunässe unbedingt vermeiden – mag lockere, gut durchlässige Erde.",
-		"Keine Vorzucht", "Okt – Nov oder März", "Juni – August",
-		Color("#c9b4cf"), 15.0,
-		"Vollsonnig & offen", "Gering (keine Staunässe)", "12–22 °C (braucht Kältereiz)",
-		[
-			_n("erdbeere", "Erdbeere", "Natürlicher Schutz vor Grauschimmel & Pilzkrankheiten."),
-			_n("karotte", "Karotte", "Hält die Möhrenfliege zuverlässig durch Duftstoffe fern."),
-			_n("tomate", "Tomate", "Schwefelverbindungen beugen Pilzbefall vor."),
-			_n("gurke", "Gurke", "Schützt vor Mehltau und verwirrt Blattläuse."),
-			_n("spinat", "Spinat", "Kurze Kulturzeit, verträgt sich hervorragend."),
-			_n("ringelblume", "Ringelblume", "Perfektes Gesundheits-Duo im Mischkultur-Beet."),
-			_n("zucchini", "Zucchini", "Stärkt die Zucchini gegen Pilzbefall."),
-			_n("salat", "Kopfsalat", "Schützt vor Blattläusen und nutzt den Boden optimal."),
-		],
-		[
-			_n("buschbohne", "Buschbohne", "Starke Unverträglichkeit: Knoblauch hemmt das Bohnenwachstum!"),
-			_n("", "Erbsen", "Hülsenfrüchte vertragen keine Lauchgewächse in der Nähe."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"buschbohne", "Buschbohne", "res://Gartenplaner/assets/pflanzen/buschbohne.svg",
-		"Wertvolle Leguminose: Bindet Stickstoff im Boden und düngt damit ihre Nachbarn. Erst in warmen Boden säen.",
-		"April (selten nötig)", "Mai – Juli", "Juli – September",
-		Color("#50b059"), 35.0,
-		"Sonnig bis halbschattig", "Mittel (Blüte etwas mehr)", "18–25 °C (keimt ab 12 °C)",
-		[
-			_n("gurke", "Gurke", "Buschbohne liefert Stickstoff, den der Starkzehrer Gurke dringend braucht."),
-			_n("zucchini", "Zucchini", "Natürlicher Stickstoff-Lieferant für reiche Zucchini-Ernte."),
-			_n("salat", "Kopfsalat", "Gegenseitiger Nutzen: Salat deckt den Boden, Bohne beschattet leicht."),
-			_n("radieschen", "Radieschen", "Schnelle Lückenfüller zwischen den Bohnenreihen."),
-			_n("spinat", "Spinat", "Gute Bodenbedeckung ohne Nährstoffkonkurrenz."),
-			_n("karotte", "Karotte", "Profitiert vom Stickstoff und der lockeren Bodenstruktur."),
-			_n("ringelblume", "Ringelblume", "Lockt Nützlinge gegen die Schwarze Bohnenlaus an."),
-		],
-		[
-			_n("zwiebel", "Zwiebel", "Wurzelausscheidungen der Zwiebel hemmen Buschbohnen deutlich!"),
-			_n("knoblauch", "Knoblauch", "Lauchgewächse und Hülsenfrüchte unbedingt räumlich trennen!"),
-			_n("", "Fenchel", "Hemmt das Wachstum der Bohnen im Wurzelbereich."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"gurke", "Gurke", "res://Gartenplaner/assets/pflanzen/gurke.svg",
-		"Wärmeliebendes Fruchtgemüse mit hohem Wasserbedarf. Ideal mit lauwarmem Wasser direkt an der Wurzel gießen.",
-		"April", "Mai (nach Eisheiligen)", "Juli – September",
-		Color("#3da65d"), 60.0,
-		"Sonnig bis halbschattig", "Sehr hoch (konstant feucht)", "20–28 °C (frostempfindlich)",
-		[
-			_n("buschbohne", "Buschbohne", "Fixiert Stickstoff im Boden – ideal für den Starkzehrer Gurke."),
-			_n("zwiebel", "Zwiebel", "Vertreibt Schädlinge wie Blattläuse und Weiße Fliege."),
-			_n("knoblauch", "Knoblauch", "Stärkt die Abwehr gegen Mehltau."),
-			_n("basilikum", "Basilikum", "Angenehmer Duftpartner für warme Standorte."),
-			_n("salat", "Kopfsalat", "Bedeckt den Boden kühl und hält die Feuchtigkeit."),
-			_n("spinat", "Spinat", "Schützt die Erde früh im Jahr als Vorkultur."),
-			_n("ringelblume", "Ringelblume", "Lockt Bestäuber und natürliche Blattlaus-Fressfeinde an."),
-		],
-		[
-			_n("tomate", "Tomate", "Starke Nährstoff- & Krankheitskonkurrenz – besser in getrennten Beeten."),
-			_n("zucchini", "Zucchini", "Gleiche Familie (Kürbisgewächse) – Risiko für Mehltau & Konkurrenz."),
-			_n("radieschen", "Radieschen", "Können sich im flachen Wurzelbereich gegenseitig behindern."),
-		]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"ringelblume", "Ringelblume", "res://Gartenplaner/assets/pflanzen/ringelblume.svg",
-		"Die universelle Gesundheits- & Schutzpflanze für jedes Mischkultur-Beet. Lockt Schwebfliegen, Marienkäfer & Bienen an.",
-		"März – April", "April – Juni", "Juni – Oktober",
-		Color("#f59c24"), 25.0,
-		"Sonnig bis halbschattig", "Gering – mittel (robust)", "10–26 °C (sehr robust)",
-		[
-			_n("tomate", "Tomate", "Vertreibt Nematoden und schützt vor Blattlausbefall."),
-			_n("karotte", "Karotte", "Schützt Wurzelgemüse zuverlässig vor Bodenälchen."),
-			_n("erdbeere", "Erdbeere", "Lockt Bestäuber für reiche Ernte an."),
-			_n("zucchini", "Zucchini", "Verbessert Bestäubung und schützt das Beet."),
-			_n("gurke", "Gurke", "Zieht Nützlinge gegen Blattläuse an."),
-			_n("buschbohne", "Buschbohne", "Natürlicher Schutz vor Schwarzen Bohnenläusen."),
-			_n("salat", "Kopfsalat", "Hält die Erde vital und lockt Nützlinge an."),
-			_n("paprika", "Paprika", "Wehrt Schädlinge ab und verschönert den Beetrand."),
-			_n("zwiebel", "Zwiebel", "Stärkt die Bodengesundheit rund um Zwiebelgewächse."),
-			_n("knoblauch", "Knoblauch", "Hervorragender Randpartner für gesunde Böden."),
-			_n("radieschen", "Radieschen", "Hält Erdflöhe fern und lockt Nützlinge an."),
-			_n("spinat", "Spinat", "Ergänzt sich ohne jede Konkurrenz."),
-			_n("basilikum", "Basilikum", "Bunte, blühfreudige Duftkombination am Beetrand."),
-		],
-		[]
-	))
-
-	db.eintraege.append(_erstelle_eintrag(
-		"spinat", "Spinat", "res://Gartenplaner/assets/pflanzen/spinat.svg",
-		"Unkomplizierter Bodendecker mit kurzer Kulturdauer. Hinterlässt eine lockere, krümelige Bodenstruktur für Nachfolgekulturen.",
-		"Keine Vorzucht", "März – Mai / Aug – Sep", "April – Juni / Sep – Nov",
-		Color("#3da35d"), 20.0,
-		"Sonnig bis halbschattig", "Mittel (feucht halten)", "8–18 °C (frosthart)",
-		[
-			_n("erdbeere", "Erdbeere", "Lockerer Bodendecker, stört die Erdbeeren nicht."),
-			_n("tomate", "Tomate", "Schnelle Vor-/Unterkultur am Beetrand."),
-			_n("radieschen", "Radieschen", "Teilt den kühlen Saisonzeitraum im Frühjahr und Herbst."),
-			_n("salat", "Kopfsalat", "Harmonisches Blattgemüse-Team für kühle Wochen."),
-			_n("karotte", "Karotte", "Geringe Konkurrenz und gute Bodenpflege."),
-			_n("buschbohne", "Buschbohne", "Optimaler Platzfüller vor dem großen Bohnenwachstum."),
-			_n("gurke", "Gurke", "Perfekte frühe Vorkultur vor wärmeliebenden Gurken."),
-			_n("zucchini", "Zucchini", "Beschattet früh den Boden, bevor die Zucchini Raum braucht."),
-			_n("zwiebel", "Zwiebel", "Unkomplizierter Nachbar für eine gesunde Fruchtfolge."),
-			_n("knoblauch", "Knoblauch", "Starke Kombination für den Herbst-/Frühjahrsanbau."),
-			_n("ringelblume", "Ringelblume", "Hält Schädlinge fern und lockert das Beet optisch auf."),
-		],
-		[
-			_n("", "Mangold", "Gleiche Familie (Gänsefußgewächse) – gemeinsame Krankheiten & Nährstoffe."),
-			_n("", "Rote Bete", "Gleiche Familie (Gänsefußgewächse) – besser nicht direkt kombinieren."),
-		]
-	))
-
+	db.version = PflanzenDatenbank.AKTUELLE_VERSION
+	_fuege_standard_pflanzen_hinzu(db)
+	_fuege_standard_beziehungen_hinzu(db)
 	return db
 
 
-static func _erstelle_eintrag(
-	p_id: String,
-	p_name: String,
-	p_bild: String,
-	p_beschreibung: String,
-	p_vorzucht: String,
-	p_aussaat: String,
-	p_ernte: String,
-	p_farbe: Color,
-	p_abstand: float,
-	p_sonne: String,
-	p_wasser: String,
-	p_temperatur: String,
-	p_gute: Array,
-	p_schlechte: Array
-) -> PflanzeEintrag:
+static func _fuege_standard_pflanzen_hinzu(db: PflanzenDatenbank) -> void:
+	_p(db, "tomate", "Tomate", "Nachtschattengewächse", "Sonniger Starkzehrer mit rankendem Wuchs. Regelmäßig ausgeizen, von unten gießen und die Blätter möglichst trocken halten.")
+	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 20, 25, true)
+	_zeiten(db, [2, 3], [5], [7, 8, 9, 10], Color("#e04b3e"), 50.0)
+
+	_p(db, "basilikum", "Basilikum", "Lippenblütler", "Aromatisches Küchenkraut für warme, windgeschützte Plätze. Triebspitzen regelmäßig ernten fördert buschigen Wuchs.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 18, 26, true)
+	_zeiten(db, [3, 4], [5, 6], [6, 7, 8, 9], Color("#59be64"), 25.0)
+
+	_p(db, "karotte", "Karotte", "Doldenblütler", "Mag lockere, steinfreie Erde ohne frischen Mist. Saatbett bis zur Keimung konstant feucht halten.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 15, 20, false)
+	_zeiten(db, [], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], Color("#f08529"), 15.0)
+
+	_p(db, "salat", "Kopfsalat", "Korbblütler", "Schnellwachsender Klassiker für Frühbeet und Hochbeet. Nicht zu tief setzen, damit das Herz frei bleibt.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 18, false)
+	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10], Color("#84d45b"), 30.0)
+
+	_p(db, "erdbeere", "Erdbeere", "Rosengewächse", "Mehrjährige Naschfrucht für sonnige Beete oder den Hochbeet-Rand. Strohmulch schützt die reifen Früchte vor Schmutz und Fäulnis.")
+	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 15, 22, false)
+	_zeiten(db, [1, 2], [3, 4], [6, 7, 8], Color("#e63d5f"), 30.0)
+
+	_p(db, "zucchini", "Zucchini", "Kürbisgewächse", "Ertragreicher Starkzehrer mit großem Platzbedarf. Früchte am besten jung bei 15–20 cm Länge laufend abernten.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 18, 24, true)
+	_zeiten(db, [4], [5, 6], [7, 8, 9], Color("#409c5a"), 80.0)
+
+	_p(db, "radieschen", "Radieschen", "Kreuzblütler", "Ideal als schnelle Lückenfüller zwischen langsamer wachsenden Kulturen. Gleichmäßig gießen, sonst werden sie scharf oder holzig.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 20, false)
+	_zeiten(db, [], [3, 4, 5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10], Color("#e04a7d"), 12.0)
+
+	_p(db, "paprika", "Paprika", "Nachtschattengewächse", "Wärmeliebendes Fruchtgemüse für sonnige, geschützte Lagen oder das Gewächshaus. Die erste Blüte (Königsblüte) kann ausgebrochen werden.")
+	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 22, 28, true)
+	_zeiten(db, [2, 3], [5], [8, 9, 10], Color("#f0b526"), 45.0)
+
+	_p(db, "zwiebel", "Zwiebel", "Lauchgewächse", "Luftiger, sonniger Platz sorgt dafür, dass das Laub rasch abtrocknet. Gegen Ende der Reifezeit nicht mehr gießen.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
+	_zeiten(db, [2], [3, 4], [7, 8, 9], Color("#d99443"), 15.0)
+
+	_p(db, "knoblauch", "Knoblauch", "Lauchgewächse", "Sehr guter Gesundheitsschutz fürs ganze Beet. Staunässe unbedingt vermeiden, mag lockere, gut durchlässige Erde.")
+	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
+	_zeiten(db, [], [3, 10, 11], [6, 7, 8], Color("#c9b4cf"), 15.0)
+
+	_p(db, "buschbohne", "Buschbohne", "Hülsenfrüchtler", "Wertvolle Leguminose: Bindet Stickstoff im Boden und düngt damit ihre Nachbarn. Erst in warmen Boden säen.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 18, 25, true)
+	_zeiten(db, [4], [5, 6, 7], [7, 8, 9], Color("#50b059"), 35.0)
+
+	_p(db, "gurke", "Gurke", "Kürbisgewächse", "Wärmeliebendes Fruchtgemüse mit hohem Wasserbedarf. Ideal mit lauwarmem Wasser direkt an der Wurzel gießen.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 20, 28, true)
+	_zeiten(db, [4], [5], [7, 8, 9], Color("#3da65d"), 60.0)
+
+	_p(db, "ringelblume", "Ringelblume", "Korbblütler", "Die universelle Gesundheits- und Schutzpflanze für jedes Mischkultur-Beet. Lockt Schwebfliegen, Marienkäfer und Bienen an.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 26, false)
+	_zeiten(db, [3, 4], [4, 5, 6], [6, 7, 8, 9, 10], Color("#f59c24"), 25.0)
+
+	_p(db, "spinat", "Spinat", "Fuchsschwanzgewächse", "Unkomplizierter Bodendecker mit kurzer Kulturdauer. Hinterlässt eine lockere, krümelige Bodenstruktur für Nachfolgekulturen.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 8, 18, false)
+	_zeiten(db, [], [3, 4, 5, 8, 9], [4, 5, 6, 9, 10, 11], Color("#3da35d"), 20.0)
+
+	_p(db, "kartoffel", "Kartoffel", "Nachtschattengewächse", "Starkzehrer für lockeren, tiefgründigen Boden. Im März vorkeimen, nach dem Austrieb regelmäßig anhäufeln.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.STARK, 15, 20, true)
+	_zeiten(db, [3], [4, 5], [6, 7, 8, 9], Color("#c9a15a"), 35.0)
+
+	_p(db, "fenchel", "Fenchel", "Doldenblütler", "Knollenfenchel braucht gleichmäßige Feuchte, sonst schießt er. Hemmt viele Nachbarn, steht am besten etwas abseits.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.MITTEL, 15, 22, true)
+	_zeiten(db, [3, 4], [5, 6, 7], [7, 8, 9, 10], Color("#b8d98a"), 30.0)
+
+	_p(db, "petersilie", "Petersilie", "Doldenblütler", "Zweijähriges Küchenkraut, keimt langsam (bis 4 Wochen). Jedes Jahr an einen neuen Platz säen.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 22, false)
+	_zeiten(db, [2, 3], [3, 4, 5, 6, 7, 8], [5, 6, 7, 8, 9, 10, 11], Color("#3fae4f"), 20.0)
+
+	_p(db, "sellerie", "Sellerie", "Doldenblütler", "Knollensellerie braucht nährstoffreichen, feuchten Boden und eine lange Kulturzeit. Flach pflanzen, die Knolle soll herausschauen.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 15, 22, true)
+	_zeiten(db, [2, 3], [5], [9, 10, 11], Color("#a7c96b"), 40.0)
+
+	_p(db, "kohl", "Kohl", "Kreuzblütler", "Steht für Weißkohl, Rotkohl, Wirsing und Brokkoli. Starkzehrer, mag kalkhaltigen Boden und gleichmäßige Feuchte.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.HOCH, PflanzeEintrag.Naehrstoff.STARK, 12, 20, false)
+	_zeiten(db, [3, 4], [4, 5, 6], [7, 8, 9, 10, 11], Color("#8fbf9f"), 50.0)
+
+	_p(db, "erbse", "Erbse", "Hülsenfrüchtler", "Frühe Kultur für kühle Wochen. Bindet Stickstoff und braucht eine Rankhilfe. Nicht jedes Jahr am selben Platz anbauen.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 10, 18, false)
+	_zeiten(db, [], [3, 4, 5], [6, 7, 8], Color("#7cc45a"), 10.0)
+
+	_p(db, "salbei", "Salbei", "Lippenblütler", "Mehrjähriges Kraut für trockene, sonnige Plätze. Im Frühjahr zurückschneiden, Staunässe vermeiden.")
+	_standort(db, PflanzeEintrag.Licht.VOLLSONNE, PflanzeEintrag.Wasser.GERING, PflanzeEintrag.Naehrstoff.SCHWACH, 15, 25, false)
+	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9, 10], Color("#8fa89a"), 40.0)
+
+	_p(db, "melisse", "Melisse", "Lippenblütler", "Mehrjährige Zitronenmelisse. Breitet sich stark aus und sät sich selbst aus, daher mit Abstand pflanzen.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.SCHWACH, 12, 24, false)
+	_zeiten(db, [3, 4], [4, 5], [5, 6, 7, 8, 9], Color("#9ad06a"), 40.0)
+
+	_p(db, "mangold", "Mangold", "Fuchsschwanzgewächse", "Robustes Blattgemüse. Die äußeren Blätter laufend ernten, dann wächst er bis in den Herbst nach.")
+	_standort(db, PflanzeEintrag.Licht.HALBSCHATTEN, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 10, 22, false)
+	_zeiten(db, [3], [4, 5, 6, 7], [6, 7, 8, 9, 10, 11], Color("#d94c6a"), 30.0)
+
+	_p(db, "rote_bete", "Rote Bete", "Fuchsschwanzgewächse", "Anspruchslose Knolle für lockeren Boden. Nach dem Auflaufen auf 10 cm vereinzeln.")
+	_standort(db, PflanzeEintrag.Licht.SONNIG, PflanzeEintrag.Wasser.MITTEL, PflanzeEintrag.Naehrstoff.MITTEL, 12, 22, false)
+	_zeiten(db, [], [4, 5, 6, 7], [7, 8, 9, 10], Color("#9c2a4f"), 15.0)
+
+
+static func _fuege_standard_beziehungen_hinzu(db: PflanzenDatenbank) -> void:
+	_b(db, "basilikum", "gurke", PflanzenBeziehung.Art.GUT, "Guter aromatischer Begleiter an warmen, feuchten Tagen.")
+	_b(db, "basilikum", "melisse", PflanzenBeziehung.Art.SCHLECHT, "Wuchert stark und verdrängt das zartere Basilikum.")
+	_b(db, "basilikum", "paprika", PflanzenBeziehung.Art.GUT, "Liebt denselben warmen, sonnigen Standort und hält Schädlinge auf Abstand.")
+	_b(db, "basilikum", "ringelblume", PflanzenBeziehung.Art.GUT, "Lockt Bestäuber an und schützt den Boden rundherum.")
+	_b(db, "basilikum", "salbei", PflanzenBeziehung.Art.SCHLECHT, "Starkes Aroma und sehr unterschiedliche Wasserbedürfnisse (Salbei mag es trocken).")
+	_b(db, "basilikum", "tomate", PflanzenBeziehung.Art.GUT, "Klassiker: Der Duft hält Weiße Fliegen fern und soll das Aroma verbessern.")
+	_b(db, "basilikum", "zucchini", PflanzenBeziehung.Art.GUT, "Fördert die Bestäubung durch Bienen und schützt vor Mehltau-Anfälligkeit.")
+	_b(db, "buschbohne", "erdbeere", PflanzenBeziehung.Art.GUT, "Lockert den Boden und liefert dezent Stickstoff.")
+	_b(db, "buschbohne", "fenchel", PflanzenBeziehung.Art.SCHLECHT, "Hemmt das Wachstum der Bohnen im Wurzelbereich.")
+	_b(db, "buschbohne", "gurke", PflanzenBeziehung.Art.GUT, "Buschbohne liefert Stickstoff, den der Starkzehrer Gurke dringend braucht.")
+	_b(db, "buschbohne", "karotte", PflanzenBeziehung.Art.GUT, "Lockert den Boden und liefert wertvollen Stickstoff.")
+	_b(db, "buschbohne", "knoblauch", PflanzenBeziehung.Art.SCHLECHT, "Lauchgewächse und Hülsenfrüchte unbedingt räumlich trennen!")
+	_b(db, "buschbohne", "radieschen", PflanzenBeziehung.Art.GUT, "Harmonische Nutzung ohne Wurzelkonkurrenz.")
+	_b(db, "buschbohne", "ringelblume", PflanzenBeziehung.Art.GUT, "Lockt Nützlinge gegen die Schwarze Bohnenlaus an.")
+	_b(db, "buschbohne", "salat", PflanzenBeziehung.Art.GUT, "Spendet im Hochsommer leichten Schatten gegen schnelles Schießen.")
+	_b(db, "buschbohne", "spinat", PflanzenBeziehung.Art.GUT, "Gute Bodenbedeckung ohne Nährstoffkonkurrenz.")
+	_b(db, "buschbohne", "zucchini", PflanzenBeziehung.Art.GUT, "Bindet Stickstoff im Boden, den der Starkzehrer Zucchini direkt nutzt.")
+	_b(db, "buschbohne", "zwiebel", PflanzenBeziehung.Art.SCHLECHT, "Wurzelausscheidungen der Zwiebel hemmen Buschbohnen deutlich!")
+	_b(db, "erbse", "knoblauch", PflanzenBeziehung.Art.SCHLECHT, "Hülsenfrüchte vertragen keine Lauchgewächse in der Nähe.")
+	_b(db, "erbse", "zwiebel", PflanzenBeziehung.Art.SCHLECHT, "Wie bei Bohnen: starke Unverträglichkeit mit Hülsenfrüchten.")
+	_b(db, "erdbeere", "knoblauch", PflanzenBeziehung.Art.GUT, "Bester Schutzpartner gegen Grauschimmel und Pilzkrankheiten.")
+	_b(db, "erdbeere", "kohl", PflanzenBeziehung.Art.SCHLECHT, "Starke Nährstoffkonkurrenz – Erdbeeren bleiben kleiner und tragen weniger.")
+	_b(db, "erdbeere", "radieschen", PflanzenBeziehung.Art.GUT, "Schnelle Nebenkultur vor dem dichten Erdbeerwachstum.")
+	_b(db, "erdbeere", "ringelblume", PflanzenBeziehung.Art.GUT, "Lockt Bestäuber für reichen Fruchtansatz an.")
+	_b(db, "erdbeere", "salat", PflanzenBeziehung.Art.GUT, "Hält die Erde unter den Erdbeeren schattig und feucht.")
+	_b(db, "erdbeere", "spinat", PflanzenBeziehung.Art.GUT, "Guter Bodendecker, gibt im Herbst/Frühjahr gute Bodenstruktur.")
+	_b(db, "erdbeere", "zwiebel", PflanzenBeziehung.Art.GUT, "Ätherische Öle halten Pilzsporen und Schädlinge zuverlässig fern.")
+	_b(db, "fenchel", "paprika", PflanzenBeziehung.Art.SCHLECHT, "Wurzelausscheidungen hemmen das Wachstum deutlich.")
+	_b(db, "fenchel", "tomate", PflanzenBeziehung.Art.SCHLECHT, "Wurzelausscheidungen des Fenchels hemmen Tomaten deutlich.")
+	_b(db, "gurke", "knoblauch", PflanzenBeziehung.Art.GUT, "Schützt vor Mehltau und verwirrt Blattläuse.")
+	_b(db, "gurke", "paprika", PflanzenBeziehung.Art.SCHLECHT, "Unterschiedlicher Luftfeuchtebedarf & starke Nährstoffkonkurrenz.")
+	_b(db, "gurke", "radieschen", PflanzenBeziehung.Art.SCHLECHT, "Können sich im flachen Wurzelbereich gegenseitig behindern.")
+	_b(db, "gurke", "ringelblume", PflanzenBeziehung.Art.GUT, "Lockt Bestäuber und natürliche Blattlaus-Fressfeinde an.")
+	_b(db, "gurke", "salat", PflanzenBeziehung.Art.GUT, "Ideale schnelle Vorkultur oder Unterpflanzung.")
+	_b(db, "gurke", "spinat", PflanzenBeziehung.Art.GUT, "Schützt die Erde früh im Jahr als Vorkultur.")
+	_b(db, "gurke", "tomate", PflanzenBeziehung.Art.SCHLECHT, "Starke Nährstoff- & Krankheitskonkurrenz – besser in getrennten Beeten.")
+	_b(db, "gurke", "zucchini", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Familie (Kürbisgewächse) – Risiko für Mehltau & Konkurrenz.")
+	_b(db, "gurke", "zwiebel", PflanzenBeziehung.Art.GUT, "Duft verwirrt Schädlinge und beugt Pilzbefall vor.")
+	_b(db, "karotte", "knoblauch", PflanzenBeziehung.Art.GUT, "Starker Duft schützt zuverlässig vor Wurzel- und Fliegenschädlingen.")
+	_b(db, "karotte", "paprika", PflanzenBeziehung.Art.GUT, "Flachere/tiefere Bewurzelung ergänzt sich sehr gut im Beet.")
+	_b(db, "karotte", "petersilie", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Pflanzenfamilie (Doldenblütler) – Konkurrenz & gemeinsame Krankheiten.")
+	_b(db, "karotte", "radieschen", PflanzenBeziehung.Art.GUT, "Markiert die Reihe früh und lockert den Boden für die langsamere Karotte.")
+	_b(db, "karotte", "ringelblume", PflanzenBeziehung.Art.GUT, "Wurzeln vertreiben Bodennematoden, ideal für gesundes Wurzelgemüse.")
+	_b(db, "karotte", "salat", PflanzenBeziehung.Art.GUT, "Flachwurzler nutzt die obere Schicht, Karotte wächst tief darunter.")
+	_b(db, "karotte", "sellerie", PflanzenBeziehung.Art.SCHLECHT, "Doldenblütler ziehen dieselben Schädlinge (z. B. Möhrenfliege) an.")
+	_b(db, "karotte", "spinat", PflanzenBeziehung.Art.GUT, "Geringe Konkurrenz und gute Bodenpflege.")
+	_b(db, "karotte", "tomate", PflanzenBeziehung.Art.GUT, "Nutzt andere Wurzeltiefen als Tomaten – keine direkte Konkurrenz im Boden.")
+	_b(db, "karotte", "zucchini", PflanzenBeziehung.Art.GUT, "Niedrige Randkultur, die kaum Platz wegnimmt.")
+	_b(db, "karotte", "zwiebel", PflanzenBeziehung.Art.GUT, "Traumpaar: Zwiebeln vertreiben die Möhrenfliege, Möhren die Zwiebelfliege.")
+	_b(db, "kartoffel", "paprika", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Familie (Nachtschattengewächse) – Risiko für Pilzkrankheiten.")
+	_b(db, "kartoffel", "tomate", PflanzenBeziehung.Art.SCHLECHT, "Beide sind Nachtschattengewächse: extrem hohe Gefahr von Kraut- und Braunfäule.")
+	_b(db, "kartoffel", "zucchini", PflanzenBeziehung.Art.SCHLECHT, "Sehr starke Konkurrenz um Raum und Bodennährstoffe.")
+	_b(db, "knoblauch", "ringelblume", PflanzenBeziehung.Art.GUT, "Perfektes Gesundheits-Duo im Mischkultur-Beet.")
+	_b(db, "knoblauch", "salat", PflanzenBeziehung.Art.GUT, "Hilft Pilzbefall und Schädlinge am Salat zu reduzieren.")
+	_b(db, "knoblauch", "spinat", PflanzenBeziehung.Art.GUT, "Kurze Kulturzeit, verträgt sich hervorragend.")
+	_b(db, "knoblauch", "tomate", PflanzenBeziehung.Art.GUT, "Ätherische Öle wirken vorbeugend gegen Pilzkrankheiten.")
+	_b(db, "knoblauch", "zucchini", PflanzenBeziehung.Art.GUT, "Hilft gegen Mehltau und andere Pilzerkrankungen.")
+	_b(db, "kohl", "radieschen", PflanzenBeziehung.Art.SCHLECHT, "Ziehen gemeinsame Schädlinge wie den Erdfloh an.")
+	_b(db, "mangold", "spinat", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Familie (Gänsefußgewächse) – gemeinsame Krankheiten & Nährstoffe.")
+	_b(db, "paprika", "ringelblume", PflanzenBeziehung.Art.GUT, "Lockt Nützlinge gegen Blattläuse an.")
+	_b(db, "paprika", "spinat", PflanzenBeziehung.Art.GUT, "Guter Bodendecker, solange die Paprika noch klein ist.")
+	_b(db, "paprika", "tomate", PflanzenBeziehung.Art.GUT, "Teilt ähnliche Wärme- & Sonnenansprüche (auf ausreichend Luftzug achten).")
+	_b(db, "paprika", "zwiebel", PflanzenBeziehung.Art.GUT, "Schützt die Paprika vorbeugend vor Pilzbefall.")
+	_b(db, "petersilie", "salat", PflanzenBeziehung.Art.SCHLECHT, "Kann das Wachstum von Salat im selben Beet leicht hemmen.")
+	_b(db, "radieschen", "ringelblume", PflanzenBeziehung.Art.GUT, "Hält Erdflöhe und Bodenschädlinge in Schach.")
+	_b(db, "radieschen", "salat", PflanzenBeziehung.Art.GUT, "Beide wachsen schnell und nutzen den Platz optimal ohne Konkurrenz.")
+	_b(db, "radieschen", "spinat", PflanzenBeziehung.Art.GUT, "Ähnliches kühles Klima – super für Frühjahrs- und Herbstbeete.")
+	_b(db, "radieschen", "tomate", PflanzenBeziehung.Art.GUT, "Schnelle Vorkultur am Fuß der Tomatenpflanzen.")
+	_b(db, "ringelblume", "salat", PflanzenBeziehung.Art.GUT, "Hält Bodenlebewesen gesund und lockt Nützlinge an.")
+	_b(db, "ringelblume", "spinat", PflanzenBeziehung.Art.GUT, "Ergänzt sich ohne jede Konkurrenz.")
+	_b(db, "ringelblume", "tomate", PflanzenBeziehung.Art.GUT, "Vertreibt schädliche Nematoden und lockt Nützlinge gegen Blattläuse an.")
+	_b(db, "ringelblume", "zucchini", PflanzenBeziehung.Art.GUT, "Fördert Insektenbestäubung für deutlich mehr Zucchini-Früchte.")
+	_b(db, "ringelblume", "zwiebel", PflanzenBeziehung.Art.GUT, "Schützt den Boden vor schädlichen Nematoden.")
+	_b(db, "rote_bete", "spinat", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Familie (Gänsefußgewächse) – besser nicht direkt kombinieren.")
+	_b(db, "salat", "sellerie", PflanzenBeziehung.Art.SCHLECHT, "Ungünstige Nährstoff- und Duftkonkurrenz.")
+	_b(db, "salat", "spinat", PflanzenBeziehung.Art.GUT, "Harmonisches Blattgemüse-Team für kühle Wochen.")
+	_b(db, "salat", "tomate", PflanzenBeziehung.Art.GUT, "Flachwurzler bedeckt den Boden und hält ihn feucht & kühl.")
+	_b(db, "salat", "zwiebel", PflanzenBeziehung.Art.GUT, "Schützt vor Blattläusen und nutzt wenig Schattenfläche.")
+	_b(db, "spinat", "tomate", PflanzenBeziehung.Art.GUT, "Schnelle Unter-/Zwischenkultur, lockert den Boden ohne Nährstoffdruck.")
+	_b(db, "spinat", "zucchini", PflanzenBeziehung.Art.GUT, "Perfekte schnelle Vor- oder Randkultur im Frühjahr.")
+	_b(db, "spinat", "zwiebel", PflanzenBeziehung.Art.GUT, "Unkomplizierte Zwischenfrucht mit kurzer Kulturdauer.")
+	_b(db, "tomate", "zucchini", PflanzenBeziehung.Art.SCHLECHT, "Beide sind starke Nährstoff- & Platzverbraucher – besser trennen.")
+	_b(db, "tomate", "zwiebel", PflanzenBeziehung.Art.GUT, "Hilft durch ihren Duft Schädlinge zu verwirren.")
+	_b(db, "zucchini", "zwiebel", PflanzenBeziehung.Art.GUT, "Wehrt Schädlinge durch ihren Duft ab und beansprucht wenig Fläche.")
+	_b(db, "buschbohne", "erbse", PflanzenBeziehung.Art.SCHLECHT, "Beide sind Hülsenfrüchte: gleiche Schädlinge und Bodenmüdigkeit.")
+	_b(db, "buschbohne", "kartoffel", PflanzenBeziehung.Art.GUT, "Bohnen liefern Stickstoff, die Kartoffel lockert den Boden für die Bohnen.")
+	_b(db, "buschbohne", "kohl", PflanzenBeziehung.Art.GUT, "Bohnen liefern Stickstoff für den Starkzehrer Kohl.")
+	_b(db, "buschbohne", "mangold", PflanzenBeziehung.Art.GUT, "Bohnen liefern Stickstoff für den Mangold.")
+	_b(db, "buschbohne", "rote_bete", PflanzenBeziehung.Art.GUT, "Bohnen liefern Stickstoff und lockern den Boden.")
+	_b(db, "buschbohne", "sellerie", PflanzenBeziehung.Art.GUT, "Bohnen liefern Stickstoff für den Starkzehrer Sellerie.")
+	_b(db, "erbse", "fenchel", PflanzenBeziehung.Art.GUT, "Erbsen liefern Stickstoff, Fenchel lockert den Boden.")
+	_b(db, "erbse", "gurke", PflanzenBeziehung.Art.GUT, "Erbsen liefern Stickstoff für den Starkzehrer Gurke.")
+	_b(db, "erbse", "karotte", PflanzenBeziehung.Art.GUT, "Erbsen liefern Stickstoff, Karotten lockern den Boden.")
+	_b(db, "erbse", "kartoffel", PflanzenBeziehung.Art.NEUTRAL, "Verträgt sich, aber die Erbse wird vom dichten Kartoffelkraut leicht beschattet.")
+	_b(db, "erbse", "radieschen", PflanzenBeziehung.Art.GUT, "Schnelle Radieschen nutzen den Platz, bevor die Erbsen ranken.")
+	_b(db, "erbse", "salat", PflanzenBeziehung.Art.GUT, "Salat beschattet den Boden am Fuß der Erbsen.")
+	_b(db, "erdbeere", "karotte", PflanzenBeziehung.Art.NEUTRAL, "Unproblematisch, keine besondere Wirkung aufeinander.")
+	_b(db, "fenchel", "gurke", PflanzenBeziehung.Art.GUT, "Fenchel hält Blattläuse von den Gurken fern.")
+	_b(db, "fenchel", "salat", PflanzenBeziehung.Art.GUT, "Flachwurzelnder Salat nutzt die Lücken zwischen den Fenchelknollen.")
+	_b(db, "fenchel", "salbei", PflanzenBeziehung.Art.GUT, "Salbei hält Schädlinge fern, beide mögen sonnige Plätze.")
+	_b(db, "gurke", "kartoffel", PflanzenBeziehung.Art.SCHLECHT, "Gurken fördern bei Kartoffeln die Kraut- und Knollenfäule.")
+	_b(db, "gurke", "salbei", PflanzenBeziehung.Art.SCHLECHT, "Salbei mag es trocken, Gurken brauchen viel Wasser.")
+	_b(db, "karotte", "mangold", PflanzenBeziehung.Art.GUT, "Unterschiedliche Wurzeltiefen, kaum Konkurrenz.")
+	_b(db, "karotte", "salbei", PflanzenBeziehung.Art.GUT, "Salbei vertreibt mit seinem Duft die Möhrenfliege.")
+	_b(db, "kartoffel", "kohl", PflanzenBeziehung.Art.GUT, "Unterschiedliche Wurzelzonen, die Kartoffel lockert schwere Böden für den Kohl.")
+	_b(db, "kartoffel", "ringelblume", PflanzenBeziehung.Art.GUT, "Ringelblumen halten Nematoden von den Knollen fern.")
+	_b(db, "kartoffel", "sellerie", PflanzenBeziehung.Art.SCHLECHT, "Beide sind Starkzehrer und konkurrieren stark um Nährstoffe.")
+	_b(db, "kartoffel", "spinat", PflanzenBeziehung.Art.GUT, "Spinat als Vorkultur bedeckt den Boden, bevor das Kartoffelkraut wächst.")
+	_b(db, "knoblauch", "rote_bete", PflanzenBeziehung.Art.GUT, "Knoblauch beugt Pilzkrankheiten vor.")
+	_b(db, "kohl", "mangold", PflanzenBeziehung.Art.GUT, "Unterschiedliche Wuchsform, keine Konkurrenz um Licht.")
+	_b(db, "kohl", "rote_bete", PflanzenBeziehung.Art.GUT, "Gute Platzausnutzung ohne Nährstoffstreit.")
+	_b(db, "kohl", "salat", PflanzenBeziehung.Art.GUT, "Salat hält Erdflöhe vom Kohl fern und nutzt die Fläche zwischen den Köpfen.")
+	_b(db, "kohl", "salbei", PflanzenBeziehung.Art.GUT, "Salbei hält den Kohlweißling fern.")
+	_b(db, "kohl", "sellerie", PflanzenBeziehung.Art.GUT, "Sellerie vertreibt mit seinem Duft den Kohlweißling.")
+	_b(db, "kohl", "spinat", PflanzenBeziehung.Art.GUT, "Spinat als Vorkultur hält den Boden locker und schattig.")
+	_b(db, "kohl", "tomate", PflanzenBeziehung.Art.GUT, "Der Tomatenduft hält den Kohlweißling fern.")
+	_b(db, "kohl", "zwiebel", PflanzenBeziehung.Art.SCHLECHT, "Zwiebeln hemmen das Wachstum des Kohls.")
+	_b(db, "mangold", "radieschen", PflanzenBeziehung.Art.GUT, "Radieschen sind geerntet, bevor der Mangold Platz braucht.")
+	_b(db, "mangold", "rote_bete", PflanzenBeziehung.Art.SCHLECHT, "Gleiche Familie (Fuchsschwanzgewächse): gemeinsame Krankheiten.")
+	_b(db, "mangold", "salat", PflanzenBeziehung.Art.GUT, "Salat bedeckt den Boden zwischen den Mangoldstauden.")
+	_b(db, "melisse", "salbei", PflanzenBeziehung.Art.NEUTRAL, "Beide sind Kräuter für sonnige Plätze. Melisse wuchert, daher Abstand halten.")
+	_b(db, "petersilie", "radieschen", PflanzenBeziehung.Art.GUT, "Petersilie soll Radieschen zarter machen und hält Erdflöhe fern.")
+	_b(db, "petersilie", "tomate", PflanzenBeziehung.Art.GUT, "Petersilie gedeiht im Halbschatten der Tomaten und lockt Nützlinge an.")
+	_b(db, "petersilie", "zwiebel", PflanzenBeziehung.Art.GUT, "Zwiebeln halten Schädlinge von der Petersilie fern.")
+	_b(db, "rote_bete", "salat", PflanzenBeziehung.Art.GUT, "Salat nutzt die Lücken, bis die Knollen groß werden.")
+	_b(db, "rote_bete", "zwiebel", PflanzenBeziehung.Art.GUT, "Zwiebeln halten Schädlinge von der Roten Bete fern.")
+	_b(db, "sellerie", "tomate", PflanzenBeziehung.Art.GUT, "Tomaten halten Schädlinge vom Sellerie fern.")
+
+
+# Kleine Bausteine, damit die Liste oben lesbar bleibt. _standort und _zeiten
+# ergänzen immer die zuletzt mit _p angelegte Pflanze.
+
+static func _p(db: PflanzenDatenbank, p_id: String, p_name: String, p_familie: String, p_text: String) -> void:
 	var e: PflanzeEintrag = PflanzeEintrag.new()
 	e.id = p_id
 	e.pflanzen_name = p_name
-	e.bild_pfad = p_bild
-	e.beschreibung = p_beschreibung
-	e.vorzucht_zeitpunkt = p_vorzucht
-	e.aussaat_zeitpunkt = p_aussaat
-	e.ernte_zeitpunkt = p_ernte
+	e.familie = p_familie
+	e.beschreibung = p_text
+	e.bild_pfad = EIGENE_SVG_ORDNER + p_id + ".svg"
+	db.eintraege.append(e)
+
+
+static func _standort(
+	db: PflanzenDatenbank,
+	p_licht: PflanzeEintrag.Licht,
+	p_wasser: PflanzeEintrag.Wasser,
+	p_naehrstoff: PflanzeEintrag.Naehrstoff,
+	t_min: int,
+	t_max: int,
+	frost: bool
+) -> void:
+	var e: PflanzeEintrag = db.eintraege.back()
+	e.licht = p_licht
+	e.wasserbedarf = p_wasser
+	e.naehrstoffbedarf = p_naehrstoff
+	e.temperatur_min = t_min
+	e.temperatur_max = t_max
+	e.frostempfindlich = frost
+
+
+static func _zeiten(db: PflanzenDatenbank, vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], p_farbe: Color, abstand: float) -> void:
+	var e: PflanzeEintrag = db.eintraege.back()
+	e.vorzucht_monate = vorzucht
+	e.aussaat_monate = aussaat
+	e.ernte_monate = ernte
 	e.farbe = p_farbe
-	e.abstand_cm = p_abstand
-	e.sonne = p_sonne
-	e.wasser = p_wasser
-	e.temperatur = p_temperatur
-	for g: Variant in p_gute:
-		if g is Dictionary:
-			e.gute_nachbarn.append(g as Dictionary)
-	for s: Variant in p_schlechte:
-		if s is Dictionary:
-			e.schlechte_nachbarn.append(s as Dictionary)
-	return e
+	e.abstand_cm = abstand
+
+
+static func _b(db: PflanzenDatenbank, id_1: String, id_2: String, art: PflanzenBeziehung.Art, grund: String) -> void:
+	db.setze_beziehung(id_1, id_2, art, grund)

@@ -829,6 +829,7 @@ func _zeichne_pflanzen_symbol(pflanze: Dictionary, mitte: Vector2, alpha: float,
 		draw_texture_rect(bild, Rect2(mitte - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1.0, 1.0, 1.0, alpha))
 	else:
 		draw_circle(mitte, radius, Color(farbe, 0.9 * alpha))
+		_zeichne_anfangsbuchstabe(eintrag, mitte, radius, alpha)
 	if not mit_rahmen:
 		return
 
@@ -858,6 +859,21 @@ func _zeichne_pflanz_vorschau(beet: Dictionary) -> void:
 		draw_texture_rect(bild, Rect2(mitte - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1.0, 1.0, 1.0, 0.72))
 	else:
 		draw_circle(mitte, radius, Color(eintrag.farbe, 0.72))
+		_zeichne_anfangsbuchstabe(eintrag, mitte, radius, 0.72)
+
+
+## Für Pflanzen ohne Bild: Anfangsbuchstabe mittig im Farbkreis.
+func _zeichne_anfangsbuchstabe(eintrag: PflanzeEintrag, mitte: Vector2, radius: float, alpha: float) -> void:
+	if eintrag == null or eintrag.pflanzen_name.is_empty():
+		return
+	var font: Font = ThemeDB.fallback_font
+	var buchstabe: String = eintrag.pflanzen_name.left(1).to_upper()
+	var groesse: int = maxi(4, int(radius * 1.15))
+	var text_groesse: Vector2 = font.get_string_size(buchstabe, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse)
+	var hell: bool = eintrag.farbe.get_luminance() > 0.6
+	var text_farbe: Color = Color(0.1, 0.1, 0.1, alpha) if hell else Color(1.0, 1.0, 1.0, alpha)
+	var grundlinie: Vector2 = mitte + Vector2(-text_groesse.x * 0.5, font.get_ascent(groesse) * 0.5 - font.get_descent(groesse) * 0.35)
+	draw_string(font, grundlinie, buchstabe, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, text_farbe)
 
 
 # =====================================================================
