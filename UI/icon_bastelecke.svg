@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- MeineBastelEcke: Zahnrad (Basteln), Sinuswelle (Simulation), Blatt (Gartenplaner) -->
+  <defs>
+    <linearGradient id="hintergrund" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34405e"/>
+      <stop offset="1" stop-color="#1c2233"/>
+    </linearGradient>
+    <linearGradient id="zahnrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc24a"/>
+      <stop offset="1" stop-color="#f08c1a"/>
+    </linearGradient>
+    <linearGradient id="blatt" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3fae5a"/>
+      <stop offset="1" stop-color="#8fdc6a"/>
+    </linearGradient>
+    <clipPath id="loch">
+      <circle cx="60" cy="60" r="21"/>
+    </clipPath>
+  </defs>
+
+  <!-- Kachel -->
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#hintergrund)"/>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
+
+  <!-- Zahnrad: Zähne über gestrichelten Kreis, 8 Zähne -->
+  <g transform="rotate(-11.25 60 60)">
+    <circle cx="60" cy="60" r="38" fill="none" stroke="url(#zahnrad)" stroke-width="16"
+            stroke-dasharray="14.92 14.92"/>
+  </g>
+  <circle cx="60" cy="60" r="33" fill="url(#zahnrad)"/>
+  <circle cx="60" cy="60" r="21" fill="#1c2233"/>
+
+  <!-- Sinuswelle im Zahnrad -->
+  <g clip-path="url(#loch)">
+    <path d="M36 60 Q42 46 48 60 T60 60 T72 60 T84 60" fill="none" stroke="#5ad1f0"
+          stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Blatt unten rechts -->
+  <g transform="translate(2 2)">
+    <path d="M80 112 C78 92 92 78 114 78 C116 100 102 114 80 112 Z" fill="url(#blatt)"
+          stroke="#1c2233" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M84 108 Q96 96 108 84" fill="none" stroke="#1c2233" stroke-opacity="0.55"
+          stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>

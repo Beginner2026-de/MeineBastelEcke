@@ -347,6 +347,10 @@ func _einpassen() -> void:
 
 
 func _zurueck_zum_menue() -> void:
+	# Als eigene App gibt es kein Hauptmenü: der Knopf beendet das Programm.
+	if GartenKopfleiste.ist_eigene_app():
+		get_tree().quit()
+		return
 	get_tree().change_scene_to_file(HAUPTMENUE_SZENE)
 
 

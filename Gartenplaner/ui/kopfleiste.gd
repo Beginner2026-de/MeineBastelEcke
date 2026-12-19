@@ -16,6 +16,8 @@ signal speichern_gedrueckt()
 
 const FANG_STUFEN_CM: Array[int] = [0, 1, 5, 10, 25, 50]
 const FANG_STANDARD_CM: int = 10
+## Feature-Tag der eigenständigen Gartenplaner-App (Export-Vorlage → Features → Benutzerdefiniert).
+const FEATURE_EIGENE_APP: String = "gartenplaner"
 
 var _titel_lbl: Label
 var _groesse_lbl: Label
@@ -30,8 +32,9 @@ func _ready() -> void:
 	zeile.add_theme_constant_override("separation", 10)
 	add_child(zeile)
 
-	# Links: Zurück + Name des Gartens
-	zeile.add_child(_knopf("← Menü", "ghost", zurueck_gedrueckt.emit))
+	# Links: Zurück (bzw. Beenden in der eigenen App) + Name des Gartens
+	var zurueck_text: String = "✕ Beenden" if ist_eigene_app() else "← Menü"
+	zeile.add_child(_knopf(zurueck_text, "ghost", zurueck_gedrueckt.emit))
 	zeile.add_child(VSeparator.new())
 	zeile.add_child(GartenTheme.mache_label("Gartenplaner", 17))
 	_titel_lbl = GartenTheme.mache_label("", 13, true)
@@ -58,6 +61,11 @@ func _ready() -> void:
 	zeile.add_child(_knopf("Neu", "neutral", neu_gedrueckt.emit))
 	zeile.add_child(_knopf("Laden", "neutral", laden_gedrueckt.emit))
 	zeile.add_child(_knopf("Speichern", "primaer", speichern_gedrueckt.emit))
+
+
+## true, wenn der Gartenplaner als eigene App läuft (ohne Hauptmenü der BastelEcke).
+static func ist_eigene_app() -> bool:
+	return OS.has_feature(FEATURE_EIGENE_APP)
 
 
 func zeige_plan(plan: GartenPlan) -> void:

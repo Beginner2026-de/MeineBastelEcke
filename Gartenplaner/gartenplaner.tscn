@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bxg0ci6mma2h1"]
 
-[ext_resource type="Script" path="res://Gartenplaner/gartenplaner.gd" id="1_gp"]
+[ext_resource type="Script" uid="uid://d1ihl0rq2h8h" path="res://Gartenplaner/gartenplaner.gd" id="1_gp"]
 
-[node name="Gartenplaner" type="Control"]
+[node name="Gartenplaner" type="Control" unique_id=1443129401]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
