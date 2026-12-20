@@ -126,6 +126,8 @@ func _baue_formular() -> VBoxContainer:
 	_feld(zeile, "Aussehen (von oben)", _stil_auswahl)
 	_farbe_picker = ColorPickerButton.new()
 	_farbe_picker.custom_minimum_size = Vector2(110.0, 34.0)
+	_farbe_picker.tooltip_text = "Farbe der Deko wählen"
+	_farbe_picker.accessibility_name = _farbe_picker.tooltip_text
 	_farbe_picker.edit_alpha = false
 	_farbe_picker.color_changed.connect(_aktualisiere_vorschau.unbind(1))
 	_feld(zeile, "Farbe", _farbe_picker)

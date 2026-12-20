@@ -67,9 +67,10 @@ Hierarchie über Größe **und** Gewicht/Farbe (Primär- vs. Sekundärtext), nic
 - Symbole, Rahmen von Eingabefeldern, Flächen-Abgrenzungen ≥ **3:1**.
 - **Bedeutung nie nur über Farbe** (gut/schlecht-Nachbarn: zusätzlich Text, Symbol oder Abschnittstitel).
 - Prüfen: `python3 .claude/skills/ui-design/scripts/kontrast.py "#vorne" "#hinten" …`
-  Stand Dez. 2026: Akzent `#5e81ac` als Text auf Panel `#1b1c1e` = 4,23:1 (knapp zu wenig für kleinen Text);
-  heller Modus Sekundärtext `#6b7280` auf `#e4e7eb` = 3,90:1. Für kleine Akzent-Texte `akzent().lightened(…)`
-  bzw. im hellen Modus dunklere Töne verwenden.
+- Im Code nicht raten, sondern `GartenTheme.lesbar(farbe, [hintergründe])` nehmen: hellt/dunkelt die Farbe so weit
+  auf, dass sie ≥ 4,5:1 auf allen genannten Flächen hat (ohne Liste: Panel, Karte, Akzent-Fläche).
+  Gefüllte Knöpfe: `flaeche_fuer_text(flaeche, text)`; Text auf Akzent: `akzent_text()`;
+  Sekundärtext: `text_sekundaer()` (schon lesbar). Messen: `GartenTheme.kontrast(a, b)`.
 - Hell **und** dunkel prüfen (ThemeManager hat beide).
 
 ## 6. Layout nach Fenstergröße (Material Window Size Classes)

@@ -79,7 +79,7 @@ func _baue_kopf_breit(beet: Dictionary, canvas: GartenCanvas, ist_rasen: bool, a
 	zurueck.pressed.connect(beet_verlassen.emit)
 	add_child(zurueck)
 	add_child(_beet_info(beet))
-	add_child(_abstaende_knopf(canvas, "Abstandskreise anzeigen", "Abstandskreise aus"))
+	add_child(_abstaende_knopf(canvas, "Abstandskreise ausblenden", "Abstandskreise einblenden"))
 	add_child(_sortieren_knopf(ist_rasen, anzahl, "Rasen automatisch sortieren" if ist_rasen else "Beet automatisch sortieren"))
 	if kann_rueckgaengig:
 		add_child(_rueckgaengig_knopf())
@@ -191,7 +191,7 @@ func _legende(ist_rasen: bool) -> VBoxContainer:
 	if ist_rasen:
 		box.add_child(GartenTheme.mache_hinweis("Gestrichelter Rahmen: Objekt auf dem Rasen, dort nichts pflanzen (Kronen dürfen darüber)", 11))
 	var rot: Label = GartenTheme.mache_hinweis("Rot: zu eng gepflanzt", 11)
-	rot.add_theme_color_override("font_color", GartenTheme.AKZENT_GEFAHR)
+	rot.add_theme_color_override("font_color", GartenTheme.lesbar(GartenTheme.AKZENT_GEFAHR))
 	box.add_child(rot)
 	return box
 

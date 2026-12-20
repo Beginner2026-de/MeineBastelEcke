@@ -148,6 +148,7 @@ func _baue_drehung() -> void:
 	_drehung.value = float(_obj.get("rotation_deg", 0.0))
 	_drehung.suffix = " °"
 	_drehung.custom_minimum_size = Vector2(120.0, 32.0)
+	GartenTheme.style_spin_pfeile(_drehung)
 	_drehung.value_changed.connect(_setze_wert.bind("rotation_deg"))
 	zeile.add_child(_drehung)
 	add_child(zeile)
@@ -176,6 +177,8 @@ func _baue_farbe(ist_beet: bool) -> void:
 	var auswahl: ColorPickerButton = ColorPickerButton.new()
 	auswahl.edit_alpha = false
 	auswahl.custom_minimum_size = Vector2(120.0, 32.0)
+	auswahl.tooltip_text = "Erdfarbe wählen" if ist_beet else "Farbe wählen"
+	auswahl.accessibility_name = auswahl.tooltip_text
 	auswahl.color = _obj.get("farbe", GartenObjektFactory.standard_farbe(String(_obj.get("typ", "")))) as Color
 	auswahl.color_changed.connect(_setze_wert.bind("farbe"))
 	zeile.add_child(auswahl)

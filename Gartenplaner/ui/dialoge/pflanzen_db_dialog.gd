@@ -293,6 +293,8 @@ func _baue_reiter_allgemein() -> ScrollContainer:
 	_feld(zeile, "Art", _art_auswahl)
 	_farbe_picker = ColorPickerButton.new()
 	_farbe_picker.custom_minimum_size = Vector2(120.0, 34.0)
+	_farbe_picker.tooltip_text = "Akzentfarbe der Pflanze wählen"
+	_farbe_picker.accessibility_name = _farbe_picker.tooltip_text
 	_farbe_picker.edit_alpha = false
 	_feld(zeile, "Akzentfarbe", _farbe_picker)
 

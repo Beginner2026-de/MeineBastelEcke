@@ -228,7 +228,7 @@ func _pflanzen_tabelle(zeilen: Array[Dictionary]) -> GridContainer:
 		tabelle.add_child(anbau)
 
 		var anzahl_lbl: Label = _zahl(str(int(z["anzahl_anbau"])))
-		anzahl_lbl.add_theme_color_override("font_color", GartenTheme.akzent())
+		anzahl_lbl.add_theme_color_override("font_color", GartenTheme.lesbar(GartenTheme.akzent()))
 		anzahl_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 		anzahl_lbl.tooltip_text = "%d geplant ÷ %s Keimrate = %.1f → aufgerundet, plus %d Reserve" % [
 			int(z["anzahl"]), e.keimrate_text(), float(int(z["anzahl"])) / maxf(e.keimrate, 0.05), AnbauUebersichtService.reserve(e.keimrate)]

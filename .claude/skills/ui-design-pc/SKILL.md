@@ -154,6 +154,10 @@ Vorhanden im Gartenplaner:
   angezeigten Kürzeln (`shortcut_context = self`, damit das Menü sie nicht selbst auslöst).
 - Esc schließt Pflanzen-Datenbank, Anbau-Übersicht und „Neuer Garten“; Enter legt im „Neuer Garten“ an.
 - Mausrad-Zoom zur Maus, Pan mit Mitte/Rechts, Hover auf Knöpfen, Tooltips mit Kürzeln.
+- `GartenTheme`: Schrift nie unter `MIN_SCHRIFT` (12 px, wird in style_button/input/label/badge geklemmt),
+  Fokus = `fokus_rahmen(radius)` (2-px-Akzentring, nur Tastatur; auf Touch leer), Pfeil-Cursor statt Hand,
+  Chips ≥ 28 px hoch, SpinBox-Pfeile per `style_spin_pfeile(sb)` gut sichtbar.
+- Knöpfe ohne Text (Farbwähler, Listenknöpfe) bekommen `tooltip_text` und `accessibility_name`.
 
 Fehlt noch:
 - Kontextmenü (Rechtsklick) auf Objekten – Rechtsklick verschiebt derzeit die Ansicht

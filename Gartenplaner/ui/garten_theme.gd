@@ -12,6 +12,11 @@ const AKZENT_GEFAHR: Color = Color("#e05252")
 const AKZENT_GEFAHR_HOVER: Color = Color("#ef6767")
 
 
+## Lesbarkeit (Skill ui-design): Text braucht mindestens 4,5:1 Kontrast und 12 px Schrift.
+const MIN_KONTRAST_TEXT: float = 4.5
+const MIN_SCHRIFT: int = 12
+
+
 static func basis_bg() -> Color:
 	return ThemeManager.color_bg_dark
 
@@ -51,9 +56,11 @@ static func text_primaer() -> Color:
 
 
 static func text_sekundaer() -> Color:
+	var farbe: Color = ThemeManager.color_text_secondary
 	if not ist_hell():
-		return ThemeManager.color_text_secondary.lerp(ThemeManager.color_text_primary, 0.25)
-	return ThemeManager.color_text_secondary
+		farbe = farbe.lerp(ThemeManager.color_text_primary, 0.25)
+	# Auch auf Karten (z. B. Listeneinträgen) noch gut lesbar
+	return lesbar(farbe)
 
 
 static func akzent() -> Color:
@@ -69,8 +76,59 @@ static func akzent_dunkel() -> Color:
 	return ThemeManager.color_accent.darkened(0.22)
 
 
+## Textfarbe auf Akzentflächen: dunkel oder hell – je nachdem, was mehr Kontrast hat.
 static func akzent_text() -> Color:
-	return Color("#0f172a") if ThemeManager.color_accent.get_luminance() > 0.42 else Color("#f8fafc")
+	var dunkel: Color = Color("#0f172a")
+	var hell: Color = Color("#f8fafc")
+	return dunkel if kontrast(dunkel, akzent()) >= kontrast(hell, akzent()) else hell
+
+
+# --- Kontrast nach WCAG ---
+
+static func _leuchtdichte(f: Color) -> float:
+	var kanal: Callable = func(v: float) -> float: return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * float(kanal.call(f.r)) + 0.7152 * float(kanal.call(f.g)) + 0.0722 * float(kanal.call(f.b))
+
+
+## Kontrastverhältnis 1 … 21 zwischen zwei (deckenden) Farben.
+static func kontrast(a: Color, b: Color) -> float:
+	var la: float = _leuchtdichte(a)
+	var lb: float = _leuchtdichte(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## Flächen, auf denen Text in den Leisten und Dialogen meist steht.
+static func text_flaechen() -> Array[Color]:
+	var panel: Color = panel_farbe()
+	return [panel, karte_farbe(), panel.blend(Color(akzent(), 0.14))]
+
+
+## Gibt die Farbe zurück – nur so weit aufgehellt bzw. abgedunkelt, dass Text darauf überall lesbar ist.
+## So bleibt der Farbton (z. B. Rosa für Blumen) erkennbar, erfüllt aber 4,5:1.
+static func lesbar(farbe: Color, hintergruende: Array[Color] = [], ziel: float = MIN_KONTRAST_TEXT) -> Color:
+	if hintergruende.is_empty():
+		hintergruende = text_flaechen()
+	var richtung: Color = Color.WHITE if _leuchtdichte(hintergruende[0]) < 0.18 else Color.BLACK
+	for schritt: int in range(21):
+		var versuch: Color = farbe.lerp(richtung, float(schritt) * 0.05)
+		var ok: bool = true
+		for h: Color in hintergruende:
+			if kontrast(versuch, h) < ziel:
+				ok = false
+				break
+		if ok:
+			return Color(versuch, farbe.a)
+	return richtung
+
+
+## Dunkelt bzw. hellt eine Fläche ab, bis der Text darauf 4,5:1 erreicht (für Akzent- und Gefahr-Knöpfe).
+static func flaeche_fuer_text(flaeche: Color, text: Color) -> Color:
+	var heller_text: bool = _leuchtdichte(text) > _leuchtdichte(flaeche)
+	for schritt: int in range(21):
+		var versuch: Color = flaeche.darkened(schritt * 0.03) if heller_text else flaeche.lightened(schritt * 0.03)
+		if kontrast(text, versuch) >= MIN_KONTRAST_TEXT:
+			return versuch
+	return flaeche
 
 
 static func canvas_bg() -> Color:
@@ -136,18 +194,18 @@ static func style_button(
 
 	match typ:
 		"primaer":
-			normal_bg = akz
-			hover_bg = akz_hov
-			press_bg = akz_dk
+			text_col = akzent_text()
+			hover_text_col = text_col
+			press_text_col = text_col
+			normal_bg = flaeche_fuer_text(akz, text_col)
+			hover_bg = flaeche_fuer_text(akz_hov, text_col)
+			press_bg = flaeche_fuer_text(akz_dk, text_col)
 			border_col = akz_dk
 			border_hover = Color(1.0, 1.0, 1.0, 0.35)
-			text_col = akzent_text()
-			hover_text_col = akzent_text()
-			press_text_col = akzent_text()
 		"gefahr":
 			normal_bg = Color(AKZENT_GEFAHR.r, AKZENT_GEFAHR.g, AKZENT_GEFAHR.b, 0.18)
-			hover_bg = AKZENT_GEFAHR
-			press_bg = AKZENT_GEFAHR.darkened(0.18)
+			hover_bg = flaeche_fuer_text(AKZENT_GEFAHR, Color.WHITE)
+			press_bg = flaeche_fuer_text(AKZENT_GEFAHR.darkened(0.18), Color.WHITE)
 			border_col = Color(AKZENT_GEFAHR.r, AKZENT_GEFAHR.g, AKZENT_GEFAHR.b, 0.55)
 			border_hover = AKZENT_GEFAHR_HOVER
 			text_col = Color("#ffdede") if not ist_hell() else Color("#9e1c1c")
@@ -178,26 +236,41 @@ static func style_button(
 	btn.add_theme_stylebox_override("normal", sb_norm)
 	btn.add_theme_stylebox_override("hover", sb_hover)
 	btn.add_theme_stylebox_override("pressed", sb_press)
-	btn.add_theme_stylebox_override("focus", sb_hover)
+	btn.add_theme_stylebox_override("focus", fokus_rahmen(radius))
 	btn.add_theme_stylebox_override("disabled", sb_dis)
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", hover_text_col)
 	btn.add_theme_color_override("font_pressed_color", press_text_col)
 	btn.add_theme_color_override("font_focus_color", text_col)
 	btn.add_theme_color_override("font_disabled_color", text_sekundaer())
-	btn.add_theme_font_size_override("font_size", schrift_groesse)
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
+	# Normaler Pfeil: Die Hand ist am Desktop für Links reserviert (Skill ui-design-pc)
+	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+
+## Tastatur-Fokus: deutlicher Rahmen in Akzentfarbe, der über dem Knopf liegt – anders als Hover.
+## Auf Handy/Tablet unsichtbar (dort gibt es keinen Tastaturfokus, nur Tippen).
+static func fokus_rahmen(radius: int = 7) -> StyleBox:
+	if TouchAnpassung.aktiv:
+		return StyleBoxEmpty.new()
+	var rahmen: StyleBoxFlat = StyleBoxFlat.new()
+	rahmen.draw_center = false
+	rahmen.border_color = akzent()
+	rahmen.set_border_width_all(2)
+	rahmen.set_corner_radius_all(radius + 2)
+	rahmen.set_expand_margin_all(2.0)
+	return rahmen
 
 
 static func style_input(ctrl: Control, pad_x: int = 10, pad_y: int = 6, schrift_groesse: int = 15) -> void:
 	var bg: Color = ThemeManager.color_bg_dark
 	var sb_norm: StyleBoxFlat = box(bg, rand_farbe(), 4, 1, pad_x, pad_y)
-	var sb_focus: StyleBoxFlat = box(bg, akzent(), 4, 1, pad_x, pad_y)
+	var sb_focus: StyleBoxFlat = box(bg, akzent(), 4, 2, pad_x, pad_y)
 	ctrl.add_theme_stylebox_override("normal", sb_norm)
 	ctrl.add_theme_stylebox_override("focus", sb_focus)
 	ctrl.add_theme_color_override("font_color", text_primaer())
 	ctrl.add_theme_color_override("font_placeholder_color", text_sekundaer())
-	ctrl.add_theme_font_size_override("font_size", schrift_groesse)
+	ctrl.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
 
 
 static func style_tabs(
@@ -295,10 +368,11 @@ static func style_tabs(
 		tb.add_theme_font_size_override("font_size", font_groesse)
 
 
+## farbe: eigene Textfarbe (z. B. Akzent oder Art-Farbe) – wird bei Bedarf lesbar gemacht.
 static func style_label(lbl: Label, groesse: int = 14, sekundaer: bool = false, farbe: Color = Color.TRANSPARENT) -> void:
-	lbl.add_theme_font_size_override("font_size", groesse)
+	lbl.add_theme_font_size_override("font_size", maxi(groesse, MIN_SCHRIFT))
 	if farbe.a > 0.0:
-		lbl.add_theme_color_override("font_color", farbe)
+		lbl.add_theme_color_override("font_color", lesbar(farbe))
 	else:
 		lbl.add_theme_color_override("font_color", text_sekundaer() if sekundaer else text_primaer())
 
@@ -312,14 +386,14 @@ static func mache_sektion_titel(text: String) -> Label:
 
 static func mache_badge(text: String, badge_farbe: Color) -> PanelContainer:
 	var pc: PanelContainer = PanelContainer.new()
-	pc.add_theme_stylebox_override(
-		"panel",
-		box(Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.18), Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.48), 99, 1, 9, 3)
-	)
+	var flaeche: Color = Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.18)
+	pc.add_theme_stylebox_override("panel", box(flaeche, Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.48), 99, 1, 9, 3))
 	var lbl: Label = Label.new()
 	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", badge_farbe.lightened(0.28) if not ist_hell() else badge_farbe.darkened(0.25))
+	lbl.add_theme_font_size_override("font_size", MIN_SCHRIFT)
+	# Abzeichen liegen auf Leisten oder Karten – auf beiden lesbar
+	var unter: Array[Color] = [panel_farbe().blend(flaeche), karte_farbe().blend(flaeche)]
+	lbl.add_theme_color_override("font_color", lesbar(badge_farbe.lightened(0.28) if not ist_hell() else badge_farbe.darkened(0.25), unter))
 	pc.add_child(lbl)
 	return pc
 
@@ -356,13 +430,14 @@ static func fenster_groesse(wunsch: Vector2, ctrl: Control) -> Vector2:
 static func mache_checkbox(text: String, schrift_groesse: int = 13) -> CheckBox:
 	var check: CheckBox = CheckBox.new()
 	check.text = text
-	check.add_theme_font_size_override("font_size", schrift_groesse)
+	check.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
 	for farbe_name: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		check.add_theme_color_override(farbe_name, text_primaer())
 	var leer: StyleBoxEmpty = StyleBoxEmpty.new()
 	var hover: StyleBoxFlat = box(Color(akzent(), 0.08), Color.TRANSPARENT, 6, 0, 4, 2)
-	for zustand: String in ["normal", "pressed", "focus"]:
+	for zustand: String in ["normal", "pressed"]:
 		check.add_theme_stylebox_override(zustand, leer)
+	check.add_theme_stylebox_override("focus", fokus_rahmen(6))
 	check.add_theme_stylebox_override("hover", hover)
 	check.add_theme_stylebox_override("hover_pressed", hover)
 	return check
@@ -394,7 +469,17 @@ static func mache_cm_spin(wert: float, min_wert: float, max_wert: float, schritt
 	sb.suffix = " cm"
 	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb.custom_minimum_size = Vector2(0.0, 34.0)
+	style_spin_pfeile(sb)
 	return sb
+
+
+## Pfeile der Zahlenfelder in Textfarbe (die Standard-Pfeile sind im hellen Theme kaum zu sehen).
+static func style_spin_pfeile(sb: SpinBox) -> void:
+	for seite: String in ["up", "down"]:
+		sb.add_theme_color_override(seite + "_icon_modulate", text_sekundaer())
+		sb.add_theme_color_override(seite + "_hover_icon_modulate", akzent())
+		sb.add_theme_color_override(seite + "_pressed_icon_modulate", akzent())
+		sb.add_theme_color_override(seite + "_disabled_icon_modulate", Color(text_sekundaer(), 0.35))
 
 
 static func mache_raster(spalten: int) -> GridContainer:
@@ -485,6 +570,8 @@ static func _mache_punkt(farbe: Color) -> ColorRect:
 ## aktiv = hervorgehoben (z. B. gewähltes Werkzeug).
 static func mache_listen_button(symbol: Control, titel: String, untertitel: String, aktiv: bool) -> Button:
 	var btn: Button = Button.new()
+	# Der sichtbare Text steckt in eigenen Labels – Screenreader bekommen ihn hier
+	btn.accessibility_name = titel if untertitel.is_empty() else "%s, %s" % [titel, untertitel]
 	btn.custom_minimum_size = Vector2(0.0, 38.0 if untertitel.is_empty() else 54.0)
 	style_button(btn, "werkzeug_aktiv" if aktiv else "neutral", 9, 10, 6, 13)
 

@@ -177,7 +177,7 @@ func _nachbar_knopf(nb: Dictionary) -> Button:
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.tooltip_text = String(nb.get("grund", "")) + ("\nHinweis: Sehr geringer Abstand zur Nachbarpflanze." if zu_eng else "")
 	var farbe: Color = GartenTheme.text_sekundaer() if status == MischkulturService.STATUS_NEUTRAL else GartenTheme.status_farbe(status)
-	btn.add_theme_color_override("font_color", farbe.darkened(0.22) if GartenTheme.ist_hell() else farbe.lightened(0.22))
+	btn.add_theme_color_override("font_color", GartenTheme.lesbar(farbe.darkened(0.22) if GartenTheme.ist_hell() else farbe.lightened(0.22), [GartenTheme.karte_farbe()]))
 	btn.pressed.connect(nachbar_gewaehlt.emit.bind(String(nb.get("instanz_id", ""))))
 	return btn
 
