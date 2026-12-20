@@ -31,6 +31,10 @@ var _links: VBoxContainer
 var _rechts: VBoxContainer
 ## Die gerade gezeigte rechte Ansicht – für das Live-Nachführen beim Ziehen.
 var _rechte_ansicht: Control = null
+## Nur Handy/Tablet: Rahmen der rechten Leiste (ein-/ausblendbar), Knopf dafür und was zuletzt gezeigt wurde.
+var _rechts_rahmen: Control = null
+var _details_knopf: Button = null
+var _rechts_schluessel: String = ""
 var _status_lbl: Label
 var _cursor_lbl: Label
 var _toast: PanelContainer
@@ -110,6 +114,8 @@ func _baue_oberflaeche() -> void:
 	_links = _mache_seitenleiste(mitte, 240.0 if TouchAnpassung.aktiv else 262.0)
 	mitte.add_child(_mache_canvas_bereich())
 	_rechts = _mache_seitenleiste(mitte, 300.0 if TouchAnpassung.aktiv else 356.0)
+	_rechts_rahmen = _rechts.get_parent().get_parent() as Control
+	_rechts_schluessel = ""
 
 	spalte.add_child(_mache_statuszeile())
 
@@ -162,7 +168,30 @@ func _mache_canvas_bereich() -> Control:
 	_toast_lbl = GartenTheme.mache_label("", 13, false, GartenTheme.akzent())
 	_toast.add_child(_toast_lbl)
 	oben.add_child(_toast)
+
+	# Handy/Tablet: Die rechte Leiste lässt sich ausblenden, damit mehr Platz zum Zeichnen bleibt
+	if TouchAnpassung.aktiv:
+		_details_knopf = GartenTheme.mache_button("Details", "neutral", 13)
+		_details_knopf.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_details_knopf.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_details_knopf.offset_top = 10.0
+		_details_knopf.offset_right = -10.0
+		_details_knopf.pressed.connect(_schalte_details)
+		bereich.add_child(_details_knopf)
 	return bereich
+
+
+## Rechte Leiste ein- oder ausblenden (nur Handy/Tablet).
+func _schalte_details() -> void:
+	_zeige_details(not _rechts_rahmen.visible)
+
+
+func _zeige_details(an: bool) -> void:
+	if _details_knopf == null:
+		return
+	_rechts_rahmen.visible = an
+	_details_knopf.text = "Details ausblenden" if an else "Details"
+	GartenTheme.style_button(_details_knopf, "werkzeug_aktiv" if an else "neutral", 6, 12, 7, 13)
 
 
 func _mache_statuszeile() -> PanelContainer:
@@ -244,6 +273,13 @@ func _aktualisiere_rechte_leiste() -> void:
 	var beet: Dictionary = _canvas.finde_objekt(_canvas.aktives_beet_id)
 	var auswahl: Dictionary = _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id)
 	var pflanze: Dictionary = GartenCanvas.finde_pflanze_im_beet(beet, _canvas.ausgewaehlte_pflanze_instanz_id)
+
+	# Handy/Tablet: Sobald sich die Auswahl ändert, die Leiste nur zeigen, wenn sie etwas Wichtiges zeigt
+	# (Pflanzen-Steckbrief oder ein gewähltes Objekt). Sonst bleibt sie zu, bis man "Details" antippt.
+	var schluessel: String = "%s|%s|%s" % [beet.get("id", ""), auswahl.get("id", ""), pflanze.get("instanz_id", "")]
+	if _details_knopf != null and schluessel != _rechts_schluessel:
+		_rechts_schluessel = schluessel
+		_zeige_details(not pflanze.is_empty() or (beet.is_empty() and not auswahl.is_empty()))
 
 	if not pflanze.is_empty():
 		_rechte_ansicht = _zeige_steckbrief(beet)

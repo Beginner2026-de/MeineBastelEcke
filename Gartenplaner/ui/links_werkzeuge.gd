@@ -23,6 +23,21 @@ func zeige(plan: GartenPlan, canvas: GartenCanvas, datenbank: PflanzenDatenbank)
 	GartenTheme.leere(self)
 	add_theme_constant_override("separation", 8)
 
+	if TouchAnpassung.aktiv:
+		_baue_werkzeuge_kompakt(canvas)
+	else:
+		_baue_werkzeuge_breit(canvas)
+
+	_baue_deko(canvas, datenbank)
+
+	add_child(HSeparator.new())
+	add_child(GartenTheme.mache_sektion_titel("Elemente (%d)" % plan.objekte.size()))
+	# Oberstes Element (zuletzt gezeichnet) zuerst
+	for i: int in range(plan.objekte.size() - 1, -1, -1):
+		add_child(_element_zeile(plan.objekte[i], canvas.ausgewaehltes_objekt_id))
+
+
+func _baue_werkzeuge_breit(canvas: GartenCanvas) -> void:
 	add_child(GartenTheme.mache_sektion_titel("Werkzeug"))
 	add_child(_werkzeug_knopf(GartenObjektFactory.WERKZEUG_AUSWAHL, "Auswählen & Verschieben", canvas))
 
@@ -37,13 +52,31 @@ func zeige(plan: GartenPlan, canvas: GartenCanvas, datenbank: PflanzenDatenbank)
 	add_child(_werkzeug_knopf(GartenObjektFactory.TYP_STEINPLATTE, "Steinplatte", canvas))
 	add_child(_werkzeug_knopf(GartenObjektFactory.TYP_STEIN, "Stein", canvas))
 
-	_baue_deko(canvas, datenbank)
 
-	add_child(HSeparator.new())
-	add_child(GartenTheme.mache_sektion_titel("Elemente (%d)" % plan.objekte.size()))
-	# Oberstes Element (zuletzt gezeichnet) zuerst
-	for i: int in range(plan.objekte.size() - 1, -1, -1):
-		add_child(_element_zeile(plan.objekte[i], canvas.ausgewaehltes_objekt_id))
+## Auf Handy/Tablet: dieselben Werkzeuge als Raster mit zwei Spalten und kurzen Namen.
+func _baue_werkzeuge_kompakt(canvas: GartenCanvas) -> void:
+	add_child(GartenTheme.mache_sektion_titel("Werkzeuge"))
+	add_child(_werkzeug_knopf(GartenObjektFactory.WERKZEUG_AUSWAHL, "Auswählen & Verschieben", canvas))
+	var raster: GridContainer = GridContainer.new()
+	raster.columns = 2
+	raster.add_theme_constant_override("h_separation", 6)
+	raster.add_theme_constant_override("v_separation", 6)
+	add_child(raster)
+	var eintraege: Array[Array] = [
+		[GartenObjektFactory.TYP_PFLANZBEET, "Beet", "Pflanzbeet / Hochbeet"],
+		[GartenObjektFactory.TYP_GRUENFLAECHE, "Rasen", "Grünfläche / Rasen"],
+		[GartenObjektFactory.TYP_HUETTE, "Hütte", "Hütte / Gebäude"],
+		[GartenObjektFactory.TYP_TERRASSE, "Terrasse", "Terrasse"],
+		[GartenObjektFactory.TYP_MAUER, "Mauer", "Mauer"],
+		[GartenObjektFactory.TYP_STEINPLATTE, "Platte", "Steinplatte"],
+		[GartenObjektFactory.TYP_STEIN, "Stein", "Stein"],
+	]
+	for e: Array in eintraege:
+		var btn: Button = _werkzeug_knopf(String(e[0]), String(e[1]), canvas)
+		btn.tooltip_text = String(e[2])
+		btn.clip_text = true
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		raster.add_child(btn)
 
 
 func _werkzeug_knopf(werkzeug: String, text: String, canvas: GartenCanvas) -> Button:
