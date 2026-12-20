@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://uklmnleqqrnp" path="res://Sinus-Simulation2/grapfedit/button.gd" id="5_757h7"]
 
 [node name="SinusSimulation2" type="Control" unique_id=303640558]
+auto_translate_mode = 2
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

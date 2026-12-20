@@ -16,6 +16,8 @@ Der Nutzer spricht Deutsch und programmiert als Hobby: Bezeichner, Kommentare, U
 - Typisierte Arrays: `var ids: Array[String] = []`. Einem typisierten Array-Feld nie ein untypisiertes
   Array zuweisen, sondern `assign()` (Godot wirft sonst zur Laufzeit einen Fehler).
 - `class_name` für jede wiederverwendbare Klasse; Doc-Kommentare mit `##` direkt über Klasse/Funktion.
+- Sichtbare Texte sind übersetzbar (Skill `lokalisierung`): fester deutscher Text als Schlüssel in
+  `locale/texte.csv`, zusammengesetzte Texte mit `tr("… {name} …").format({...})`, nie aus Bruchstücken.
 - Namen deutsch, Umlaute in Bezeichnern umschreiben (`groesse`, `pruefe`, `loeschen`); in Texten echte Umlaute.
 - Private Member mit `_` (`_plan`, `_baue_ui()`), Signale im Partizip/Präsens (`geometrie_geaendert`, `pflanze_platziert`).
 - Mehrzeilige Ausdrücke mit `+`/`or` außerhalb von Klammern brauchen ein `\` am Zeilenende.

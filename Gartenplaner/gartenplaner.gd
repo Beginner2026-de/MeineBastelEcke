@@ -60,6 +60,9 @@ enum Kontext { BEPFLANZEN, DUPLIZIEREN, NACH_VORN, NACH_HINTEN, LOESCHEN, EINPAS
 
 
 func _ready() -> void:
+	# Noch nicht übersetzt: ganz auf Deutsch lassen, statt einzelne gleichlautende Wörter
+	# (z. B. "Speichern") aus locale/texte.csv zu übernehmen. Entfernen, sobald die Texte in der CSV stehen.
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_datenbank = GartenDatenbankService.lade_datenbank()
 	_plan = GartenObjektFactory.erstelle_beispiel_plan()

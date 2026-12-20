@@ -19,6 +19,8 @@ var _android_edit: LineEdit
 var _url_box: VBoxContainer
 var _url_edit: LineEdit
 var _meldung_lbl: Label
+var _version_lbl: Label
+var _url_hinweis: Label
 
 
 func _ready() -> void:
@@ -27,7 +29,23 @@ func _ready() -> void:
 	_baue()
 	_zeige_werte()
 	_zeige_status()
+	_zeige_zusammengesetzte_texte()
 	UpdateManager.status_geaendert.connect(_zeige_status)
+
+
+## Texte, die aus mehreren Teilen bestehen, übersetzt Godot nicht selbst – bei Sprachwechsel neu setzen.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _version_lbl != null:
+		_zeige_status()
+		_zeige_zusammengesetzte_texte()
+
+
+func _zeige_zusammengesetzte_texte() -> void:
+	_version_lbl.text = tr("Installierte Version: {version}").format({"version": UpdateManager.installierte_version()})
+	_url_hinweis.text = tr("Muss mit https:// beginnen. Inhalt der Datei:") + "\n" \
+		+ "{ \"version\": \"1.2.3\", \"seite\": \"https://…\",\n" \
+		+ "  \"downloads\": { \"windows\": \"https://….exe\", \"linux\": \"https://….zip\" } }\n" \
+		+ tr("Jedes GitHub-Release enthält diese Datei schon – sie kann einfach mit umziehen.")
 
 
 # =====================================================================
@@ -45,7 +63,7 @@ func _baue() -> void:
 
 	# --- Status ---
 	_ueberschrift(spalte, "Status")
-	_label(spalte, "Installierte Version: " + UpdateManager.installierte_version())
+	_version_lbl = _label(spalte, "")
 	_status_lbl = _label(spalte, "")
 	var knoepfe: HBoxContainer = _zeile(spalte)
 	_pruefen_btn = _knopf(knoepfe, "Jetzt prüfen", UpdateManager.pruefe)
@@ -83,10 +101,9 @@ func _baue() -> void:
 	_url_box = VBoxContainer.new()
 	spalte.add_child(_url_box)
 	_url_edit = _feld(_url_box, "Adresse der version.json", "https://example.com/version.json")
-	_hinweis(_url_box, "Muss mit https:// beginnen. Inhalt der Datei:\n" \
-		+ "{ \"version\": \"1.2.3\", \"seite\": \"https://…\",\n" \
-		+ "  \"downloads\": { \"windows\": \"https://….exe\", \"linux\": \"https://….zip\" } }\n" \
-		+ "Jedes GitHub-Release enthält diese Datei schon – sie kann einfach mit umziehen.")
+	_url_hinweis = _label(_url_box, "")
+	_url_hinweis.add_theme_font_size_override("font_size", 15)
+	_url_hinweis.modulate.a = 0.65
 
 	# --- Speichern ---
 	spalte.add_child(HSeparator.new())
@@ -213,7 +230,7 @@ func _standard() -> void:
 
 
 func _melde_ergebnis(fehler: Error, erfolg_text: String) -> void:
-	_melde(erfolg_text if fehler == OK else "Speichern fehlgeschlagen (%s)" % error_string(fehler))
+	_melde(erfolg_text if fehler == OK else tr("Speichern fehlgeschlagen ({fehler})").format({"fehler": error_string(fehler)}))
 
 
 func _melde(text: String) -> void:

@@ -52,7 +52,8 @@ func _baue_update_hinweis(version: String) -> Control:
 	rahmen.add_child(zeile)
 
 	var text: Label = Label.new()
-	text.text = "Neue Version %s ist verfügbar  (installiert: %s)" % [version, UpdateManager.installierte_version()]
+	text.text = tr("Neue Version {version} ist verfügbar  (installiert: {installiert})").format(
+		{"version": version, "installiert": UpdateManager.installierte_version()})
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.add_theme_font_size_override("font_size", ThemeManager.font_size_base)

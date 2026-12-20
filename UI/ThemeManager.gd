@@ -178,6 +178,12 @@ func apply_colors_to_theme(color_bg_dark: Color,
 	tab_unsel.bg_color = color_bg_dark
 	tab_unsel.set_corner_radius_all(4)
 
+	# Innenabstand, damit die Reiter nicht aneinanderkleben (wichtig bei längeren Übersetzungen)
+	for reiter: StyleBoxFlat in [tab_sel, tab_unsel]:
+		reiter.content_margin_left = 14.0
+		reiter.content_margin_right = 14.0
+		reiter.content_margin_top = 6.0
+		reiter.content_margin_bottom = 6.0
 	my_theme.set_stylebox("tab_selected", "TabContainer", tab_sel)
 	my_theme.set_stylebox("tab_unselected", "TabContainer", tab_unsel)
 	my_theme.set_stylebox("panel", "TabContainer", panel_bg)
@@ -222,4 +228,6 @@ func _ready() -> void:
 	TouchAnpassung.einrichten(get_tree())
 	# Am PC: Fenster neu anordnen statt verkleinern, Mindestgröße, Größe/Position merken
 	FensterAnpassung.einrichten(get_tree())
+	# Gewählte Sprache (oder Systemsprache) und die Übersetzungen laden
+	Sprache.einrichten()
 	GetColorForThemesByIndex(0)

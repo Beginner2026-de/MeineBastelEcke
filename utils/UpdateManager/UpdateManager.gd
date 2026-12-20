@@ -307,14 +307,14 @@ func _fertig(neuer_status: Status, text: String = "") -> void:
 func status_text() -> String:
 	match status:
 		Status.PRUEFT:
-			return "Suche nach Updates …"
+			return tr("Suche nach Updates …")
 		Status.AKTUELL:
-			return "Du hast die neueste Version."
+			return tr("Du hast die neueste Version.")
 		Status.UPDATE_VERFUEGBAR:
-			return "Neue Version %s ist verfügbar." % String(neueste.get("version", "?"))
+			return tr("Neue Version {version} ist verfügbar.").format({"version": String(neueste.get("version", "?"))})
 		Status.FEHLER:
-			return "Prüfung fehlgeschlagen: " + fehler_text
-	return "Noch nicht geprüft."
+			return tr("Prüfung fehlgeschlagen: {fehler}").format({"fehler": fehler_text})
+	return tr("Noch nicht geprüft.")
 
 
 ## Soll das Hauptmenü den Hinweis zeigen? (nicht, wenn der Nutzer diese Version übersprungen hat)
