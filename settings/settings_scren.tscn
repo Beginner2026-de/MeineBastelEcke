@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://df0nvjdqecv0p" path="res://settings/settings_scren.gd" id="1_5w5f0"]
 [ext_resource type="Script" uid="uid://b8iw2i1k7gsd" path="res://settings/option_button_theme.gd" id="2_ii845"]
 [ext_resource type="Script" uid="uid://db32w0a5ld2mh" path="res://settings/update_einstellungen.gd" id="3_upd"]
-[ext_resource type="Script" uid="uid://dih7h33nqp3sq" path="res://settings/option_button_sprache.gd" id="4_spr"]
 
 [node name="Settings-scren" type="Control" unique_id=990046942]
 layout_mode = 3
@@ -54,10 +53,9 @@ theme_override_constants/margin_bottom = 20
 [node name="TabContainer" type="TabContainer" parent="VBoxContainer/MarginContainer" unique_id=921897828]
 layout_mode = 2
 tab_alignment = 1
-current_tab = 1
+current_tab = 0
 
 [node name="Grafik" type="TabBar" parent="VBoxContainer/MarginContainer/TabContainer" unique_id=1721898410]
-visible = false
 layout_mode = 2
 metadata/_tab_index = 0
 
@@ -96,7 +94,7 @@ popup/item_0/text = "1920x1080"
 popup/item_0/id = 0
 popup/item_1/text = "1280x720"
 popup/item_1/id = 1
-popup/item_2/text = "1024x640"
+popup/item_2/text = "900x500"
 popup/item_2/id = 2
 
 [node name="Vollbild" type="CheckButton" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox" unique_id=1925743265]
@@ -104,51 +102,29 @@ layout_mode = 2
 text = "Vollbild"
 
 [node name="Aussehen" type="TabBar" parent="VBoxContainer/MarginContainer/TabContainer" unique_id=733521567]
+visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen" unique_id=1393542097]
+[node name="VBoxContainer" type="VBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen" unique_id=1785758965]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -82.5
-offset_top = -29.0
-offset_right = 82.5
-offset_bottom = 29.0
+offset_left = -44.0
+offset_top = -179.41199
+offset_right = 44.0
+offset_bottom = 179.41199
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBoxContainer2" type="VBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer" unique_id=1092240840]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2" unique_id=1425650072]
-layout_mode = 2
-text = "Sprache"
-
-[node name="OptionButton_sprache" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2" unique_id=772500199]
-layout_mode = 2
-tooltip_text = "Sprache der Oberfläche"
-selected = 0
-item_count = 3
-popup/item_0/text = "Automatisch (System)"
-popup/item_0/id = 0
-popup/item_1/text = "Deutsch"
-popup/item_1/id = 1
-popup/item_2/text = "English"
-popup/item_2/id = 2
-script = ExtResource("4_spr")
-
-[node name="VBoxContainer" type="VBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer" unique_id=1785758965]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer" unique_id=1935640970]
+[node name="Label" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer" unique_id=1935640970]
 layout_mode = 2
 text = "Theme"
 
-[node name="OptionButton_theme" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer" unique_id=506104702]
+[node name="OptionButton_theme" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer" unique_id=506104702]
 layout_mode = 2
 selected = 0
 item_count = 4
@@ -171,5 +147,4 @@ metadata/_tab_index = 2
 [connection signal="pressed" from="VBoxContainer/setting-label/scen-exit-Button" to="." method="_on_scenexit_button_pressed"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box/HBoxContainer/Auflösung-aussuchen" to="." method="_on_auflösungaussuchen_item_selected"]
 [connection signal="pressed" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/Vollbild" to="." method="_on_vollbild_pressed"]
-[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2/OptionButton_sprache" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2/OptionButton_sprache" method="_on_item_selected"]
-[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer/OptionButton_theme" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer/OptionButton_theme" method="_on_item_selected"]
+[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_theme" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_theme" method="_on_item_selected"]
