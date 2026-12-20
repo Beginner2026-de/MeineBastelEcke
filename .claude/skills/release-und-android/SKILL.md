@@ -1,0 +1,63 @@
+---
+name: release-und-android
+description: Versionen, GitHub-Release-Workflow, Export-Vorlagen (Windows, Linux x86_64/arm64, Android), eigene App per Feature-Tag, Updater-Dateinamen und Android-Signierung in MeineBastelEcke. Laden bei Fragen zu Builds, CI-Fehlern im Workflow "Release bauen", export_presets.cfg, Versionsnummern, APK/Keystore, Updates oder wenn eine App als eigenes Programm gebaut werden soll.
+---
+
+# Release & Android
+
+## Ablauf eines Releases
+
+1. Version in `project.godot` erhöhen: `config/version="X.Y.Z"` (Editor: Projekteinstellungen → Application → Config).
+2. Committen und auf `master` pushen. Der Nutzer committet und pusht **selbst** bzw. nur auf ausdrückliche Bitte.
+3. `.github/workflows/release.yml` baut nur, wenn es das Release `vX.Y.Z` noch nicht gibt; `-beta` o. Ä. = Vorabversion.
+   Die Commit-Nachricht wird zur Release-Beschreibung. Manuell: Actions → „Release bauen“ → Run workflow.
+
+Godot-Version im Workflow: `env.GODOT_VERSION` (aktuell 4.7.2), Godot + Vorlagen werden gecacht.
+
+## Export-Vorlagen dynamisch
+
+`.github/scripts/alle_exporte.py` liest `export_presets.cfg` und baut **jede** Vorlage für Windows, Linux
+und (mit Schlüssel) Android – Namen der Vorlagen sind egal, neue brauchen keine Workflow-Änderung.
+- Dateinamen: `<App>-v<Version>-<system>-<arch>.<ext>`; App = `config/name` bzw. bei eigenem Feature
+  `config/name.<feature>` oder das Feature selbst (z. B. `gartenplaner-v0.0.7-android.apk`).
+- Vor jedem Export schreibt das Skript `application/config/update_datei` (Muster wie
+  `gartenplaner-v*-linux-arm64.*`) in `project.godot`; der `UpdateManager` sucht damit nur seine eigene Datei.
+- Android: Versionsname = Version, Versionscode = `1.2.3 → 10203`.
+- `NUR_ANZEIGEN=1 VERSION=0.0.0 python3 .github/scripts/alle_exporte.py` zeigt nur, was gebaut würde.
+- `*.idsig` (APK-Signatur v4 für `adb install --incremental`) wird vor dem Hochladen gelöscht.
+
+## Eine App als eigenes Programm
+
+Über einen **Feature-Tag** in der Export-Vorlage (`custom_features="gartenplaner"`):
+- `project.godot`: `run/main_scene.gartenplaner=...`, `config/name.gartenplaner=...` usw. (Overrides mit `.<feature>`).
+- Im Code `OS.has_feature("gartenplaner")` (siehe `GartenKopfleiste.ist_eigene_app()`): „✕ Beenden“
+  statt „← Menü“, `get_tree().quit()` statt Hauptmenü.
+- Für jede Plattform eine eigene Vorlage mit demselben Feature anlegen (z. B. „Linux arm64 (gartenplaner)“).
+
+## Linux arm64
+
+Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpacken, `chmod +x`, starten.
+Auf x86-Rechnern läuft die arm64-Datei nicht (qemu-Fehler sind normal). Ältere Geräte ohne Vulkan
+brauchen ggf. den Renderer `gl_compatibility` (Projekt-Override nur für diese Vorlage).
+
+## Android-Signierung
+
+Secrets (Repository secrets, nicht Environment): `ANDROID_KEYSTORE_BASE64` (`base64 -w0 datei.keystore`),
+`ANDROID_KEYSTORE_ALIAS` (bisher `meinebastelecke`), `ANDROID_KEYSTORE_PASSWORD`.
+- Der Keystore gehört **nie** ins Repo; ohne genau diese Datei lassen sich keine Updates der App signieren.
+- Der Schritt „Android einrichten“ prüft vor dem Export mit `keytool`, ob Passwort und Alias passen, und
+  meldet genau, welches Secret falsch ist (Werte werden nie ausgegeben). Häufigster Fehler: Leerzeichen
+  oder Zeilenumbruch am Ende eines Secrets → Wert neu eintippen.
+- Godot nimmt dasselbe Passwort für Keystore und Schlüssel (PKCS12-Standard von keytool).
+- Lokal prüfen: `keytool -list -keystore <datei> -alias meinebastelecke` (fragt nach dem Passwort).
+- Godot liest `GODOT_ANDROID_KEYSTORE_RELEASE_PATH/_USER/_PASSWORD` selbst; der Debug-Schlüssel wird im
+  Workflow nur erzeugt, weil Godot ihn prüft.
+
+## Handy-Bedienung
+
+Auf Android aktiviert `TouchAnpassung` automatisch die vergrößerte Oberfläche (siehe Skill `godot-gdscript`).
+Neue UI immer auch im Handy-Format prüfen (siehe Skill `godot-testen`, Abschnitt Screenshots).
+
+## Sicherheit
+
+Keine Secrets, Passwörter oder die E-Mail-Adresse des Nutzers in Code, Logs, Commits oder an externe Dienste.
