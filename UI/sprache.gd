@@ -9,7 +9,8 @@ extends RefCounted
 ##   - Label, Button, Tabs, Menüeinträge und Platzhalter übersetzen sich selbst, wenn ihr Text ein Schlüssel ist.
 ##   - Zusammengesetzte Texte im Code: tr("Neue Version {version} ist verfügbar.").format({"version": v})
 ##   - Gewählte Sprache steht in user://einstellungen.cfg; "" = automatisch (Systemsprache).
-## Neue Sprache: Spalte in der CSV ergänzen, Eintrag in SPRACHEN und Datei in UEBERSETZUNGEN.
+## Neue Sprache: Spalte in der CSV ergänzen, Eintrag in SPRACHEN und Datei in UEBERSETZUNGEN,
+## Eintrag in der Sprachauswahl der Einstellungen (settings_scren.tscn, OptionButton_sprache).
 
 const DATEI: String = "user://einstellungen.cfg"
 const AUTOMATISCH: String = ""

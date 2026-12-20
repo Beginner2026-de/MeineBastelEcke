@@ -16,7 +16,7 @@ Quellen: Godot-Doku „Internationalizing games“, „Localization using spread
 | Import | `locale/texte.de.translation`, `…en.translation` | erzeugt der Godot-Editor beim Import der CSV – nicht von Hand bearbeiten |
 | Sprache | `UI/sprache.gd` (`class_name Sprache`) | lädt die Übersetzungen, liest/speichert die Wahl, `TranslationServer.set_locale()` |
 | Start | `ThemeManager._ready()` → `Sprache.einrichten()` | |
-| Auswahl | `settings/settings_scren.gd` `_baue_sprach_auswahl()` | Reiter „Aussehen & Sprache“: Automatisch / Deutsch / English |
+| Auswahl | `settings/settings_scren.tscn`, Knoten `OptionButton_sprache` + `settings/option_button_sprache.gd` | Einträge stehen in der Szene (ID 0 = Automatisch, ID n = `Sprache.SPRACHEN[n-1]`); das Skript wählt nur den aktuellen Eintrag aus und meldet die Wahl an `Sprache` |
 | Gespeichert | `user://einstellungen.cfg`, `[sprache] code=""` | `""` = automatisch (Systemsprache) |
 
 - Übersetzt sind: Hauptmenü, Einstellungen (alle Reiter), Update-Hinweis, `UpdateManager.status_text()`.
@@ -65,7 +65,9 @@ Quellen: Godot-Doku „Internationalizing games“, „Localization using spread
    nicht Excel – das speichert ANSI). Felder mit Komma, Zeilenumbruch oder `"` in Anführungszeichen,
    `"` darin verdoppeln.
 2. Im Godot-Editor importieren (passiert beim Wechsel ins Editorfenster) → `texte.fr.translation`.
-3. `Sprache.SPRACHEN` um `["fr", "Français"]` und `Sprache.UEBERSETZUNGEN` um den Pfad ergänzen.
+3. `Sprache.SPRACHEN` um `["fr", "Français"]` und `Sprache.UEBERSETZUNGEN` um den Pfad ergänzen, in
+   `settings_scren.tscn` beim `OptionButton_sprache` einen Eintrag „Français“ mit der nächsten ID anhängen
+   (im Editor: Inspector > Items). Reihenfolge der IDs = Reihenfolge in `SPRACHEN`.
 4. Prüfen (Abschnitt 5). Bei Schriften außerhalb Latein: Punkt 9 oben.
 
 ## 4. CSV-Format (Godot ≥ 4.6)

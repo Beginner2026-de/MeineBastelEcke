@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://df0nvjdqecv0p" path="res://settings/settings_scren.gd" id="1_5w5f0"]
 [ext_resource type="Script" uid="uid://b8iw2i1k7gsd" path="res://settings/option_button_theme.gd" id="2_ii845"]
 [ext_resource type="Script" uid="uid://db32w0a5ld2mh" path="res://settings/update_einstellungen.gd" id="3_upd"]
+[ext_resource type="Script" uid="uid://dih7h33nqp3sq" path="res://settings/option_button_sprache.gd" id="4_spr"]
 
 [node name="Settings-scren" type="Control" unique_id=990046942]
 layout_mode = 3
@@ -127,13 +128,18 @@ layout_mode = 2
 layout_mode = 2
 text = "Sprache"
 
-[node name="OptionButton" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2" unique_id=772500199]
+[node name="OptionButton_sprache" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2" unique_id=772500199]
 layout_mode = 2
-item_count = 2
-popup/item_0/text = "Deutsch"
+tooltip_text = "Sprache der Oberfläche"
+selected = 0
+item_count = 3
+popup/item_0/text = "Automatisch (System)"
 popup/item_0/id = 0
-popup/item_1/text = "Englisch"
+popup/item_1/text = "Deutsch"
 popup/item_1/id = 1
+popup/item_2/text = "English"
+popup/item_2/id = 2
+script = ExtResource("4_spr")
 
 [node name="VBoxContainer" type="VBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer" unique_id=1785758965]
 layout_mode = 2
@@ -165,4 +171,5 @@ metadata/_tab_index = 2
 [connection signal="pressed" from="VBoxContainer/setting-label/scen-exit-Button" to="." method="_on_scenexit_button_pressed"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box/HBoxContainer/Auflösung-aussuchen" to="." method="_on_auflösungaussuchen_item_selected"]
 [connection signal="pressed" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/Vollbild" to="." method="_on_vollbild_pressed"]
+[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2/OptionButton_sprache" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer2/OptionButton_sprache" method="_on_item_selected"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer/OptionButton_theme" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/HBoxContainer/VBoxContainer/OptionButton_theme" method="_on_item_selected"]
