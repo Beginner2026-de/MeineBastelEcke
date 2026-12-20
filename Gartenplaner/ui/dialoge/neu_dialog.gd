@@ -67,6 +67,19 @@ func _ready() -> void:
 	_name_feld.select_all()
 
 
+## Esc = Abbrechen, Enter = Fläche anlegen (auch wenn gerade eine Zahl eingegeben wird).
+func _input(event: InputEvent) -> void:
+	var taste: InputEventKey = event as InputEventKey
+	if taste == null or not taste.pressed or taste.echo:
+		return
+	if taste.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		queue_free()
+	elif taste.keycode == KEY_ENTER or taste.keycode == KEY_KP_ENTER:
+		get_viewport().set_input_as_handled()
+		_on_bestaetigen()
+
+
 func _on_bestaetigen() -> void:
 	var plan_name: String = _name_feld.text.strip_edges()
 	if plan_name.length() < 2:

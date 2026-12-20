@@ -14,11 +14,15 @@ extends Control
 ##   3. Der Canvas meldet zustand_geaendert  ->  _aktualisiere_leisten() baut die Leisten neu.
 ##
 ## Speichern & Laden: SaveManager + gemeinsame Popups (POPUP_ZUM_SPEICHERN / POPUP_ZUM_LADEN).
+## Rückgängig: GartenVerlauf merkt sich nach jeder Änderung den Stand (_merke_jetzt / _merke_spaeter).
+## Tastenkürzel (Strg+S, Strg+Z …) stehen in _unhandled_key_input.
 ## Meldungen ins Log: Loggie.
 
 const HAUPTMENUE_SZENE: String = "res://Hauptmenü/hauptmenü.tscn"
 const SPEICHER_APP: String = "garten"
 const TOAST_DAUER: float = 3.2
+## Eingaben in den Leisten (Tippen, SpinBox) werden erst nach dieser Pause zu einem Rückgängig-Schritt.
+const MERK_PAUSE: float = 0.6
 
 # Daten
 var _plan: GartenPlan
@@ -47,12 +51,16 @@ var _start_popup: POPUP_ZUM_LADEN = null
 var _speicher_datei: String = ""
 ## Positionen vor dem letzten automatischen Sortieren: {"beet_id": String, "positionen": {instanz_id: Vector2}}
 var _sortier_backup: Dictionary = {}
+var _verlauf: GartenVerlauf = GartenVerlauf.new()
+## > 0: so viele Sekunden noch, bis der Stand für Rückgängig gemerkt wird
+var _merk_rest: float = 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_datenbank = GartenDatenbankService.lade_datenbank()
 	_plan = GartenObjektFactory.erstelle_beispiel_plan()
+	_verlauf.zuruecksetzen(_plan)
 	_baue_oberflaeche()
 	ThemeManager.theme_changed.connect(_on_theme_gewechselt)
 	DateiBus.speicherstand_laden_gedrückt.connect(_on_speicherstand_laden)
@@ -75,6 +83,14 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _merk_rest > 0.0:
+		_merk_rest -= delta
+		# Während noch gezogen wird, ist die Änderung nicht fertig
+		if _merk_rest <= 0.0:
+			if _canvas.zieht_gerade():
+				_merk_rest = MERK_PAUSE
+			else:
+				_merke_jetzt()
 	if _toast_rest <= 0.0:
 		return
 	_toast_rest -= delta
@@ -121,6 +137,7 @@ func _baue_oberflaeche() -> void:
 
 	_verbinde_signale()
 	_kopfleiste.zeige_plan(_plan)
+	_kopfleiste.zeige_verlauf(_verlauf.kann_rueckgaengig(), _verlauf.kann_wiederholen())
 	_aktualisiere_leisten()
 	# Erst nach dem ersten Layout kennt der Canvas seine Größe
 	_canvas.ansicht_einpassen.call_deferred(false)
@@ -225,6 +242,9 @@ func _verbinde_signale() -> void:
 	_kopfleiste.neu_gedrueckt.connect(_oeffne_neu_dialog)
 	_kopfleiste.laden_gedrueckt.connect(_oeffne_laden)
 	_kopfleiste.speichern_gedrueckt.connect(_oeffne_speichern)
+	_kopfleiste.speichern_unter_gedrueckt.connect(_oeffne_speichern_unter)
+	_kopfleiste.rueckgaengig_gedrueckt.connect(_rueckgaengig)
+	_kopfleiste.wiederholen_gedrueckt.connect(_wiederholen)
 
 	_canvas.zustand_geaendert.connect(_aktualisiere_leisten)
 	_canvas.geometrie_geaendert.connect(_on_geometrie_geaendert)
@@ -323,6 +343,7 @@ func _zeige_steckbrief(beet: Dictionary) -> Control:
 	ansicht.pflanze_setzen.connect(_waehle_pflanzen_werkzeug)
 	ansicht.in_datenbank_bearbeiten.connect(_oeffne_datenbank)
 	ansicht.position_geaendert.connect(_canvas.queue_redraw)
+	ansicht.position_geaendert.connect(_merke_spaeter)
 	ansicht.entfernen_gedrueckt.connect(_entferne_pflanze.bind(beet_id, inst_id))
 	return ansicht
 
@@ -358,6 +379,7 @@ func _aktualisiere_statuszeile() -> void:
 
 func _on_geometrie_geaendert(fertig: bool) -> void:
 	if fertig:
+		_merke_jetzt()
 		_aktualisiere_leisten()
 	elif _rechte_ansicht is ObjektInspector:
 		(_rechte_ansicht as ObjektInspector).synchronisiere()
@@ -367,11 +389,13 @@ func _on_geometrie_geaendert(fertig: bool) -> void:
 
 func _on_objekt_bearbeitet() -> void:
 	_canvas.queue_redraw()
+	_merke_spaeter()
 	_aktualisiere_linke_leiste()
 
 
 func _on_plan_geaendert(einpassen: bool) -> void:
 	_kopfleiste.zeige_plan(_plan)
+	_merke_spaeter()
 	_canvas.queue_redraw()
 	if einpassen:
 		_canvas.ansicht_einpassen(true)
@@ -456,12 +480,14 @@ func _fuege_objekt_hinzu(obj: Dictionary) -> void:
 	_zeige_toast("%s hinzugefügt (%d × %d cm)" % [String(obj.get("name", "Objekt")), int(roundf(gr.x)), int(roundf(gr.y))])
 	_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
 	_canvas.waehle_objekt(String(obj.get("id", "")))
+	_merke_jetzt()
 
 
 func _dupliziere_objekt(objekt_id: String) -> void:
 	var kopie: Dictionary = GartenObjektFactory.kopiere_objekt(_canvas.finde_objekt(objekt_id))
 	_plan.objekte.append(kopie)
 	_canvas.waehle_objekt(String(kopie["id"]))
+	_merke_jetzt()
 
 
 func _loesche_objekt(objekt_id: String) -> void:
@@ -472,6 +498,8 @@ func _loesche_objekt(objekt_id: String) -> void:
 	if _canvas.aktives_beet_id == objekt_id:
 		_canvas.verlasse_beet_modus(true)
 	_canvas.waehle_objekt("")
+	_merke_jetzt()
+	_zeige_toast("Gelöscht  ·  Strg+Z oder Rückgängig holt es zurück" if not TouchAnpassung.aktiv else "Gelöscht  ·  Rückgängig-Pfeil oben holt es zurück")
 
 
 ## Entf/Rücktaste: im Beet die Pflanze, sonst das Objekt löschen.
@@ -492,6 +520,7 @@ func _verschiebe_ebene(objekt_id: String, richtung: int) -> void:
 	var obj: Dictionary = _plan.objekte[index]
 	_plan.objekte.remove_at(index)
 	_plan.objekte.insert(ziel, obj)
+	_merke_jetzt()
 	_canvas.queue_redraw()
 	_aktualisiere_linke_leiste()
 
@@ -506,6 +535,7 @@ func _setze_pflanze(beet_id: String, pflanze_id: String, lokal_pos: Vector2) -> 
 	if eintrag != null:
 		_zeige_toast("%s gepflanzt!" % eintrag.pflanzen_name)
 	_canvas.waehle_pflanze(inst_id)
+	_merke_jetzt()
 
 
 func _entferne_pflanze(beet_id: String, instanz_id: String) -> void:
@@ -513,6 +543,7 @@ func _entferne_pflanze(beet_id: String, instanz_id: String) -> void:
 	var liste: Array = beet.get("pflanzen", [])
 	liste.erase(GartenCanvas.finde_pflanze_im_beet(beet, instanz_id))
 	_canvas.waehle_pflanze("")
+	_merke_jetzt()
 
 
 ## Ordnet die Pflanzen des offenen Beets mit BeetSortierer neu an.
@@ -547,6 +578,7 @@ func _sortiere_beet() -> void:
 		text += "  ·  %d ungünstige ließen sich nicht trennen" % int(ergebnis["schlechte_paare"])
 	Loggie.info(text)
 	_zeige_toast(text)
+	_merke_jetzt()
 	_canvas.queue_redraw()
 	_aktualisiere_leisten()
 
@@ -561,6 +593,7 @@ func _sortieren_rueckgaengig() -> void:
 			pflanze["pos"] = vorher[inst_id]
 	_sortier_backup = {}
 	_zeige_toast("Sortieren rückgängig gemacht")
+	_merke_jetzt()
 	_canvas.queue_redraw()
 	_aktualisiere_leisten()
 
@@ -568,7 +601,10 @@ func _sortieren_rueckgaengig() -> void:
 func _setze_plan(neuer_plan: GartenPlan) -> void:
 	_sortier_backup = {}
 	_plan = neuer_plan
+	_merk_rest = 0.0
+	_verlauf.zuruecksetzen(_plan)
 	_kopfleiste.zeige_plan(_plan)
+	_kopfleiste.zeige_verlauf(false, false)
 	_canvas.setze_plan(_plan)
 
 
@@ -635,6 +671,12 @@ func _oeffne_speichern() -> void:
 	fenster.name_bestaetigt.connect(_speichere_plan)
 
 
+## Immer nach dem Namen fragen (Kopie unter neuem Namen).
+func _oeffne_speichern_unter() -> void:
+	var fenster: POPUP_ZUM_SPEICHERN = POPUP_ZUM_SPEICHERN.oeffnen(_plan.plan_name)
+	fenster.name_bestaetigt.connect(_speichere_plan)
+
+
 ## Speichern unter einem (neuen) Namen; danach ist dieser Speicherstand der geöffnete.
 func _speichere_plan(speicher_name: String) -> void:
 	_plan.plan_name = speicher_name
@@ -671,3 +713,120 @@ func _zeige_toast(text: String) -> void:
 	_toast_lbl.text = text
 	_toast.visible = true
 	_toast_rest = TOAST_DAUER
+
+
+# =====================================================================
+#  RÜCKGÄNGIG / WIEDERHOLEN
+# =====================================================================
+
+## Stand sofort merken (nach abgeschlossenen Aktionen wie Pflanzen, Löschen, Ziehen).
+func _merke_jetzt() -> void:
+	_merk_rest = 0.0
+	_verlauf.merke(_plan)
+	_kopfleiste.zeige_verlauf(_verlauf.kann_rueckgaengig(), _verlauf.kann_wiederholen())
+
+
+## Stand nach einer kurzen Pause merken – fasst Tippen und SpinBox-Klicks zu einem Schritt zusammen.
+func _merke_spaeter() -> void:
+	_merk_rest = MERK_PAUSE
+
+
+func _rueckgaengig() -> void:
+	_merke_jetzt()
+	if _verlauf.rueckgaengig(_plan):
+		_nach_verlauf("Rückgängig gemacht")
+	else:
+		_zeige_toast("Nichts mehr zum Rückgängigmachen")
+
+
+func _wiederholen() -> void:
+	_merke_jetzt()
+	if _verlauf.wiederholen(_plan):
+		_nach_verlauf("Wiederholt")
+	else:
+		_zeige_toast("Nichts zum Wiederholen")
+
+
+## Nach Rückgängig/Wiederholen: Auswahl auf Dinge prüfen, die es nicht mehr gibt, und alles neu zeigen.
+func _nach_verlauf(text: String) -> void:
+	_sortier_backup = {}
+	if _canvas.ist_beet_modus() and _canvas.finde_objekt(_canvas.aktives_beet_id).is_empty():
+		_canvas.verlasse_beet_modus(false)
+	if not _canvas.ausgewaehltes_objekt_id.is_empty() and _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id).is_empty():
+		_canvas.waehle_objekt("")
+	var beet: Dictionary = _canvas.finde_objekt(_canvas.aktives_beet_id)
+	if not _canvas.ausgewaehlte_pflanze_instanz_id.is_empty() \
+			and GartenCanvas.finde_pflanze_im_beet(beet, _canvas.ausgewaehlte_pflanze_instanz_id).is_empty():
+		_canvas.waehle_pflanze("")
+	_kopfleiste.zeige_plan(_plan)
+	_kopfleiste.zeige_verlauf(_verlauf.kann_rueckgaengig(), _verlauf.kann_wiederholen())
+	_canvas.queue_redraw()
+	_aktualisiere_leisten()
+	_zeige_toast(text)
+
+
+# =====================================================================
+#  TASTENKÜRZEL
+# =====================================================================
+
+## Kommt erst hier an, wenn kein Textfeld die Taste schon benutzt hat (Strg+Z im Textfeld bleibt dort).
+func _unhandled_key_input(event: InputEvent) -> void:
+	var taste: InputEventKey = event as InputEventKey
+	if taste == null or not taste.pressed or _dialog_offen():
+		return
+	if not taste.is_command_or_control_pressed():
+		return
+	# Gedrückt halten wiederholt nur Rückgängig/Wiederholen und Zoom, nie Speichern oder Dialoge
+	var wiederholbar: Array[Key] = [KEY_Z, KEY_Y, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]
+	if taste.echo and not wiederholbar.has(taste.keycode):
+		return
+	var umschalt: bool = taste.shift_pressed
+	var erledigt: bool = true
+	match taste.keycode:
+		KEY_S:
+			if umschalt:
+				_oeffne_speichern_unter()
+			else:
+				_oeffne_speichern()
+		KEY_O:
+			_oeffne_laden()
+		KEY_N:
+			_oeffne_neu_dialog()
+		KEY_Z:
+			if umschalt:
+				_wiederholen()
+			else:
+				_rueckgaengig()
+		KEY_Y:
+			_wiederholen()
+		KEY_D:
+			if not _canvas.ist_beet_modus() and not _canvas.ausgewaehltes_objekt_id.is_empty():
+				_dupliziere_objekt(_canvas.ausgewaehltes_objekt_id)
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD:
+			_canvas.zoom_faktor(1.25)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_canvas.zoom_faktor(1.0 / 1.25)
+		KEY_0, KEY_KP_0:
+			_einpassen()
+		KEY_F:
+			_fokus_auf_suche()
+		_:
+			erledigt = false
+	if erledigt:
+		get_viewport().set_input_as_handled()
+
+
+## Strg+F: ins Suchfeld der linken Leiste (nur im Beet gibt es eins).
+func _fokus_auf_suche() -> void:
+	for feld: Node in _links.find_children("*", "LineEdit", true, false):
+		(feld as LineEdit).grab_focus()
+		return
+	_zeige_toast("Suche gibt es im geöffneten Beet und in der Pflanzen-Datenbank")
+
+
+## Solange ein Fenster über dem Garten liegt, gelten die Kürzel des Gartens nicht.
+func _dialog_offen() -> bool:
+	for kind: Node in get_children():
+		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog:
+			return true
+	return false

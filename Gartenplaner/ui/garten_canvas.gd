@@ -184,6 +184,11 @@ func verlasse_beet_modus(animiert: bool = true) -> void:
 	_melde_zustand()
 
 
+## true, solange der Nutzer etwas zieht (Objekt, Griff, Pflanze, Ansicht oder Geste).
+func zieht_gerade() -> bool:
+	return _ziehen != Ziehen.NICHTS
+
+
 func ist_beet_modus() -> bool:
 	return not aktives_beet_id.is_empty()
 

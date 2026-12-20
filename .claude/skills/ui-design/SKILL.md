@@ -8,6 +8,7 @@ description: UI- und UX-Gestaltung für MeineBastelEcke nach mobilen Design-Rich
 Quellen: Material Design 3 (m3.material.io, über die Android-Entwicklerdoku gelesen), Android-Barrierefreiheit,
 App-Design-Prozess von pixel2tech und codana (Dez. 2026). Umsetzung in Godot: Skill `godot-gdscript`,
 Prüfen per Screenshot: Skill `godot-testen`.
+PC-spezifisches (Tastatur, Maus, Menüs, Dialoge, Fenster): Skill `ui-design-pc`.
 
 ## 1. Vorgehen (Prozess im Kleinen)
 

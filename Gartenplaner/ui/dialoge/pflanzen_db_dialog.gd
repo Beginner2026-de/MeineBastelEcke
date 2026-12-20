@@ -931,6 +931,14 @@ func _zeige_status(text: String, ist_fehler: bool) -> void:
 	GartenTheme.style_label(_status_lbl, 13, false, GartenTheme.AKZENT_GEFAHR if ist_fehler else GartenTheme.akzent())
 
 
+## Esc schließt das Fenster – aber erst, wenn kein Auswahlmenü o. Ä. mehr offen ist (das schließt Esc zuerst).
+func _unhandled_key_input(event: InputEvent) -> void:
+	var taste: InputEventKey = event as InputEventKey
+	if taste != null and taste.pressed and not taste.echo and taste.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_on_schliessen()
+
+
 func _on_schliessen() -> void:
 	geschlossen.emit()
 	queue_free()
