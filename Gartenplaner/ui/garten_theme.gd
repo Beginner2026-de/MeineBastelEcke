@@ -15,6 +15,8 @@ const AKZENT_GEFAHR_HOVER: Color = Color("#ef6767")
 ## Lesbarkeit (Skill ui-design): Text braucht mindestens 4,5:1 Kontrast und 12 px Schrift.
 const MIN_KONTRAST_TEXT: float = 4.5
 const MIN_SCHRIFT: int = 12
+## Auf Touch-Geräten wird jede Schrift so viel größer (zusätzlich zur Untergrenze von 12 sp)
+const TOUCH_SCHRIFT_FAKTOR: float = 1.15
 
 
 static func basis_bg() -> Color:
@@ -243,13 +245,29 @@ static func style_button(
 	btn.add_theme_color_override("font_pressed_color", press_text_col)
 	btn.add_theme_color_override("font_focus_color", text_col)
 	btn.add_theme_color_override("font_disabled_color", text_sekundaer())
-	btn.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
+	btn.add_theme_font_size_override("font_size", schrift(schrift_groesse))
 	# Normaler Pfeil: Die Hand ist am Desktop für Links reserviert (Skill ui-design-pc)
 	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
 
 
 ## Tastatur-Fokus: deutlicher Rahmen in Akzentfarbe, der über dem Knopf liegt – anders als Hover.
 ## Auf Handy/Tablet unsichtbar (dort gibt es keinen Tastaturfokus, nur Tippen).
+## Schriftgröße für ein Steuerelement. Am PC mindestens MIN_SCHRIFT px. Auf Handy/Tablet wird alles
+## etwas größer und mindestens 12 sp – die Abstufung (Titel größer als Text) bleibt erhalten.
+static func schrift(groesse: int) -> int:
+	var g: int = maxi(groesse, MIN_SCHRIFT)
+	if not TouchAnpassung.aktiv:
+		return g
+	return maxi(roundi(float(g) * TOUCH_SCHRIFT_FAKTOR), TouchAnpassung.min_schrift())
+
+
+## Auf Handy/Tablet: Innenabstand oben/unten, damit eine Zeile mit dieser Schrift ein volles Tippziel ergibt.
+static func tipp_polster(schrift_px: int, polster: int) -> int:
+	if not TouchAnpassung.aktiv:
+		return polster
+	return maxi(polster, ceili((TouchAnpassung.min_tipp() - float(schrift_px) * 1.4) * 0.5))
+
+
 static func fokus_rahmen(radius: int = 7) -> StyleBox:
 	if TouchAnpassung.aktiv:
 		return StyleBoxEmpty.new()
@@ -270,7 +288,7 @@ static func style_input(ctrl: Control, pad_x: int = 10, pad_y: int = 6, schrift_
 	ctrl.add_theme_stylebox_override("focus", sb_focus)
 	ctrl.add_theme_color_override("font_color", text_primaer())
 	ctrl.add_theme_color_override("font_placeholder_color", text_sekundaer())
-	ctrl.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
+	ctrl.add_theme_font_size_override("font_size", schrift(schrift_groesse))
 
 
 static func style_tabs(
@@ -280,6 +298,7 @@ static func style_tabs(
 	pad_y: int = 7,
 	panel_pad: int = 12
 ) -> void:
+	pad_y = tipp_polster(schrift(font_groesse), pad_y)
 	var rand_c: Color = rand_farbe()
 	var panel_bg: Color = karte_farbe()
 	var unsel_bg: Color = ThemeManager.color_bg_dark.lerp(ThemeManager.color_bg_panel, 0.45)
@@ -352,7 +371,7 @@ static func style_tabs(
 	tabs.add_theme_color_override("font_selected_color", text_primaer())
 	tabs.add_theme_color_override("font_hovered_color", text_primaer())
 	tabs.add_theme_color_override("font_unselected_color", text_sekundaer())
-	tabs.add_theme_font_size_override("font_size", font_groesse)
+	tabs.add_theme_font_size_override("font_size", schrift(font_groesse))
 	tabs.add_theme_constant_override("side_margin", 0)
 
 	var tb: TabBar = tabs.get_tab_bar()
@@ -365,12 +384,12 @@ static func style_tabs(
 		tb.add_theme_color_override("font_selected_color", text_primaer())
 		tb.add_theme_color_override("font_hovered_color", text_primaer())
 		tb.add_theme_color_override("font_unselected_color", text_sekundaer())
-		tb.add_theme_font_size_override("font_size", font_groesse)
+		tb.add_theme_font_size_override("font_size", schrift(font_groesse))
 
 
 ## farbe: eigene Textfarbe (z. B. Akzent oder Art-Farbe) – wird bei Bedarf lesbar gemacht.
 static func style_label(lbl: Label, groesse: int = 14, sekundaer: bool = false, farbe: Color = Color.TRANSPARENT) -> void:
-	lbl.add_theme_font_size_override("font_size", maxi(groesse, MIN_SCHRIFT))
+	lbl.add_theme_font_size_override("font_size", schrift(groesse))
 	if farbe.a > 0.0:
 		lbl.add_theme_color_override("font_color", lesbar(farbe))
 	else:
@@ -390,7 +409,7 @@ static func mache_badge(text: String, badge_farbe: Color) -> PanelContainer:
 	pc.add_theme_stylebox_override("panel", box(flaeche, Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.48), 99, 1, 9, 3))
 	var lbl: Label = Label.new()
 	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", MIN_SCHRIFT)
+	lbl.add_theme_font_size_override("font_size", schrift(MIN_SCHRIFT))
 	# Abzeichen liegen auf Leisten oder Karten – auf beiden lesbar
 	var unter: Array[Color] = [panel_farbe().blend(flaeche), karte_farbe().blend(flaeche)]
 	lbl.add_theme_color_override("font_color", lesbar(badge_farbe.lightened(0.28) if not ist_hell() else badge_farbe.darkened(0.25), unter))
@@ -430,7 +449,7 @@ static func fenster_groesse(wunsch: Vector2, ctrl: Control) -> Vector2:
 static func mache_checkbox(text: String, schrift_groesse: int = 13) -> CheckBox:
 	var check: CheckBox = CheckBox.new()
 	check.text = text
-	check.add_theme_font_size_override("font_size", maxi(schrift_groesse, MIN_SCHRIFT))
+	check.add_theme_font_size_override("font_size", schrift(schrift_groesse))
 	for farbe_name: String in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		check.add_theme_color_override(farbe_name, text_primaer())
 	var leer: StyleBoxEmpty = StyleBoxEmpty.new()

@@ -220,4 +220,6 @@ func apply_colors_to_theme(color_bg_dark: Color,
 func _ready() -> void:
 	# Auf Handy/Tablet die Oberfläche vergrößern und für Finger anpassen (am PC passiert nichts)
 	TouchAnpassung.einrichten(get_tree())
+	# Am PC: Fenster neu anordnen statt verkleinern, Mindestgröße, Größe/Position merken
+	FensterAnpassung.einrichten(get_tree())
 	GetColorForThemesByIndex(0)

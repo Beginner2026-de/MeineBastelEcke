@@ -21,6 +21,7 @@ var _zuruecksetzen: Button
 var _kompakt: bool = false
 var _filter_knopf: Button
 var _fenster: PopupPanel
+var _fenster_scroll: ScrollContainer
 var _aktiv_lbl: Label
 
 
@@ -109,12 +110,20 @@ func _baue_kompakt(suche: LineEdit) -> void:
 	fertig.pressed.connect(_fenster.hide)
 	kopf.add_child(fertig)
 
-	inhalt.add_child(GartenTheme.mache_sektion_titel("Art"))
-	inhalt.add_child(_arten_box)
-	inhalt.add_child(GartenTheme.mache_sektion_titel("Themen-Vorschlag"))
-	inhalt.add_child(_thema)
-	inhalt.add_child(GartenTheme.mache_sektion_titel("Merkmale (alle müssen passen)"))
-	inhalt.add_child(_merkmale_box)
+	# Der Kopf mit "Fertig" bleibt stehen, der Rest scrollt, wenn das Fenster höher als der Bildschirm wäre
+	_fenster_scroll = ScrollContainer.new()
+	_fenster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inhalt.add_child(_fenster_scroll)
+	var koerper: VBoxContainer = VBoxContainer.new()
+	koerper.add_theme_constant_override("separation", 8)
+	koerper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fenster_scroll.add_child(koerper)
+	koerper.add_child(GartenTheme.mache_sektion_titel("Art"))
+	koerper.add_child(_arten_box)
+	koerper.add_child(GartenTheme.mache_sektion_titel("Themen-Vorschlag"))
+	koerper.add_child(_thema)
+	koerper.add_child(GartenTheme.mache_sektion_titel("Merkmale (alle müssen passen)"))
+	koerper.add_child(_merkmale_box)
 
 
 func _oeffne_fenster() -> void:
@@ -137,11 +146,13 @@ func _passe_fenster_an() -> void:
 		return
 	var inhalt: Control = _fenster.get_child(0) as Control
 	var rand: StyleBox = _fenster.get_theme_stylebox("panel")
-	_fenster.size = Vector2i(_fenster.size.x, int(inhalt.get_combined_minimum_size().y + rand.get_minimum_size().y))
 	var vp: Rect2 = get_viewport().get_visible_rect()
-	var max_h: int = int(vp.size.y) - 24
-	if _fenster.size.y > max_h:
-		_fenster.size.y = max_h
+	# Inhalt so hoch wie nötig, aber nie höher als der Bildschirm (dann scrollt der Teil unter dem Kopf)
+	var koerper_h: float = (_fenster_scroll.get_child(0) as Control).get_combined_minimum_size().y
+	var kopf_h: float = inhalt.get_combined_minimum_size().y - _fenster_scroll.get_combined_minimum_size().y
+	var platz: float = vp.size.y - 24.0 - rand.get_minimum_size().y - kopf_h
+	_fenster_scroll.custom_minimum_size.y = minf(koerper_h, maxf(platz, 80.0))
+	_fenster.size = Vector2i(_fenster.size.x, int(inhalt.get_combined_minimum_size().y + rand.get_minimum_size().y))
 	# Passt es unter dem Knopf nicht mehr hin, nach oben schieben
 	if _fenster.position.y + _fenster.size.y > int(vp.size.y) - 12:
 		_fenster.position.y = maxi(12, int(vp.size.y) - 12 - _fenster.size.y)

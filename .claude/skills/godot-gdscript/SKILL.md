@@ -69,8 +69,10 @@ Die Apps bauen ihre Oberfläche überwiegend in `_ready()`/`_baue_ui()` statt in
 ## Handy & Tablet (`UI/touch_anpassung.gd`)
 
 - `TouchAnpassung.aktiv` ist true auf Android/iOS (oder am PC mit `godot -- --touch --touch-dpi=400`).
-- Es skaliert das Fenster nach DPI (`content_scale_size`), setzt Mindesthöhe 40 für Knöpfe/Eingaben und
-  stellt Knöpfe/Karten in ScrollContainern auf `MOUSE_FILTER_PASS`, damit Wischen scrollt.
+- Es skaliert das Fenster nach DPI (`content_scale_size`), setzt Knöpfen/Eingaben eine Mindestgröße von 48 dp
+  (`TouchAnpassung.min_tipp()`), stellt Knöpfe/Karten in ScrollContainern auf `MOUSE_FILTER_PASS`, damit Wischen
+  scrollt, und legt `TouchLangDruck` an (langes Antippen zeigt Tooltips). Schriftgrößen über `GartenTheme.schrift()`.
+- Am PC richtet `FensterAnpassung` das Fenster ein (Mindestgröße 1024 × 640, Größe merken, neu anordnen statt verkleinern).
 - Für kompakte Varianten auf Touch `if TouchAnpassung.aktiv:` verwenden (Beispiel: `GartenKopfleiste._baue_kompakt`).
 - Zeichenflächen: Godot macht aus dem ersten Finger eine linke Maustaste (Gerät `InputEvent.DEVICE_ID_EMULATION`).
   Zwei-Finger-Gesten über `InputEventScreenTouch/ScreenDrag` selbst auswerten und währenddessen die

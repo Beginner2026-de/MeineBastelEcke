@@ -60,7 +60,9 @@ vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 await RenderingServer.frame_post_draw
 vp.get_texture().get_image().save_png(pfad)
 ```
-Handy-Darstellung aktivieren: `godot -s lader.gd -- --touch --touch-dpi=400`.
+Handy-Darstellung aktivieren: `godot -s lader.gd -- --touch --touch-dpi=400 --touch-fenster=2400x1080`.
+`--touch-fenster` legt die Fenstergröße fest, mit der `TouchAnpassung` dp und Mindestgrößen rechnet – ohne das
+rechnet es mit dem echten (Test-)Fenster und Knöpfe/Schrift werden zu groß oder zu klein.
 Skalierung = `min(dpi/160*0.8, hoehe/560)` (siehe `TouchAnpassung.skalierung()`).
 Bilder danach mit dem Read-Werkzeug ansehen; dem Nutzer den vollen Pfad nennen.
 

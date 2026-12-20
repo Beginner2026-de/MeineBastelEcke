@@ -13,7 +13,7 @@ var _kompakt: bool = false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(180.0, 62.0)
+	custom_minimum_size = Vector2(180.0, _kopf_hoehe() + 48.0)
 	_reset_arrays()
 
 
@@ -35,7 +35,7 @@ func setze_monate(vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], 
 	_kompakt = kompakt
 	_mit_bluete = not bluete.is_empty()
 	var reihen: float = 4.0 if _mit_bluete else 3.0
-	custom_minimum_size = Vector2(140.0, 5.0 + reihen * 7.0) if kompakt else Vector2(180.0, 16.0 + reihen * 16.0)
+	custom_minimum_size = Vector2(140.0, 5.0 + reihen * 7.0) if kompakt else Vector2(180.0, _kopf_hoehe() + reihen * 16.0)
 	_reset_arrays()
 	_markiere(_vorzucht, vorzucht)
 	_markiere(_aussaat, aussaat)
@@ -46,6 +46,15 @@ func setze_monate(vorzucht: Array[int], aussaat: Array[int], ernte: Array[int], 
 
 func zeige_pflanze(eintrag: PflanzeEintrag, kompakt: bool = false) -> void:
 	setze_monate(eintrag.vorzucht_monate, eintrag.aussaat_monate, eintrag.ernte_monate, kompakt, eintrag.bluete_monate)
+
+
+## Monatsbuchstaben in lesbarer Größe (mind. 12 px bzw. 12 sp, Skill ui-design)
+func _monat_schrift() -> int:
+	return GartenTheme.schrift(12)
+
+
+func _kopf_hoehe() -> float:
+	return float(_monat_schrift()) + 6.0
 
 
 static func _markiere(ziel: Array[bool], monate: Array[int]) -> void:
@@ -78,14 +87,16 @@ func _draw() -> void:
 				draw_rect(Rect2(x, y0 + (zeile_h + 2.0) * 3.0, zell_w, zeile_h), GartenTheme.AKZENT_BLUETE if _bluete[i] else leer_col, true)
 		return
 
-	var kopf_h: float = 16.0
+	var kopf_h: float = _kopf_hoehe()
+	var m_schrift: int = _monat_schrift()
+	var m_y: float = (kopf_h - 3.0 + font.get_ascent(m_schrift) - font.get_descent(m_schrift)) * 0.5
 	var reihen: float = 4.0 if _mit_bluete else 3.0
 	var reihe_h: float = (h - kopf_h - 3.0 * (reihen - 1.0)) / reihen
 	for i: int in range(12):
 		var x: float = float(i) * (zell_w + gap)
 		var m_txt: String = MONAT_KURZ[i]
-		var tw: float = font.get_string_size(m_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 10).x
-		draw_string(font, Vector2(x + (zell_w - tw) * 0.5, 11.0), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_col)
+		var tw: float = font.get_string_size(m_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, m_schrift).x
+		draw_string(font, Vector2(x + (zell_w - tw) * 0.5, m_y), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, m_schrift, text_col)
 
 		var y_v: float = kopf_h
 		var y_a: float = kopf_h + reihe_h + 3.0

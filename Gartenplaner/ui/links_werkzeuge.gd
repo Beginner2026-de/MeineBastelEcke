@@ -56,7 +56,9 @@ func _baue_werkzeuge_breit(canvas: GartenCanvas) -> void:
 ## Auf Handy/Tablet: dieselben Werkzeuge als Raster mit zwei Spalten und kurzen Namen.
 func _baue_werkzeuge_kompakt(canvas: GartenCanvas) -> void:
 	add_child(GartenTheme.mache_sektion_titel("Werkzeuge"))
-	add_child(_werkzeug_knopf(GartenObjektFactory.WERKZEUG_AUSWAHL, "Auswählen & Verschieben", canvas))
+	var auswahl: Button = _werkzeug_knopf(GartenObjektFactory.WERKZEUG_AUSWAHL, "Auswählen", canvas)
+	auswahl.tooltip_text = "Auswählen & Verschieben"
+	add_child(auswahl)
 	var raster: GridContainer = GridContainer.new()
 	raster.columns = 2
 	raster.add_theme_constant_override("h_separation", 6)

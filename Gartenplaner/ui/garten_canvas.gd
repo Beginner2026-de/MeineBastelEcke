@@ -22,6 +22,10 @@ signal pflanze_platziert(beet_id: String, pflanze_id: String, lokal_pos: Vector2
 signal loeschen_angefordert()
 signal cursor_cm_geaendert(pos_cm: Vector2)
 signal zoom_geaendert(zoom_wert: float)
+## Rechtsklick ohne Ziehen (nur PC): Ziel ist schon ausgewählt, der Controller zeigt das Menü
+signal kontextmenue_angefordert(pos_bildschirm: Vector2)
+## Auswahl wurde mit den Pfeiltasten verschoben (für Rückgängig zusammenfassen)
+signal per_taste_verschoben()
 
 ## GESTE = zwei Finger auf dem Touchscreen (zoomen und verschieben)
 enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
@@ -464,6 +468,10 @@ func _taste(ke: InputEventKey) -> void:
 		_leertaste_gedrueckt = ke.pressed
 		_aktualisiere_cursor()
 		return
+	if ke.pressed and _pfeil_richtung(ke.keycode) != Vector2.ZERO:
+		if _verschiebe_per_taste(_pfeil_richtung(ke.keycode), ke.shift_pressed):
+			accept_event()
+		return
 	if not ke.pressed or ke.echo:
 		return
 	match ke.keycode:
@@ -471,6 +479,42 @@ func _taste(ke: InputEventKey) -> void:
 			_escape()
 		KEY_DELETE, KEY_BACKSPACE:
 			loeschen_angefordert.emit()
+
+
+static func _pfeil_richtung(taste: Key) -> Vector2:
+	match taste:
+		KEY_LEFT:
+			return Vector2.LEFT
+		KEY_RIGHT:
+			return Vector2.RIGHT
+		KEY_UP:
+			return Vector2.UP
+		KEY_DOWN:
+			return Vector2.DOWN
+	return Vector2.ZERO
+
+
+## Pfeiltasten verschieben die Auswahl (im Beet die Pflanze) um einen Fang-Schritt,
+## mit Umschalt fein um 1 cm. false, wenn nichts ausgewählt ist (dann darf der Fokus wandern).
+func _verschiebe_per_taste(richtung: Vector2, fein: bool) -> bool:
+	if _ziehen != Ziehen.NICHTS:
+		return true
+	var schritt: float = 1.0 if fein or raster_snap_cm <= 0.0 else raster_snap_cm
+	if ist_beet_modus():
+		var beet: Dictionary = finde_objekt(aktives_beet_id)
+		var pflanze: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
+		if pflanze.is_empty():
+			return false
+		pflanze["pos"] = _klemme_ins_beet(beet, (pflanze.get("pos", Vector2.ZERO) as Vector2) + richtung * schritt)
+	else:
+		var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+		if obj.is_empty():
+			return false
+		obj["pos"] = (obj.get("pos", Vector2.ZERO) as Vector2) + richtung * schritt
+	geometrie_geaendert.emit(false)
+	per_taste_verschoben.emit()
+	queue_redraw()
+	return true
 
 
 ## Esc geht immer einen Schritt zurück: Pflanz-Werkzeug -> Beet schließen -> Zeichenwerkzeug aus.
@@ -494,8 +538,12 @@ func _maustaste(mb: InputEventMouseButton) -> void:
 	if ist_pan_taste:
 		if mb.pressed:
 			_starte_ansicht_ziehen(mb.position)
+			_hat_bewegt = false
 		elif _ziehen == Ziehen.ANSICHT:
 			_ziehen = Ziehen.NICHTS
+			# Rechtsklick ohne Ziehen: Kontextmenü statt Ansicht verschieben
+			if mb.button_index == MOUSE_BUTTON_RIGHT and not _hat_bewegt and not _touch_modus:
+				_oeffne_kontextmenue(mb.position)
 		_aktualisiere_cursor()
 		return
 
@@ -514,6 +562,23 @@ func _maustaste(mb: InputEventMouseButton) -> void:
 		_linksklick(mb.position, mb.shift_pressed)
 	else:
 		_loslassen(mb.position, mb.shift_pressed)
+
+
+## Wählt aus, was unter der Maus liegt (wie ein Linksklick, aber ohne Beet zu öffnen), und meldet das Menü an.
+func _oeffne_kontextmenue(pos_bildschirm: Vector2) -> void:
+	var pos_welt: Vector2 = bildschirm_zu_welt(pos_bildschirm)
+	if werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL and werkzeug != GartenObjektFactory.WERKZEUG_PFLANZEN:
+		setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
+	if ist_beet_modus():
+		var beet: Dictionary = finde_objekt(aktives_beet_id)
+		var pflanze_id: String = _treffer_pflanze(beet, pos_welt)
+		if pflanze_id != ausgewaehlte_pflanze_instanz_id:
+			waehle_pflanze(pflanze_id)
+	else:
+		var treffer_id: String = _treffer_objekt(pos_welt)
+		if treffer_id != ausgewaehltes_objekt_id:
+			waehle_objekt(treffer_id)
+	kontextmenue_angefordert.emit(pos_bildschirm)
 
 
 func _zoome_an_maus(pos_bildschirm: Vector2, faktor: float) -> void:

@@ -94,7 +94,7 @@ popup/item_0/text = "1920x1080"
 popup/item_0/id = 0
 popup/item_1/text = "1280x720"
 popup/item_1/id = 1
-popup/item_2/text = "900x500"
+popup/item_2/text = "1024x640"
 popup/item_2/id = 2
 
 [node name="Vollbild" type="CheckButton" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox" unique_id=1925743265]

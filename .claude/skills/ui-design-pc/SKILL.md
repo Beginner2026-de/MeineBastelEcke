@@ -158,11 +158,16 @@ Vorhanden im Gartenplaner:
   Fokus = `fokus_rahmen(radius)` (2-px-Akzentring, nur Tastatur; auf Touch leer), Pfeil-Cursor statt Hand,
   Chips ≥ 28 px hoch, SpinBox-Pfeile per `style_spin_pfeile(sb)` gut sichtbar.
 - Knöpfe ohne Text (Farbwähler, Listenknöpfe) bekommen `tooltip_text` und `accessibility_name`.
+- Rechtsklick ohne Ziehen auf der Zeichenfläche: Kontextmenü (`GartenCanvas.kontextmenue_angefordert` →
+  `gartenplaner._zeige_kontextmenue`); der Canvas wählt das Ziel vorher aus. Rechts/Mitte *ziehen* verschiebt
+  weiter die Ansicht. Jeder Menüeintrag hat auch einen anderen Weg (Knopf/Kürzel); Kürzel stehen rechts daneben.
+- Pfeiltasten verschieben die Auswahl (im Beet die Pflanze) um einen Fang-Schritt, Umschalt = 1 cm fein;
+  ohne Auswahl wandert normal der Fokus. Rückgängig fasst die Schritte zusammen (`per_taste_verschoben`).
+- `FensterAnpassung` (UI/, Autoload-Start über ThemeManager, nur PC): Fenster unter 1920 × 1080 werden nicht mehr
+  verkleinert gezeichnet, sondern neu angeordnet (1:1, größer erst ab Full HD); Mindestgröße 1024 × 640;
+  Größe, Position und „maximiert“ in `user://fenster.cfg`. Neue Bildschirme müssen darum ab 1024 × 640 passen.
 
 Fehlt noch:
-- Kontextmenü (Rechtsklick) auf Objekten – Rechtsklick verschiebt derzeit die Ansicht
-- Pfeiltasten zum Verschieben der Auswahl
-- Mindestfenstergröße und Merken von Fenstergröße/-position
 - Kürzel in den anderen Apps (Sinus-Simulation, Hauptmenü)
 
 ## 10. Checkliste PC

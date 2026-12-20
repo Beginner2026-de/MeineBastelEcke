@@ -41,12 +41,22 @@ PC-spezifisches (Tastatur, Maus, Menüs, Dialoge, Fenster): Skill `ui-design-pc`
 - **Tippziele mindestens 48 dp**, auch wenn das Sichtbare kleiner ist (Trefferfläche größer machen);
   Abstand zwischen Zielen ≥ 8 dp. Mit Maus dürfen Ziele kleiner sein.
 - **Schrift**: Fließtext nie unter **12 sp**, besser 14–16.
-- **Umrechnung in diesem Projekt**: Godot rechnet in logischen Pixeln. Auf Handy/Tablet skaliert
-  `TouchAnpassung` mit `GROESSEN_FAKTOR` 0.8, d. h. **1 logisches Pixel ≈ 0,8 dp** (am PC ≈ 1 dp).
-  Also: 48 dp ≈ **60** logische px, 12 sp ≈ **15** px, 14 sp ≈ 18 px.
-  Bekannte Abweichung (Stand Dez. 2026): Mindestknopfhöhe 40 px ≈ 31 dp und viele Texte 11–13 px ≈ 9–10 sp –
-  bewusst kleiner, damit der Gartenplaner aufs Handy quer passt. Beim Umbau eines Bildschirms Richtung
-  Richtwerte gehen, statt die Abweichung zu vergrößern.
+- **Umrechnung in diesem Projekt**: Godot rechnet in logischen Pixeln. Wie viele px ein dp sind, hängt vom
+  Gerät ab: Auf dem Handy quer begrenzt die Mindesthöhe von 560 px die Skalierung (400 dpi: 1 dp ≈ 1,3 px),
+  auf Tablets gilt 1 dp = 1,25 px. Nie selbst rechnen, sondern:
+  - `TouchAnpassung.px_pro_dp()`, `min_tipp()` (48 dp in px), `min_schrift()` (12 sp in px);
+  - Schrift immer über `GartenTheme.schrift(px_am_pc)` (macht alle `mache_*`/`style_*` schon): am PC ≥ 12 px,
+    auf Touch × 1,15 und ≥ 12 sp – die Abstufung bleibt;
+  - `GartenTheme.tipp_polster(schrift, polster)` für Innenabstände von Tabs u. ä., die keine Knöpfe sind.
+  `TouchAnpassung` setzt allen Knöpfen, Eingaben und SpinBoxen Mindesthöhe (Knöpfen auch Mindestbreite) =
+  `min_tipp()` und macht Menüeinträge (auch von Auswahlfeldern) groß genug.
+  Stand Dez. 2026: Handy quer in allen 4 Themes 100 % der Tippziele ≥ 48 dp, keine Schrift < 12 sp.
+- Was dadurch höher wird, muss scrollen können: Popups mit festem Kopf und `ScrollContainer` darunter
+  (Vorlage: Filterfenster in `PflanzenFilterLeiste._passe_fenster_an`).
+- **Keine Funktion nur per Geste oder Hover**: Zoom hat auf Touch `+`/`−`-Knöpfe unten rechts auf der
+  Zeichenfläche; langes Antippen (0,5 s) zeigt den Tooltip als Blase (`TouchLangDruck`, für alle Apps) und
+  löst den Knopf dann nicht aus. Wichtige Erklärungen also in `tooltip_text` bzw. `_get_tooltip()` legen.
+- Statuszeile auf Touch: ein kurzer Satz, der ganz hineinpasst (`_status_text_kurz`), keine Mauskoordinaten.
 
 ## 4. Typografie (Material-Typo-Skala, Größe/Zeilenhöhe in sp)
 

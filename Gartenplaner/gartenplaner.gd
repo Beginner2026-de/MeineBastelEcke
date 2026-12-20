@@ -54,6 +54,9 @@ var _sortier_backup: Dictionary = {}
 var _verlauf: GartenVerlauf = GartenVerlauf.new()
 ## > 0: so viele Sekunden noch, bis der Stand für Rückgängig gemerkt wird
 var _merk_rest: float = 0.0
+## Rechtsklick-Menü auf der Zeichenfläche (nur PC)
+var _kontext: PopupMenu = null
+enum Kontext { BEPFLANZEN, DUPLIZIEREN, NACH_VORN, NACH_HINTEN, LOESCHEN, EINPASSEN, IN_DATENBANK, SORTIEREN, ABSTAENDE, BEET_SCHLIESSEN }
 
 
 func _ready() -> void:
@@ -127,7 +130,7 @@ func _baue_oberflaeche() -> void:
 	mitte.add_theme_constant_override("separation", 0)
 	spalte.add_child(mitte)
 	# Auf Handy/Tablet etwas schmalere Seitenleisten, damit die Zeichenfläche Platz behält
-	_links = _mache_seitenleiste(mitte, 240.0 if TouchAnpassung.aktiv else 262.0)
+	_links = _mache_seitenleiste(mitte, 270.0 if TouchAnpassung.aktiv else 262.0)
 	mitte.add_child(_mache_canvas_bereich())
 	_rechts = _mache_seitenleiste(mitte, 300.0 if TouchAnpassung.aktiv else 356.0)
 	_rechts_rahmen = _rechts.get_parent().get_parent() as Control
@@ -170,11 +173,18 @@ func _mache_canvas_bereich() -> Control:
 	_canvas.datenbank = _datenbank
 	bereich.add_child(_canvas)
 
-	# Kurze Meldung oben mittig über dem Canvas
+	# Kurze Meldung oben mittig über dem Canvas. Auf Handy/Tablet unten – oben rechts liegt dort "Details",
+	# rechts unten die Zoom-Knöpfe.
 	var oben: CenterContainer = CenterContainer.new()
-	oben.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	oben.offset_top = 14.0
-	oben.offset_bottom = 54.0
+	if TouchAnpassung.aktiv:
+		oben.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		oben.offset_top = -TouchAnpassung.min_tipp() - 24.0
+		oben.offset_bottom = -14.0
+		oben.offset_right = -TouchAnpassung.min_tipp() - 24.0
+	else:
+		oben.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		oben.offset_top = 14.0
+		oben.offset_bottom = 54.0
 	oben.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bereich.add_child(oben)
 
@@ -195,7 +205,26 @@ func _mache_canvas_bereich() -> Control:
 		_details_knopf.offset_right = -10.0
 		_details_knopf.pressed.connect(_schalte_details)
 		bereich.add_child(_details_knopf)
+		bereich.add_child(_mache_zoom_knoepfe())
 	return bereich
+
+
+## Handy/Tablet: Zoomen auch ohne Zwei-Finger-Geste (Skill ui-design: keine Funktion nur per Geste).
+func _mache_zoom_knoepfe() -> VBoxContainer:
+	var spalte: VBoxContainer = VBoxContainer.new()
+	spalte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	spalte.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	spalte.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	spalte.offset_right = -10.0
+	spalte.offset_bottom = -10.0
+	spalte.add_theme_constant_override("separation", 6)
+	for teil: Array in [["+", 1.25, "Vergrößern"], ["−", 1.0 / 1.25, "Verkleinern"]]:
+		var knopf: Button = GartenTheme.mache_button(String(teil[0]), "neutral", 18)
+		knopf.tooltip_text = String(teil[2])
+		knopf.accessibility_name = String(teil[2])
+		knopf.pressed.connect(_canvas.zoom_faktor.bind(float(teil[1])))
+		spalte.add_child(knopf)
+	return spalte
 
 
 ## Rechte Leiste ein- oder ausblenden (nur Handy/Tablet).
@@ -226,6 +255,8 @@ func _mache_statuszeile() -> PanelContainer:
 	_status_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	zeile.add_child(_status_lbl)
 	_cursor_lbl = GartenTheme.mache_label("X: 0 cm   Y: 0 cm", 12)
+	# Ohne Maus gibt es keinen Zeiger, dessen Position man anzeigen könnte
+	_cursor_lbl.visible = not TouchAnpassung.aktiv
 	zeile.add_child(_cursor_lbl)
 	return rahmen
 
@@ -253,6 +284,8 @@ func _verbinde_signale() -> void:
 	_canvas.loeschen_angefordert.connect(_loesche_auswahl)
 	_canvas.cursor_cm_geaendert.connect(_zeige_cursor)
 	_canvas.zoom_geaendert.connect(_kopfleiste.zeige_zoom)
+	_canvas.kontextmenue_angefordert.connect(_zeige_kontextmenue)
+	_canvas.per_taste_verschoben.connect(_merke_spaeter)
 
 
 # =====================================================================
@@ -349,28 +382,38 @@ func _zeige_steckbrief(beet: Dictionary) -> Control:
 
 
 func _aktualisiere_statuszeile() -> void:
+	_status_lbl.text = _status_text_kurz() if TouchAnpassung.aktiv else _status_text()
+	_status_lbl.tooltip_text = _status_lbl.text
+
+
+## Handy/Tablet: ein kurzer Hinweis, der ganz in die Zeile passt (Skill ui-design: kurz statt abgeschnitten).
+func _status_text_kurz() -> String:
+	if _canvas.ist_beet_modus() and _canvas.werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN:
+		var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(_canvas.aktive_pflanze_id)
+		return "Tippen, um %s zu pflanzen" % (eintrag.pflanzen_name if eintrag != null else "die Pflanze")
+	if _canvas.ist_beet_modus():
+		return "Pflanze antippen = Steckbrief  ·  ziehen = umsetzen"
+	if _canvas.werkzeug == GartenObjektFactory.TYP_DEKO:
+		return "Tippen zum Aufstellen"
+	if _canvas.werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
+		return "Ziehen zum Zeichnen, Tippen für Standardgröße"
+	return "Beet antippen = bepflanzen  ·  zwei Finger = zoomen"
+
+
+func _status_text() -> String:
 	var flaeche: String = "Rasen" if String(_canvas.finde_objekt(_canvas.aktives_beet_id).get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE else "Beet"
 	if _canvas.ist_beet_modus() and _canvas.werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN:
 		var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(_canvas.aktive_pflanze_id)
 		var pflanzen_name: String = eintrag.pflanzen_name if eintrag != null else "Pflanze"
-		if TouchAnpassung.aktiv:
-			_status_lbl.text = "%s: Tippen, um %s zu pflanzen  ·  Ziehen verschiebt die Ansicht  ·  Zwei Finger zoomen" % [flaeche, pflanzen_name]
-		else:
-			_status_lbl.text = "%s: Klicke hinein, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % [flaeche, pflanzen_name]
-	elif _canvas.ist_beet_modus():
-		if TouchAnpassung.aktiv:
-			_status_lbl.text = "%s: Pflanze antippen für Steckbrief  ·  Pflanze ziehen = umsetzen, sonst Ansicht verschieben  ·  Tipp daneben = Übersicht" % flaeche
-		else:
-			_status_lbl.text = "%s: Pflanze anklicken für Steckbrief & Position  ·  Ziehen zum Verschieben  ·  Esc oder Klick außerhalb = Übersicht" % flaeche
-	elif _canvas.werkzeug == GartenObjektFactory.TYP_DEKO:
+		return "%s: Klicke hinein, um %s zu pflanzen  ·  Esc beendet Pflanz-Werkzeug  ·  Mausrad zum Zoomen" % [flaeche, pflanzen_name]
+	if _canvas.ist_beet_modus():
+		return "%s: Pflanze anklicken für Steckbrief & Position  ·  Ziehen oder Pfeiltasten zum Verschieben  ·  Rechtsklick = Menü  ·  Esc = Übersicht" % flaeche
+	if _canvas.werkzeug == GartenObjektFactory.TYP_DEKO:
 		var deko: DekoEintrag = _datenbank.finde_deko(_canvas.aktive_deko_id)
-		_status_lbl.text = "%s: Klicken zum Aufstellen oder Fläche aufziehen  ·  Esc zum Abbrechen" % (deko.deko_name if deko != null else "Deko")
-	elif _canvas.werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
-		_status_lbl.text = "Zeichnen (%s): Auf der Fläche ziehen oder einfach klicken für Standardgröße  ·  Esc zum Abbrechen" % GartenObjektFactory.typ_label(_canvas.werkzeug)
-	elif TouchAnpassung.aktiv:
-		_status_lbl.text = "Beet antippen bzw. Rasen doppelt antippen = Bepflanzen  ·  Ecken ziehen für Maße  ·  Zwei Finger zoomen & verschieben"
-	else:
-		_status_lbl.text = "Auswählen & Ziehen  ·  Klick auf Beet bzw. Doppelklick auf Rasen = Bepflanzen  ·  Ecken ziehen für Maße  ·  Rechts-/Mittelklick = Ansicht verschieben"
+		return "%s: Klicken zum Aufstellen oder Fläche aufziehen  ·  Esc zum Abbrechen" % (deko.deko_name if deko != null else "Deko")
+	if _canvas.werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
+		return "Zeichnen (%s): Auf der Fläche ziehen oder einfach klicken für Standardgröße  ·  Esc zum Abbrechen" % GartenObjektFactory.typ_label(_canvas.werkzeug)
+	return "Auswählen & Ziehen (Pfeiltasten: fein)  ·  Klick auf Beet bzw. Doppelklick auf Rasen = Bepflanzen  ·  Rechtsklick = Menü  ·  Rechts/Mitte ziehen = Ansicht verschieben"
 
 
 # =====================================================================
@@ -822,6 +865,76 @@ func _fokus_auf_suche() -> void:
 		(feld as LineEdit).grab_focus()
 		return
 	_zeige_toast("Suche gibt es im geöffneten Beet und in der Pflanzen-Datenbank")
+
+
+# =====================================================================
+#  RECHTSKLICK-MENÜ (PC)
+# =====================================================================
+
+## Zeigt die Befehle für das, was unter der Maus liegt (der Canvas hat es schon ausgewählt).
+## Jeder Eintrag gibt es auch anders (Knopf oder Kürzel) – das Menü ist nur der schnellere Weg.
+func _zeige_kontextmenue(pos_bildschirm: Vector2) -> void:
+	if _kontext == null:
+		_kontext = PopupMenu.new()
+		_kontext.add_theme_font_size_override("font_size", GartenTheme.schrift(14))
+		_kontext.add_theme_constant_override("v_separation", 10)
+		_kontext.id_pressed.connect(_on_kontextmenue)
+		add_child(_kontext)
+	_kontext.clear()
+	var strg: int = KEY_MASK_CMD_OR_CTRL
+	if _canvas.ist_beet_modus():
+		if not _canvas.ausgewaehlte_pflanze_instanz_id.is_empty():
+			_kontext.add_item("In der Datenbank bearbeiten…", Kontext.IN_DATENBANK)
+			_kontext.add_separator()
+			_kontext.add_item("Pflanze entfernen", Kontext.LOESCHEN, KEY_DELETE)
+		else:
+			_kontext.add_item("Beet automatisch sortieren", Kontext.SORTIEREN)
+			_kontext.add_item("Abstandskreise ausblenden" if _canvas.zeige_abstaende else "Abstandskreise einblenden", Kontext.ABSTAENDE)
+			_kontext.add_separator()
+			_kontext.add_item("Beet schließen", Kontext.BEET_SCHLIESSEN, KEY_ESCAPE)
+	else:
+		var obj: Dictionary = _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id)
+		if obj.is_empty():
+			_kontext.add_item("Ganzen Garten zeigen", Kontext.EINPASSEN, (strg | KEY_0) as Key)
+		else:
+			var typ: String = String(obj.get("typ", ""))
+			if typ == GartenObjektFactory.TYP_PFLANZBEET or typ == GartenObjektFactory.TYP_GRUENFLAECHE:
+				_kontext.add_item("Bepflanzen", Kontext.BEPFLANZEN)
+			_kontext.add_item("Duplizieren", Kontext.DUPLIZIEREN, (strg | KEY_D) as Key)
+			_kontext.add_separator()
+			_kontext.add_item("Nach vorn", Kontext.NACH_VORN)
+			_kontext.add_item("Nach hinten", Kontext.NACH_HINTEN)
+			_kontext.add_separator()
+			_kontext.add_item("Löschen", Kontext.LOESCHEN, KEY_DELETE)
+	_kontext.reset_size()
+	_kontext.position = Vector2i(_canvas.get_screen_position() + pos_bildschirm)
+	_kontext.popup()
+
+
+func _on_kontextmenue(id: int) -> void:
+	var objekt_id: String = _canvas.ausgewaehltes_objekt_id
+	match id:
+		Kontext.BEPFLANZEN:
+			_canvas.zoome_auf_beet(objekt_id, true)
+		Kontext.DUPLIZIEREN:
+			_dupliziere_objekt(objekt_id)
+		Kontext.NACH_VORN:
+			_verschiebe_ebene(objekt_id, 1)
+		Kontext.NACH_HINTEN:
+			_verschiebe_ebene(objekt_id, -1)
+		Kontext.LOESCHEN:
+			_loesche_auswahl()
+		Kontext.EINPASSEN:
+			_einpassen()
+		Kontext.IN_DATENBANK:
+			var pflanze: Dictionary = GartenCanvas.finde_pflanze_im_beet(_canvas.finde_objekt(_canvas.aktives_beet_id), _canvas.ausgewaehlte_pflanze_instanz_id)
+			_oeffne_datenbank(String(pflanze.get("pflanze_id", "")))
+		Kontext.SORTIEREN:
+			_sortiere_beet()
+		Kontext.ABSTAENDE:
+			_schalte_abstaende()
+		Kontext.BEET_SCHLIESSEN:
+			_canvas.verlasse_beet_modus(true)
 
 
 ## Solange ein Fenster über dem Garten liegt, gelten die Kürzel des Gartens nicht.
