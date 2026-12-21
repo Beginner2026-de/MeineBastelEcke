@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/dialoge/beet_bepflanzen_zeile.gd" id="1_zl"]
+
+[node name="BeetBepflanzenZeile" type="HBoxContainer"]
+theme_override_constants/separation = 8
+script = ExtResource("1_zl")
+
+[node name="Farbe" type="ColorRect" parent="."]
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="Name" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Pflanze"
+text_overrun_behavior = 3
+clip_text = true
+auto_translate_mode = 2
+
+[node name="Abstand" type="Label" parent="."]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+tooltip_text = "Pflanzabstand (aus Wurzel- und Blattbreite)"
+mouse_filter = 1
+text = "30 cm"
+horizontal_alignment = 2
+auto_translate_mode = 2
+
+[node name="Anzahl" type="SpinBox" parent="."]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+tooltip_text = "Wie viele Pflanzen dieser Art"
+min_value = 1.0
+max_value = 999.0
+value = 6.0
+
+[node name="Entfernen" type="Button" parent="."]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+tooltip_text = "Aus der Auswahl nehmen"
+text = "✕"

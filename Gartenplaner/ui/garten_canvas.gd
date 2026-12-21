@@ -26,6 +26,8 @@ signal zoom_geaendert(zoom_wert: float)
 signal kontextmenue_angefordert(pos_bildschirm: Vector2)
 ## Auswahl wurde mit den Pfeiltasten verschoben (für Rückgängig zusammenfassen)
 signal per_taste_verschoben()
+## Finger lange auf einem Beet/Rasen gehalten (Handy-Ersatz für Rechtsklick): Bepflanzung planen
+signal bepflanzung_angefordert(beet_id: String)
 
 ## GESTE = zwei Finger auf dem Touchscreen (zoomen und verschieben)
 enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
@@ -38,6 +40,8 @@ const ZIEH_SCHWELLE_PX: float = 4.0
 ## Finger sind ungenauer als die Maus: größere Griffe und erst ab mehr Bewegung "gezogen"
 const GRIFF_RADIUS_TOUCH_PX: float = 24.0
 const ZIEH_SCHWELLE_TOUCH_PX: float = 14.0
+## So lange muss ein Finger ruhig auf einem Beet liegen, bis sich "Bepflanzung planen" öffnet
+const LANG_DRUCK_SEK: float = 0.5
 
 # Daten (vom Controller gesetzt)
 var plan: GartenPlan = null
@@ -566,6 +570,45 @@ func _maustaste(mb: InputEventMouseButton) -> void:
 		_loslassen(mb.position, mb.shift_pressed)
 
 
+# --- Langes Drücken (Finger): öffnet "Bepflanzung planen" für das Beet unter dem Finger ---
+
+var _lang_druck_nummer: int = 0
+
+
+func _starte_lang_druck() -> void:
+	_lang_druck_nummer += 1
+	var nummer: int = _lang_druck_nummer
+	get_tree().create_timer(LANG_DRUCK_SEK).timeout.connect(_pruefe_lang_druck.bind(nummer))
+
+
+func _pruefe_lang_druck(nummer: int) -> void:
+	# Nur derselbe Druck, der Finger liegt noch und hat sich nicht bewegt
+	if nummer != _lang_druck_nummer or _hat_bewegt or _finger.size() > 1:
+		return
+	if _ziehen == Ziehen.NICHTS or _ziehen == Ziehen.GESTE:
+		return
+	var beet_id: String = beet_unter(_zieh_start_welt)
+	if beet_id.is_empty():
+		return
+	# Was der Druck angefangen hat (Ansicht ziehen, Objekt bewegen, Tipp-Aktion), verwerfen
+	_brich_ziehen_ab()
+	bepflanzung_angefordert.emit(beet_id)
+
+
+## Bepflanzbare Fläche an pos_welt: im Beet-Modus das offene Beet (aber nicht auf einer Pflanze),
+## in der Übersicht das oberste Beet bzw. der oberste Rasen.
+func beet_unter(pos_welt: Vector2) -> String:
+	if ist_beet_modus():
+		var beet: Dictionary = finde_objekt(aktives_beet_id)
+		if _objekt_rect(beet).has_point(pos_welt) and _treffer_pflanze(beet, pos_welt).is_empty():
+			return aktives_beet_id
+		return ""
+	var treffer_id: String = _treffer_objekt(pos_welt)
+	if GartenObjektFactory.ist_bepflanzbar(String(finde_objekt(treffer_id).get("typ", ""))):
+		return treffer_id
+	return ""
+
+
 ## Wählt aus, was unter der Maus liegt (wie ein Linksklick, aber ohne Beet zu öffnen), und meldet das Menü an.
 func _oeffne_kontextmenue(pos_bildschirm: Vector2) -> void:
 	var pos_welt: Vector2 = bildschirm_zu_welt(pos_bildschirm)
@@ -602,6 +645,8 @@ func _linksklick(pos_bildschirm: Vector2, shift: bool) -> void:
 	_zieh_start_bildschirm = pos_bildschirm
 	_zieh_start_welt = bildschirm_zu_welt(pos_bildschirm)
 	_hat_bewegt = false
+	if _touch_modus:
+		_starte_lang_druck()
 	if ist_beet_modus():
 		_linksklick_im_beet(_zieh_start_welt, shift)
 	else:

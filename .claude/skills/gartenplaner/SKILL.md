@@ -103,6 +103,9 @@ Juglon der Walnuss, Lauch ↔ Hülsenfrüchte). Vor dem Eintragen auf Widersprü
 - `BeetSortierer.sortiere(beet, db, hindernisse)`: gieriges Packen an Kontaktpunkten.
   `hindernisse_fuer(plan, flaeche)` = Objekte **über** der Fläche (Z-Reihenfolge), außer anderen Rasenflächen.
   Im Rasen darf die halbe Wurzel über den Rand ragen, die Baumscheibe nicht.
+- **Bepflanzung planen** (Rechtsklick-Menü oder Finger 0,5 s ruhig auf Beet/Rasen → Canvas-Signal
+  `bepflanzung_angefordert`): Dialog `ui/szenen/beet_bepflanzen_dialog.tscn`, Rechnen in `BeetBepflanzer.plane()`
+  (Abstand WURZEL/ANZAHL, Anordnung REIHEN/RASTER/GEMISCHT, horizontal/vertikal, Hindernisse, bleibende Pflanzen).
 - Rasen öffnet sich per **Doppelklick/Doppeltipp** (Einzelklick wählt nur aus), Beete per Klick/Tipp.
 
 ## Zeichenfläche (Eingabe)

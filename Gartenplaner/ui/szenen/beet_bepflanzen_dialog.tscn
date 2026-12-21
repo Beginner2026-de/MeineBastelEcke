@@ -1,0 +1,161 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/dialoge/beet_bepflanzen_dialog.gd" id="1_bd"]
+[ext_resource type="Script" path="res://Gartenplaner/ui/beet_vorschau.gd" id="2_bv"]
+
+[node name="BeetBepflanzenDialog" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.03, 0.68)
+script = ExtResource("1_bd")
+
+[node name="Mitte" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Fenster" type="PanelContainer" parent="Mitte"]
+custom_minimum_size = Vector2(860, 600)
+layout_mode = 2
+
+[node name="Spalte" type="VBoxContainer" parent="Mitte/Fenster"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titel" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Bepflanzung planen"
+
+[node name="Untertitel" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Beet · 200 × 100 cm"
+auto_translate_mode = 2
+
+[node name="Inhalt" type="HBoxContainer" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="Links" type="ScrollContainer" parent="Mitte/Fenster/Spalte/Inhalt"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Einstellungen" type="VBoxContainer" parent="Mitte/Fenster/Spalte/Inhalt/Links"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="PflanzenTitel" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+text = "1. Pflanzen"
+
+[node name="Suche" type="LineEdit" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+placeholder_text = "Pflanze suchen und hinzufügen…"
+clear_button_enabled = true
+
+[node name="Treffer" type="ItemList" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+tooltip_text = "Antippen bzw. Doppelklick fügt die Pflanze hinzu"
+auto_translate_mode = 2
+
+[node name="Gewaehlt" type="VBoxContainer" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Leer" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+text = "Noch keine Pflanze gewählt – oben suchen und antippen."
+autowrap_mode = 3
+
+[node name="AbstandTitel" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+text = "2. Wie viele?"
+
+[node name="Abstand" type="OptionButton" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+tooltip_text = "Nach Wurzelbreite: so viele, wie mit dem nötigen Abstand passen.
+Feste Anzahl: genau so viele je Pflanze, gleichmäßig verteilt."
+selected = 0
+item_count = 2
+popup/item_0/text = "Nach Wurzelbreite (so viele wie passen)"
+popup/item_0/id = 0
+popup/item_1/text = "Feste Anzahl je Pflanze"
+popup/item_1/id = 1
+
+[node name="AnordnungTitel" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+text = "3. Anordnung"
+
+[node name="Anordnung" type="OptionButton" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+tooltip_text = "Reihen: jede Reihe eine Art. Raster: jede Art ein eigener Block.
+Gemischt: die Arten wechseln sich ab (Mischkultur)."
+selected = 0
+item_count = 3
+popup/item_0/text = "In Reihen (Linien)"
+popup/item_0/id = 0
+popup/item_1/text = "Im Raster (Blöcke je Pflanze)"
+popup/item_1/id = 1
+popup/item_2/text = "Gemischt"
+popup/item_2/id = 2
+
+[node name="Richtung" type="OptionButton" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+tooltip_text = "In welche Richtung die Reihen bzw. Blöcke laufen"
+selected = 0
+item_count = 2
+popup/item_0/text = "Horizontal"
+popup/item_0/id = 0
+popup/item_1/text = "Vertikal"
+popup/item_1/id = 1
+
+[node name="Ersetzen" type="CheckBox" parent="Mitte/Fenster/Spalte/Inhalt/Links/Einstellungen"]
+layout_mode = 2
+tooltip_text = "An: das Beet wird neu bepflanzt. Aus: die neuen Pflanzen kommen in die Lücken."
+button_pressed = true
+text = "Vorhandene Pflanzen ersetzen"
+
+[node name="Rechts" type="VBoxContainer" parent="Mitte/Fenster/Spalte/Inhalt"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="VorschauTitel" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Rechts"]
+layout_mode = 2
+text = "Vorschau"
+
+[node name="Vorschau" type="Control" parent="Mitte/Fenster/Spalte/Inhalt/Rechts"]
+custom_minimum_size = Vector2(200, 160)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_bv")
+
+[node name="Zusammenfassung" type="Label" parent="Mitte/Fenster/Spalte/Inhalt/Rechts"]
+layout_mode = 2
+text = "–"
+autowrap_mode = 3
+auto_translate_mode = 2
+
+[node name="Knoepfe" type="HBoxContainer" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Abbrechen" type="Button" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+tooltip_text = "Schließen, ohne etwas zu ändern (Esc)"
+text = "Abbrechen"
+
+[node name="Bepflanzen" type="Button" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+tooltip_text = "Pflanzen wie in der Vorschau ins Beet setzen (Enter)"
+text = "Bepflanzen"

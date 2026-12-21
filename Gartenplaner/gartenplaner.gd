@@ -57,7 +57,7 @@ var _verlauf: GartenVerlauf = GartenVerlauf.new()
 var _merk_rest: float = 0.0
 ## Rechtsklick-Menü auf der Zeichenfläche (nur PC)
 var _kontext: PopupMenu = null
-enum Kontext { BEPFLANZEN, DUPLIZIEREN, NACH_VORN, NACH_HINTEN, LOESCHEN, EINPASSEN, IN_DATENBANK, SORTIEREN, ABSTAENDE, BEET_SCHLIESSEN }
+enum Kontext { BEPFLANZUNG_PLANEN, BEPFLANZEN, DUPLIZIEREN, NACH_VORN, NACH_HINTEN, LOESCHEN, EINPASSEN, IN_DATENBANK, SORTIEREN, ABSTAENDE, BEET_SCHLIESSEN }
 
 
 func _ready() -> void:
@@ -292,6 +292,7 @@ func _verbinde_signale() -> void:
 	_canvas.zoom_geaendert.connect(_kopfleiste.zeige_zoom)
 	_canvas.kontextmenue_angefordert.connect(_zeige_kontextmenue)
 	_canvas.per_taste_verschoben.connect(_merke_spaeter)
+	_canvas.bepflanzung_angefordert.connect(_oeffne_bepflanzung)
 
 
 # =====================================================================
@@ -638,6 +639,45 @@ func _entferne_pflanze(beet_id: String, instanz_id: String) -> void:
 
 
 ## Ordnet die Pflanzen des offenen Beets mit BeetSortierer neu an.
+# =====================================================================
+#  BEPFLANZUNG PLANEN (Rechtsklick / lange drücken auf einem Beet)
+# =====================================================================
+
+const BEPFLANZEN_DIALOG: PackedScene = preload("res://Gartenplaner/ui/szenen/beet_bepflanzen_dialog.tscn")
+
+
+func _oeffne_bepflanzung(beet_id: String) -> void:
+	var beet: Dictionary = _canvas.finde_objekt(beet_id)
+	if beet.is_empty() or not GartenObjektFactory.ist_bepflanzbar(String(beet.get("typ", ""))) or _dialog_offen():
+		return
+	var dialog: BeetBepflanzenDialog = BEPFLANZEN_DIALOG.instantiate() as BeetBepflanzenDialog
+	dialog.beet = beet
+	dialog.datenbank = _datenbank
+	dialog.hindernisse = BeetSortierer.hindernisse_fuer(_plan, beet)
+	add_child(dialog)
+	dialog.bepflanzen.connect(_bepflanze_beet)
+
+
+func _bepflanze_beet(beet_id: String, pflanzen: Array[Dictionary], ersetzen: bool) -> void:
+	var beet: Dictionary = _canvas.finde_objekt(beet_id)
+	if beet.is_empty():
+		return
+	var liste: Array = [] if ersetzen else beet.get("pflanzen", [])
+	var basis_id: String = GartenDatenbankService.generiere_id("inst")
+	for i: int in range(pflanzen.size()):
+		var p: Dictionary = pflanzen[i]
+		liste.append({"instanz_id": "%s_%d" % [basis_id, i], "pflanze_id": String(p["pflanze_id"]),
+			"pos": p["pos"], "notiz": ""})
+	beet["pflanzen"] = liste
+	if _canvas.ist_beet_modus():
+		_canvas.waehle_pflanze("")
+	_zeige_toast("%d Pflanzen gesetzt" % pflanzen.size())
+	Loggie.info("Beet %s bepflanzt: %d Pflanzen (ersetzen: %s)" % [beet_id, pflanzen.size(), str(ersetzen)])
+	_merke_jetzt()
+	_canvas.queue_redraw()
+	_aktualisiere_leisten()
+
+
 func _sortiere_beet() -> void:
 	var beet: Dictionary = _canvas.finde_objekt(_canvas.aktives_beet_id)
 	var liste: Array = beet.get("pflanzen", [])
@@ -936,6 +976,7 @@ func _zeige_kontextmenue(pos_bildschirm: Vector2) -> void:
 			_kontext.add_separator()
 			_kontext.add_item("Pflanze entfernen", Kontext.LOESCHEN, KEY_DELETE)
 		else:
+			_kontext.add_item("Bepflanzung planen…", Kontext.BEPFLANZUNG_PLANEN)
 			_kontext.add_item("Beet automatisch sortieren", Kontext.SORTIEREN)
 			_kontext.add_item("Abstandskreise ausblenden" if _canvas.zeige_abstaende else "Abstandskreise einblenden", Kontext.ABSTAENDE)
 			_kontext.add_separator()
@@ -947,7 +988,8 @@ func _zeige_kontextmenue(pos_bildschirm: Vector2) -> void:
 		else:
 			var typ: String = String(obj.get("typ", ""))
 			if typ == GartenObjektFactory.TYP_PFLANZBEET or typ == GartenObjektFactory.TYP_GRUENFLAECHE:
-				_kontext.add_item("Bepflanzen", Kontext.BEPFLANZEN)
+				_kontext.add_item("Bepflanzung planen…", Kontext.BEPFLANZUNG_PLANEN)
+				_kontext.add_item("Beet öffnen" if typ == GartenObjektFactory.TYP_PFLANZBEET else "Rasen öffnen", Kontext.BEPFLANZEN)
 			_kontext.add_item("Duplizieren", Kontext.DUPLIZIEREN, (strg | KEY_D) as Key)
 			_kontext.add_separator()
 			_kontext.add_item("Nach vorn", Kontext.NACH_VORN)
@@ -962,6 +1004,8 @@ func _zeige_kontextmenue(pos_bildschirm: Vector2) -> void:
 func _on_kontextmenue(id: int) -> void:
 	var objekt_id: String = _canvas.ausgewaehltes_objekt_id
 	match id:
+		Kontext.BEPFLANZUNG_PLANEN:
+			_oeffne_bepflanzung(_canvas.aktives_beet_id if _canvas.ist_beet_modus() else objekt_id)
 		Kontext.BEPFLANZEN:
 			_canvas.zoome_auf_beet(objekt_id, true)
 		Kontext.DUPLIZIEREN:
@@ -988,6 +1032,6 @@ func _on_kontextmenue(id: int) -> void:
 ## Solange ein Fenster über dem Garten liegt, gelten die Kürzel des Gartens nicht.
 func _dialog_offen() -> bool:
 	for kind: Node in get_children():
-		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog:
+		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog:
 			return true
 	return false
