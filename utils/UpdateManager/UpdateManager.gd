@@ -49,6 +49,8 @@ var neueste: Dictionary = {}
 var fehler_text: String = ""
 
 var _http: HTTPRequest
+## In dieser Sitzung "Später" gewählt
+var _spaeter: bool = false
 
 
 ## Namensmuster der passenden Release-Datei, z. B. "MeineBastelEcke-v*-linux-x86_64.*".
@@ -365,15 +367,28 @@ func status_text() -> String:
 	return tr("Noch nicht geprüft.")
 
 
-## Soll das Hauptmenü den Hinweis zeigen? (nicht, wenn der Nutzer diese Version übersprungen hat)
+## Soll der Update-Hinweis (UpdateHinweis) erscheinen? Nicht, wenn der Nutzer diese Version
+## übersprungen oder in dieser Sitzung schon "Später" gewählt hat.
 func soll_hinweis_zeigen() -> bool:
-	return status == Status.UPDATE_VERFUEGBAR \
+	return status == Status.UPDATE_VERFUEGBAR and not _spaeter \
 		and String(neueste.get("version", "")) != String(einstellungen["ignorierte_version"])
 
 
 func ueberspringe_version(version: String) -> void:
 	einstellungen["ignorierte_version"] = version
 	speichere_einstellungen()
+	status_geaendert.emit()
+
+
+## "Später": bis zum nächsten Programmstart nicht mehr erinnern.
+func spaeter_erinnern() -> void:
+	_spaeter = true
+	status_geaendert.emit()
+
+
+## Kurzer Hinweis, wie das Update bei dieser Installationsart eingespielt wird ("" = nur herunterladen).
+func anleitung() -> String:
+	return ""
 
 
 ## Öffnet die passende Datei im Browser – oder die Release-Seite, wenn keine Datei passt.

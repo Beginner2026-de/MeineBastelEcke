@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://b8rscerrftfpr" path="res://Hauptmenü/hauptmenü.gd" id="1_fwphb"]
 [ext_resource type="Script" uid="uid://cuy0vpr6xb2ih" path="res://Hauptmenü/exit_game.gd" id="2_m1wvj"]
+[ext_resource type="PackedScene" path="res://UI/update_hinweis/update_hinweis.tscn" id="3_hinweis"]
 
 [node name="Hauptmenü" type="Control" unique_id=1113670243]
 layout_mode = 3
@@ -34,6 +35,9 @@ size_flags_horizontal = 6
 size_flags_vertical = 1
 text = "Menü"
 horizontal_alignment = 1
+
+[node name="UpdateHinweis" parent="VBoxContainer" instance=ExtResource("3_hinweis")]
+layout_mode = 2
 
 [node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer" unique_id=1705456635]
 layout_mode = 2

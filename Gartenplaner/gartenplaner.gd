@@ -23,6 +23,8 @@ const SPEICHER_APP: String = "garten"
 const TOAST_DAUER: float = 3.2
 ## Eingaben in den Leisten (Tippen, SpinBox) werden erst nach dieser Pause zu einem Rückgängig-Schritt.
 const MERK_PAUSE: float = 0.6
+## Balken "Neue Version verfügbar" unter der Kopfleiste
+const UPDATE_HINWEIS: PackedScene = preload("res://UI/update_hinweis/update_hinweis.tscn")
 
 # Daten
 var _plan: GartenPlan
@@ -126,6 +128,8 @@ func _baue_oberflaeche() -> void:
 
 	_kopfleiste = GartenKopfleiste.new()
 	spalte.add_child(_kopfleiste)
+	# Neue Version? Als eigene App ist das der einzige Ort, an dem man davon erfährt.
+	spalte.add_child(_mache_update_hinweis())
 
 	var mitte: HBoxContainer = HBoxContainer.new()
 	mitte.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -242,6 +246,20 @@ func _zeige_details(an: bool) -> void:
 	_rechts_rahmen.visible = an
 	_details_knopf.text = "Details ausblenden" if an else "Details"
 	GartenTheme.style_button(_details_knopf, "werkzeug_aktiv" if an else "neutral", 6, 12, 7, 13)
+
+
+## Update-Hinweis aus der gemeinsamen Szene, Knöpfe und Text im Stil des Gartenplaners.
+func _mache_update_hinweis() -> UpdateHinweis:
+	var hinweis: UpdateHinweis = UPDATE_HINWEIS.instantiate() as UpdateHinweis
+	# Erst nach _ready (Farben aus der Szene) die eigenen Stile setzen
+	hinweis.ready.connect(func() -> void:
+		GartenTheme.style_button(hinweis.get_node("%Herunterladen") as Button, "primaer")
+		GartenTheme.style_button(hinweis.get_node("%Spaeter") as Button, "neutral")
+		GartenTheme.style_button(hinweis.get_node("%Ueberspringen") as Button, "neutral")
+		GartenTheme.style_label(hinweis.get_node("%Text") as Label, 15)
+		GartenTheme.style_label(hinweis.get_node("%Anleitung") as Label, 13, true)
+	)
+	return hinweis
 
 
 func _mache_statuszeile() -> PanelContainer:
