@@ -85,6 +85,9 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		berichte.append("v4→5: " + _migriere_v4_auf_v5(db, standard))
 	if db.version < 6:
 		berichte.append("v5→6: " + _migriere_v5_auf_v6(db))
+	if db.version < 7:
+		berichte.append("v6→7: %d Winterhärten ergänzt" % ergaenze_winterhaerte(db))
+		db.version = 7
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 
@@ -161,6 +164,19 @@ static func _migriere_v5_auf_v6(db: PflanzenDatenbank) -> String:
 			anzahl += 1
 	db.version = 6
 	return "%d Beziehungen ergänzt" % anzahl
+
+
+## Trägt die Winterhärte aus PflanzenKlima ein, wo das Feld noch leer ist (Nutzerwerte bleiben).
+static func ergaenze_winterhaerte(db: PflanzenDatenbank) -> int:
+	var anzahl: int = 0
+	for e: PflanzeEintrag in db.eintraege:
+		if e == null or e.winterhaerte_c != PflanzeEintrag.WINTERHAERTE_UNBEKANNT:
+			continue
+		var wert: int = PflanzenKlima.winterhaerte_fuer(e.id)
+		if wert != PflanzeEintrag.WINTERHAERTE_UNBEKANNT:
+			e.winterhaerte_c = wert
+			anzahl += 1
+	return anzahl
 
 
 ## Typisierte Arrays (Monate) brauchen assign(), alles andere geht direkt.

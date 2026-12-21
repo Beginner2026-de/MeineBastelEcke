@@ -208,8 +208,16 @@ func _mehr_anzeigen() -> void:
 
 func _fuelle_liste() -> void:
 	GartenTheme.leere(_liste)
-	var treffer: Array[PflanzeEintrag] = _filter.filtere(_datenbank.sortierte_eintraege())
+	var treffer: Array[PflanzeEintrag] = []
+	var verborgen: int = 0
+	for e: PflanzeEintrag in _filter.filtere(_datenbank.sortierte_eintraege()):
+		if GartenStandort.zeigen(e):
+			treffer.append(e)
+		else:
+			verborgen += 1
 	_treffer_lbl.text = "%d von %d Pflanzen" % [treffer.size(), _datenbank.eintraege.size()]
+	if verborgen > 0:
+		_treffer_lbl.text += " · %d wegen Standort ausgeblendet" % verborgen
 	for i: int in range(mini(treffer.size(), _angezeigt)):
 		_liste.add_child(_pflanzen_knopf(treffer[i]))
 	if treffer.is_empty():

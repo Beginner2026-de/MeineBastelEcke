@@ -5,6 +5,8 @@ extends Resource
 ## Beziehungen zu anderen Pflanzen (gut / neutral / schlecht) stehen NICHT hier,
 ## sondern einmalig in PflanzenDatenbank.beziehungen.
 
+## winterhaerte_c nicht eingetragen
+const WINTERHAERTE_UNBEKANNT: int = 99
 enum Licht { VOLLSONNE, SONNIG, HALBSCHATTEN, SCHATTEN }
 enum Wasser { GERING, MITTEL, HOCH }
 enum Naehrstoff { SCHWACH, MITTEL, STARK }
@@ -57,6 +59,9 @@ const ALTE_FELDER: Array[String] = [
 @export var frostempfindlich: bool = false
 ## Bleibt mehrere Jahre am selben Platz (z. B. Erdbeere, Rhabarber, Schnittlauch)
 @export var mehrjaehrig: bool = false
+## Tiefste Wintertemperatur, die die Pflanze im Freien übersteht (°C). WINTERHAERTE_UNBEKANNT = aus den
+## übrigen Angaben schätzen (siehe winterhaerte()). Gilt für alles, was im Beet überwintert.
+@export_range(-50, 99) var winterhaerte_c: int = WINTERHAERTE_UNBEKANNT
 
 @export_group("Zeiten")
 ## Monate 1–12. Aussaat = Direktsaat oder Auspflanzen ins Beet.
@@ -168,7 +173,27 @@ func naehrstoff_text() -> String:
 
 func temperatur_text() -> String:
 	var text: String = "%d–%d °C" % [temperatur_min, temperatur_max]
-	return text + (", frostempfindlich" if frostempfindlich else ", verträgt leichten Frost")
+	text += ", frostempfindlich" if frostempfindlich else ", verträgt leichten Frost"
+	if ueberwintert():
+		text += ", winterhart bis %d °C" % winterhaerte()
+	return text
+
+
+## Bleibt über den Winter im Beet (mehrjährig oder zweijährig mit eingetragener Winterhärte).
+func ueberwintert() -> bool:
+	return mehrjaehrig or winterhaerte_c != WINTERHAERTE_UNBEKANNT
+
+
+## Tiefste verträgliche Wintertemperatur; ohne Eintrag geschätzt: frostempfindlich +5 °C,
+## Gehölze mit negativer Mindesttemperatur diese, sonst −20 °C (mehrjährig) bzw. −5 °C (einjährig).
+func winterhaerte() -> int:
+	if winterhaerte_c != WINTERHAERTE_UNBEKANNT:
+		return winterhaerte_c
+	if frostempfindlich:
+		return 5
+	if mehrjaehrig and temperatur_min < 0:
+		return temperatur_min
+	return -20 if mehrjaehrig else -5
 
 
 func lebensdauer_text() -> String:

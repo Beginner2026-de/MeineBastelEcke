@@ -64,6 +64,7 @@ var _naehrstoff_auswahl: OptionButton
 var _temp_min_spin: SpinBox
 var _temp_max_spin: SpinBox
 var _frost_check: CheckBox
+var _winterhart_spin: SpinBox
 var _mehrjaehrig_check: CheckBox
 
 # Reiter "Wuchs"
@@ -346,6 +347,9 @@ func _baue_reiter_standort() -> ScrollContainer:
 	_feld(temp, "Temperatur von", _temp_min_spin)
 	_temp_max_spin = _mache_temperatur_spin()
 	_feld(temp, "bis", _temp_max_spin)
+	_winterhart_spin = _mache_temperatur_spin()
+	_winterhart_spin.tooltip_text = "Tiefste Wintertemperatur, die die Pflanze im Freien übersteht.\nWird mit dem Standort verglichen (Garten-Einstellungen → Standort)."
+	_feld(temp, "Winterhart bis", _winterhart_spin)
 
 	_frost_check = GartenTheme.mache_checkbox("Frostempfindlich (erst nach den Eisheiligen ins Freie)")
 	reiter.add_child(_frost_check)
@@ -420,7 +424,7 @@ func _aktualisiere_abstand_ergebnis() -> void:
 
 
 func _mache_temperatur_spin() -> SpinBox:
-	var spin: SpinBox = GartenTheme.mache_cm_spin(15.0, -20.0, 45.0, 1.0)
+	var spin: SpinBox = GartenTheme.mache_cm_spin(15.0, -50.0, 45.0, 1.0)
 	spin.suffix = " °C"
 	spin.custom_minimum_size = Vector2(130.0, 34.0)
 	spin.size_flags_horizontal = Control.SIZE_FILL
@@ -658,6 +662,7 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_temp_min_spin.value = e.temperatur_min
 	_temp_max_spin.value = e.temperatur_max
 	_frost_check.button_pressed = e.frostempfindlich
+	_winterhart_spin.value = e.winterhaerte()
 	_mehrjaehrig_check.button_pressed = e.mehrjaehrig
 
 	_setze_monate("vorzucht", e.vorzucht_monate)
@@ -860,6 +865,9 @@ func _on_speichern() -> void:
 	e.temperatur_max = int(_temp_max_spin.value)
 	e.frostempfindlich = _frost_check.button_pressed
 	e.mehrjaehrig = _mehrjaehrig_check.button_pressed
+	# Nur eintragen, wenn vom geschätzten Wert abweichend geändert (sonst bleibt die Schätzung beweglich)
+	if int(_winterhart_spin.value) != e.winterhaerte():
+		e.winterhaerte_c = int(_winterhart_spin.value)
 	e.vorzucht_monate = _lies_monate("vorzucht")
 	e.aussaat_monate = _lies_monate("aussaat")
 	e.ernte_monate = _lies_monate("ernte")

@@ -134,6 +134,9 @@ func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	reiter.add_child(GartenTheme.mache_info_zeile("Temperatur", eintrag.temperatur_text(), Color("#ef7d57")))
 	reiter.add_child(GartenTheme.mache_info_zeile("Nährstoffe", eintrag.naehrstoff_text(), GartenTheme.AKZENT_ERNTE))
 	reiter.add_child(GartenTheme.mache_info_zeile("Dauer", eintrag.lebensdauer_text(), GartenTheme.AKZENT_VORZUCHT))
+	var grund: String = GartenStandort.grund(eintrag)
+	reiter.add_child(GartenTheme.mache_info_zeile("Standort", "passt zur Region" if grund.is_empty() else grund,
+		GartenTheme.akzent() if grund.is_empty() else GartenTheme.AKZENT_GEFAHR))
 	reiter.add_child(GartenTheme.mache_info_zeile("Wuchs", eintrag.wuchs_text(), eintrag.farbe))
 	reiter.add_child(GartenTheme.mache_info_zeile("Wurzeln", eintrag.wurzel_text(), Color("#a0785a")))
 	if eintrag.keimrate < 1.0:

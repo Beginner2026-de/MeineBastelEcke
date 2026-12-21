@@ -177,6 +177,7 @@ static func erstelle_standard_datenbank() -> PflanzenDatenbank:
 	_fuege_standard_beziehungen_hinzu(db)
 	PflanzenKatalog.fuege_beziehungen_hinzu(db)
 	db.deko_eintraege = DekoKatalog.erstelle_standard()
+	PflanzenMigration.ergaenze_winterhaerte(db)
 	return db
 
 

@@ -5,6 +5,8 @@ extends VBoxContainer
 
 ## einpassen = true, wenn die Ansicht neu eingepasst werden soll (Schnellgrößen).
 signal plan_geaendert(einpassen: bool)
+## "Standort & Pflanzenauswahl…" gedrückt
+signal standort_gedrueckt()
 
 const SCHNELLGROESSEN: Array[Vector2] = [
 	Vector2(600.0, 400.0), Vector2(800.0, 600.0), Vector2(1000.0, 800.0), Vector2(1200.0, 800.0),
@@ -53,6 +55,18 @@ func zeige(plan: GartenPlan, datenbank: PflanzenDatenbank) -> void:
 		btn.pressed.connect(_on_schnellgroesse.bind(groesse))
 		schnell.add_child(btn)
 	add_child(schnell)
+
+	add_child(HSeparator.new())
+	add_child(GartenTheme.mache_sektion_titel("Standort"))
+	var region: Label = GartenTheme.mache_label(GartenStandort.region_text(), 13)
+	region.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(region)
+	add_child(GartenTheme.mache_hinweis("Nur passende Pflanzen werden angezeigt." if GartenStandort.nur_passende
+		else "Alle Pflanzen werden angezeigt."))
+	var standort: Button = GartenTheme.mache_button("Standort & Pflanzenauswahl…", "neutral", 13)
+	standort.tooltip_text = "Klimaregion wählen und Pflanzen ein- oder ausblenden"
+	standort.pressed.connect(standort_gedrueckt.emit)
+	add_child(standort)
 
 	add_child(HSeparator.new())
 	add_child(GartenTheme.mache_sektion_titel("Übersicht"))

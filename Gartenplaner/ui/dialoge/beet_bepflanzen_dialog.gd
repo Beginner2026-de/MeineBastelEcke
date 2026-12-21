@@ -125,7 +125,7 @@ func _fuelle_treffer() -> void:
 	_treffer.clear()
 	var text: String = _suche.text.strip_edges().to_lower()
 	for e: PflanzeEintrag in datenbank.sortierte_eintraege():
-		if _ist_gewaehlt(e.id):
+		if _ist_gewaehlt(e.id) or not GartenStandort.zeigen(e):
 			continue
 		if not text.is_empty() and not e.pflanzen_name.to_lower().contains(text):
 			continue

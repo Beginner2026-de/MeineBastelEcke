@@ -398,7 +398,23 @@ func _zeige_garten_einstellungen() -> Control:
 	_rechts.add_child(ansicht)
 	ansicht.zeige(_plan, _datenbank)
 	ansicht.plan_geaendert.connect(_on_plan_geaendert)
+	ansicht.standort_gedrueckt.connect(_oeffne_standort)
 	return ansicht
+
+
+const STANDORT_DIALOG: PackedScene = preload("res://Gartenplaner/ui/szenen/standort_dialog.tscn")
+
+
+func _oeffne_standort() -> void:
+	if _dialog_offen():
+		return
+	var dialog: StandortDialog = STANDORT_DIALOG.instantiate() as StandortDialog
+	dialog.datenbank = _datenbank
+	add_child(dialog)
+	# Nach dem Schließen (Fertig oder Abbrechen) Listen und Steckbrief neu aufbauen
+	dialog.tree_exited.connect(func() -> void:
+		if is_inside_tree():
+			_aktualisiere_leisten())
 
 
 func _zeige_objekt_inspector(obj: Dictionary, im_beet_modus: bool) -> Control:
@@ -1032,6 +1048,6 @@ func _on_kontextmenue(id: int) -> void:
 ## Solange ein Fenster über dem Garten liegt, gelten die Kürzel des Gartens nicht.
 func _dialog_offen() -> bool:
 	for kind: Node in get_children():
-		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog:
+		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog or kind is StandortDialog:
 			return true
 	return false

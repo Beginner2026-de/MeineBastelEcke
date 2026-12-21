@@ -88,6 +88,15 @@ Monate 1–12; Gehölze und gekaufte Pflanzen `keimrate` 1.0 (dann „Pflanzen�
   UI: `PflanzenFilterLeiste`; Filterzustand als `static var`, damit er beim Neuaufbau erhalten bleibt.
 - Unbekannte Merkmal-IDs warnt `PflanzenMerkmale.aus_text()` über Loggie.
 
+### Standort (Klimaregion)
+
+`GartenStandort` (static, `user://einstellungen.cfg [garten_standort]`): Region aus `REGIONEN`
+(Wintertiefst, Sommer), `nur_passende`, pro Pflanze Modus Automatisch/Immer/Nie. `zeigen(e)` filtert die
+Beet-Palette und den Bepflanzen-Dialog (nicht die Datenbank), `grund(e)` erklärt (Steckbrief, Dialog).
+Winterhärte: Feld `winterhaerte_c` (99 = geschätzt über `winterhaerte()`), Standardwerte in
+`PflanzenKlima.WINTERHAERTE` – neue mehrjährige Katalogpflanzen dort eintragen. Dialog: `ui/szenen/standort_dialog.tscn`,
+geöffnet aus den Garten-Grundeinstellungen.
+
 ### Beziehungen
 
 `MischkulturService.sammle_empfehlungen()` speist den Reiter „Passt dazu“. Jede Pflanze soll mindestens zwei

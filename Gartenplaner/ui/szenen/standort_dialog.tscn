@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/dialoge/standort_dialog.gd" id="1_sd"]
+
+[node name="StandortDialog" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.03, 0.68)
+script = ExtResource("1_sd")
+
+[node name="Mitte" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Fenster" type="PanelContainer" parent="Mitte"]
+custom_minimum_size = Vector2(760, 640)
+layout_mode = 2
+
+[node name="Spalte" type="VBoxContainer" parent="Mitte/Fenster"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Titel" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Standort & Pflanzenauswahl"
+
+[node name="Hinweis" type="Label" parent="Mitte/Fenster/Spalte"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+text = "Wo liegt dein Garten? Danach richtet sich, welche Pflanzen den Winter überstehen und welchen der Sommer warm genug ist. Einzelne Pflanzen kannst du unten immer oder nie anzeigen lassen."
+autowrap_mode = 3
+
+[node name="RegionTitel" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Klimaregion"
+
+[node name="Region" type="OptionButton" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+tooltip_text = "Grobe Klimaregion; Höhenlage und Stadtklima verschieben die Werte."
+auto_translate_mode = 2
+fit_to_longest_item = false
+
+[node name="RegionInfo" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Winter bis −20 °C · Sommer um 24 °C"
+auto_translate_mode = 2
+
+[node name="NurPassende" type="CheckBox" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+tooltip_text = "Aus: alle Pflanzen erscheinen in den Listen (außer \"Nie zeigen\")."
+text = "Nur Pflanzen anzeigen, die hier wachsen"
+
+[node name="PflanzenTitel" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "Einzelne Pflanzen"
+
+[node name="Werkzeuge" type="HBoxContainer" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Suche" type="LineEdit" parent="Mitte/Fenster/Spalte/Werkzeuge"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Pflanze suchen…"
+clear_button_enabled = true
+
+[node name="NurUnpassende" type="CheckBox" parent="Mitte/Fenster/Spalte/Werkzeuge"]
+layout_mode = 2
+tooltip_text = "Nur Pflanzen zeigen, die in der Region nicht passen"
+text = "Nur unpassende"
+
+[node name="Liste" type="Tree" parent="Mitte/Fenster/Spalte"]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+columns = 3
+column_titles_visible = true
+hide_root = true
+select_mode = 1
+auto_translate_mode = 2
+
+[node name="Zaehler" type="Label" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+text = "0 Pflanzen ausgeblendet"
+auto_translate_mode = 2
+
+[node name="Knoepfe" type="HBoxContainer" parent="Mitte/Fenster/Spalte"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Zuruecksetzen" type="Button" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+tooltip_text = "Alle Pflanzen wieder auf \"Automatisch\" stellen"
+text = "Einzelwahl zurücksetzen"
+
+[node name="Platz" type="Control" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Abbrechen" type="Button" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+tooltip_text = "Schließen, ohne zu speichern (Esc)"
+text = "Abbrechen"
+
+[node name="Fertig" type="Button" parent="Mitte/Fenster/Spalte/Knoepfe"]
+layout_mode = 2
+tooltip_text = "Speichern und schließen (Enter)"
+text = "Fertig"

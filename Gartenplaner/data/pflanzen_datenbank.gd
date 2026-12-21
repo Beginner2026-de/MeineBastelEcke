@@ -12,7 +12,9 @@ extends Resource
 ## Version 4: Wuchshöhe, Wuchsbreite, Wurzelbereich und Keimrate statt eines festen Pflanzabstands.
 ## Version 5: Art (Gemüse, Kräuter, Blumen, Sträucher, Bäume), Merkmale, Blütezeit,
 ##            viele neue Pflanzen und der Deko-Katalog.
-const AKTUELLE_VERSION: int = 6
+## Version 6: weitere Beziehungen.
+## Version 7: Winterhärte (winterhaerte_c) für den Standort-Filter.
+const AKTUELLE_VERSION: int = 7
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []
