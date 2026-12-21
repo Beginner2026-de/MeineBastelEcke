@@ -14,6 +14,18 @@ description: Versionen, GitHub-Release-Workflow, Export-Vorlagen (Windows, Linux
 
 Godot-Version im Workflow: `env.GODOT_VERSION` (aktuell 4.7.2), Godot + Vorlagen werden gecacht.
 
+## Ein Release pro App (keine Ordner bei GitHub)
+
+GitHub-Releases haben eine flache Dateiliste ohne Ordner. Darum veröffentlicht der Workflow **pro App ein
+eigenes Release**: Haupt-App Tag `vX.Y.Z` (als „Latest“), Feature-Apps `<feature>-vX.Y.Z`
+(z. B. `gartenplaner-v0.0.9`, nicht „Latest“, Haupt-App wird zuletzt erstellt). `alle_exporte.py` legt
+die Dateien in `build/<App>/` (je mit `version.json`) und die Liste in `build/releases.json`; der Schritt
+„Releases veröffentlichen“ erstellt sie mit `gh release create`. x86_64-Dateien werden zuerst
+hochgeladen (v0.0.2 nimmt die erste Datei mit „linux“ im Namen).
+
+Updater: `application/config/update_tag` (vom Export-Skript gesetzt, z. B. `gartenplaner-v`) bestimmt,
+welche Releases zur App gehören; fehlt ein eigenes, gilt das alte gemeinsame `v…`-Release.
+
 ## Export-Vorlagen dynamisch
 
 `.github/scripts/alle_exporte.py` liest `export_presets.cfg` und baut **jede** Vorlage für Windows, Linux
@@ -21,7 +33,8 @@ und (mit Schlüssel) Android – Namen der Vorlagen sind egal, neue brauchen kei
 - Dateinamen: `<App>-v<Version>-<system>-<arch>.<ext>`; App = `config/name` bzw. bei eigenem Feature
   `config/name.<feature>` oder das Feature selbst (z. B. `gartenplaner-v0.0.7-android.apk`).
 - Vor jedem Export schreibt das Skript `application/config/update_datei` (Muster wie
-  `gartenplaner-v*-linux-arm64.*`) in `project.godot`; der `UpdateManager` sucht damit nur seine eigene Datei.
+  `gartenplaner-v*-linux-arm64.*`) und `application/config/update_tag` in `project.godot`; der
+  `UpdateManager` sucht damit nur sein eigenes Release und seine eigene Datei.
 - Android: Versionsname = Version, Versionscode = `1.2.3 → 10203`.
 - `NUR_ANZEIGEN=1 VERSION=0.0.0 python3 .github/scripts/alle_exporte.py` zeigt nur, was gebaut würde.
 - `*.idsig` (APK-Signatur v4 für `adb install --incremental`) wird vor dem Hochladen gelöscht.

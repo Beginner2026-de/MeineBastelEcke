@@ -12,9 +12,15 @@ Dateinamen:  <App>-v<Version>-<system>-<architektur>.exe / .zip
   App = config/name aus project.godot; bei Vorlagen mit eigenem Feature (z. B. "gartenplaner")
         der Name aus config/name.<feature>, sonst das Feature selbst.
 
-Damit der Updater im Programm die passende Datei findet, schreibt das Skript vor jedem Export
-das Namensmuster nach application/config/update_datei in project.godot (z. B.
-"gartenplaner-v*-linux-arm64.*"). Jedes Programm sucht dann nur nach seiner eigenen Art.
+Ein Release pro App: GitHub-Releases kennen keine Ordner, deshalb bekommt jede App ihr eigenes
+Release mit eigenem Tag – die Haupt-App "v<Version>", jede Feature-App "<feature>-v<Version>"
+(z. B. gartenplaner-v0.0.9). Die Dateien landen in <AUSGABE>/<App>/ (je mit eigener version.json),
+die Liste der Releases in <AUSGABE>/releases.json; der Workflow veröffentlicht daraus.
+
+Damit der Updater im Programm das passende Release und die passende Datei findet, schreibt das
+Skript vor jedem Export in project.godot:
+  application/config/update_tag    Tag-Anfang des eigenen Releases, z. B. "gartenplaner-v"
+  application/config/update_datei  Namensmuster der Datei, z. B. "gartenplaner-v*-linux-arm64.*"
 
 Android wird nur gebaut, wenn ein Signier-Schlüssel da ist (Umgebungsvariable
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH, dazu _USER und _PASSWORD; die liest Godot selbst).
@@ -83,12 +89,18 @@ def android_schluessel_da():
     return bool(pfad) and os.path.isfile(pfad)
 
 
-def setze_update_datei(projekt_text, muster):
-    """Schreibt application/config/update_datei in den [application]-Abschnitt."""
-    zeile = 'config/update_datei="%s"' % muster
-    if re.search(r"^config/update_datei=.*$", projekt_text, flags=re.M):
-        return re.sub(r"^config/update_datei=.*$", zeile, projekt_text, flags=re.M)
-    return re.sub(r"^(\[application\]\s*\n)", r"\1\n" + zeile + "\n", projekt_text, count=1, flags=re.M)
+def setze_einstellung(projekt_text, schluessel, wert):
+    """Schreibt application/<schluessel> in den [application]-Abschnitt."""
+    zeile = '%s="%s"' % (schluessel, wert)
+    muster = r"^" + re.escape(schluessel) + r"=.*$"
+    if re.search(muster, projekt_text, flags=re.M):
+        return re.sub(muster, lambda _: zeile, projekt_text, flags=re.M)
+    return re.sub(r"^(\[application\]\s*\n)", lambda t: t.group(1) + "\n" + zeile + "\n", projekt_text, count=1, flags=re.M)
+
+
+def setze_update_datei(projekt_text, muster, tag_anfang):
+    projekt_text = setze_einstellung(projekt_text, "config/update_datei", muster)
+    return setze_einstellung(projekt_text, "config/update_tag", tag_anfang)
 
 
 def main():
@@ -129,8 +141,10 @@ def main():
         architektur = text(optionen.get("binary_format/architecture")) or "x86_64"
         features = [f.strip() for f in text(vorlage.get("custom_features")).split(",") if f.strip()]
         app = app_name
+        tag_anfang = "v"
         if features:
             app = text(projekt.get("config/name." + features[0])) or features[0]
+            tag_anfang = sicher(features[0]).lower() + "-v"
         # Android-APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
         teil = system if system == "android" else "%s-%s" % (system, sicher(architektur))
         stamm = "%s-v%s-%s" % (sicher(app), version, teil)
@@ -143,6 +157,9 @@ def main():
             "endung": endung,
             "muster": "%s-v*-%s.*" % (sicher(app), teil),
             "teil": teil,
+            "tag_anfang": tag_anfang,
+            "titel": app,
+            "haupt": not features,
         })
 
     if not geplant:
@@ -173,8 +190,10 @@ def main():
     try:
         for eintrag in geplant:
             with open("project.godot", "w", encoding="utf-8") as datei:
-                datei.write(setze_update_datei(original, eintrag["muster"]))
-            ziel = os.path.abspath(os.path.join(ausgabe, eintrag["stamm"] + eintrag["endung"]))
+                datei.write(setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"]))
+            ordner = os.path.join(ausgabe, eintrag["app"])
+            os.makedirs(ordner, exist_ok=True)
+            ziel = os.path.abspath(os.path.join(ordner, eintrag["stamm"] + eintrag["endung"]))
             print("::group::Export \"%s\"" % eintrag["vorlage"])
             ergebnis = subprocess.run([godot, "--headless", "--export-release", eintrag["vorlage"], ziel])
             print("::endgroup::")
@@ -186,33 +205,44 @@ def main():
                 # Als zip, damit die Datei ausführbar bleibt
                 os.chmod(ziel, 0o755)
                 datei_name = eintrag["stamm"] + ".zip"
-                subprocess.run(["zip", "-q", "-j", os.path.join(ausgabe, datei_name), ziel], check=True)
+                subprocess.run(["zip", "-q", "-j", os.path.join(ordner, datei_name), ziel], check=True)
                 os.remove(ziel)
             schluessel = "%s-%s" % (eintrag["app"], eintrag["teil"])
-            downloads[schluessel] = datei_name
+            downloads[schluessel] = (eintrag, datei_name)
     finally:
         with open("project.godot", "w", encoding="utf-8") as datei:
             datei.write(original)
         with open("export_presets.cfg", "w", encoding="utf-8") as datei:
             datei.write(vorlagen_original)
 
-    # version.json für die Update-Quelle "eigene Adresse"
-    basis = "https://github.com/%s/releases/download/v%s/" % (repo, version) if repo else ""
-    links = {schluessel: basis + datei for schluessel, datei in downloads.items()}
-    for system, teil in (("windows", "windows-x86_64"), ("linux", "linux-x86_64"), ("android", "android")):
-        # Kurzform für ältere Programmversionen: Haupt-App (Windows/Linux: x86_64)
-        haupt = "%s-%s" % (sicher(app_name), teil)
-        if haupt in links:
-            links[system] = links[haupt]
-    info = {
-        "version": version,
-        "seite": "https://github.com/%s/releases/tag/v%s" % (repo, version) if repo else "",
-        "downloads": links,
-    }
-    with open(os.path.join(ausgabe, "version.json"), "w", encoding="utf-8") as datei:
-        json.dump(info, datei, indent=2, ensure_ascii=False)
-    print(json.dumps(info, indent=2, ensure_ascii=False))
-
+    # Pro App: version.json für die Update-Quelle "eigene Adresse"; dazu releases.json für den Workflow
+    releases = {}
+    for schluessel, (eintrag, datei_name) in downloads.items():
+        tag = eintrag["tag_anfang"] + version
+        basis = "https://github.com/%s/releases/download/%s/" % (repo, tag) if repo else ""
+        r = releases.setdefault(eintrag["app"], {
+            "ordner": eintrag["app"], "tag": tag, "titel": "%s v%s" % (eintrag["titel"], version),
+            "haupt": eintrag["haupt"], "links": {},
+            "seite": "https://github.com/%s/releases/tag/%s" % (repo, tag) if repo else "",
+        })
+        r["links"][schluessel] = basis + datei_name
+    for r in releases.values():
+        links = dict(r["links"])
+        if r["haupt"]:
+            for system, teil in (("windows", "windows-x86_64"), ("linux", "linux-x86_64"), ("android", "android")):
+                # Kurzform für ältere Programmversionen: Haupt-App (Windows/Linux: x86_64)
+                haupt = "%s-%s" % (sicher(app_name), teil)
+                if haupt in links:
+                    links[system] = links[haupt]
+        info = {"version": version, "seite": r["seite"], "downloads": links}
+        with open(os.path.join(ausgabe, r["ordner"], "version.json"), "w", encoding="utf-8") as datei:
+            json.dump(info, datei, indent=2, ensure_ascii=False)
+        print(json.dumps(info, indent=2, ensure_ascii=False))
+    # Haupt-App zuletzt veröffentlichen, damit sie das neueste ("Latest") Release ist
+    liste = sorted(({k: v for k, v in r.items() if k != "links"} for r in releases.values()), key=lambda r: r["haupt"])
+    with open(os.path.join(ausgabe, "releases.json"), "w", encoding="utf-8") as datei:
+        json.dump(liste, datei, indent=2, ensure_ascii=False)
+    print(json.dumps(liste, indent=2, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()

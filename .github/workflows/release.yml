@@ -1,5 +1,6 @@
 # Baut bei jedem Push auf main/master die Programme für Windows und Linux
-# und veröffentlicht sie als GitHub-Release.
+# und veröffentlicht sie als GitHub-Releases – eins pro App (MeineBastelEcke: Tag v1.2.0,
+# Gartenplaner: Tag gartenplaner-v1.2.0), weil Releases keine Unterordner kennen.
 #
 # Gebaut wird jede Export-Vorlage aus export_presets.cfg für Windows und Linux
 # (siehe .github/scripts/alle_exporte.py). Neue oder umbenannte Vorlagen brauchen
@@ -196,8 +197,8 @@ jobs:
         run: |
           python3 .github/scripts/alle_exporte.py
           # Signatur für "adb install --incremental", zum normalen Installieren nicht nötig
-          rm -f build/*.idsig
-          ls -lh build
+          rm -f build/*/*.idsig
+          ls -lhR build
 
       - name: Schlüssel entfernen
         if: always()
@@ -209,13 +210,32 @@ jobs:
         run: |
           printf '%s\n' "${NACHRICHT:-Version $VERSION}" > "$RUNNER_TEMP/notizen.md"
 
-      - name: Release veröffentlichen
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ env.VERSION }}
-          name: ${{ env.SPIEL_NAME }} v${{ env.VERSION }}
-          target_commitish: ${{ github.sha }}
-          body_path: ${{ runner.temp }}/notizen.md
-          prerelease: ${{ contains(env.VERSION, '-') }}
-          files: build/*
-          fail_on_unmatched_files: true
+      - name: Releases veröffentlichen (eins pro App)
+        # GitHub-Releases haben keine Ordner. Darum bekommt jede App ihr eigenes Release:
+        #   MeineBastelEcke  -> Tag v<Version>               (als "Latest" markiert)
+        #   Gartenplaner     -> Tag gartenplaner-v<Version>  (nicht "Latest")
+        # Welche es gibt, steht in build/releases.json (aus den Feature-Tags der Export-Vorlagen).
+        # So finden auch alte Programmversionen über "releases/latest" nur die Dateien der Haupt-App.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vorab=false
+          case "$VERSION" in *-*) vorab=true ;; esac
+          jq -c '.[]' build/releases.json | while read -r eintrag; do
+            ordner=$(jq -r .ordner <<<"$eintrag")
+            tag=$(jq -r .tag <<<"$eintrag")
+            titel=$(jq -r .titel <<<"$eintrag")
+            haupt=$(jq -r .haupt <<<"$eintrag")
+            optionen=(--title "$titel" --notes-file "$RUNNER_TEMP/notizen.md" --target "$GITHUB_SHA")
+            if [ "$vorab" = true ]; then optionen+=(--prerelease); fi
+            if [ "$haupt" = true ] && [ "$vorab" = false ]; then optionen+=(--latest); else optionen+=(--latest=false); fi
+            # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen
+            mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64)
+            if gh release view "$tag" > /dev/null 2>&1; then
+              echo "Release $tag gibt es schon – Dateien werden ersetzt"
+              gh release upload "$tag" "${dateien[@]}" --clobber
+            else
+              echo "Neues Release $tag ($titel)"
+              gh release create "$tag" "${optionen[@]}" "${dateien[@]}"
+            fi
+          done
