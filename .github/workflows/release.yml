@@ -395,8 +395,18 @@ jobs:
       - name: Release-Text aus der Commit-Nachricht
         env:
           NACHRICHT: ${{ github.event.head_commit.message }}
+          APPS: ${{ needs.version.outputs.apps }}
+          HAUPT: ${{ matrix.haupt }}
         run: |
           printf '%s\n' "${NACHRICHT:-Version $VERSION}" > "$RUNNER_TEMP/notizen.md"
+          # Haupt-Release: Links zu den anderen Apps derselben Version. GitHub sortiert die
+          # Release-Liste nach eigenem Schema, so findet man sie trotzdem gleich unter "Latest".
+          andere=$(jq -r --arg repo "$GITHUB_REPOSITORY" --arg v "$VERSION" \
+            '.[] | select(.haupt | not) | "- [\(.titel) v\($v)](https://github.com/\($repo)/releases/tag/\(.tag))"' <<<"$APPS")
+          if [ "$HAUPT" = "true" ] && [ -n "$andere" ]; then
+            printf '\n### Weitere Apps dieser Version\n%s\n' "$andere" >> "$RUNNER_TEMP/notizen.md"
+          fi
+          cat "$RUNNER_TEMP/notizen.md"
 
       - name: Release veröffentlichen
         # GitHub-Releases haben keine Ordner. Darum bekommt jede App ihr eigenes Release:

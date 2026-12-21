@@ -201,7 +201,8 @@ def schreibe_plan(geplant):
     for e in geplant:
         if any(a["app"] == e["app"] for a in apps):
             continue
-        apps.append({"app": e["app"], "titel": e["titel"]})
+        apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"],
+                     "tag": e["tag_anfang"] + os.environ.get("VERSION", "").strip()})
         if any(x["app"] == e["app"] and x["system"] == "linux" for x in geplant):
             pakete.append({"app": e["app"], "titel": e["titel"], "paket": "appimage", "art": "AppImage",
                            "dateien": "*.AppImage"})
