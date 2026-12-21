@@ -88,6 +88,8 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 	if db.version < 7:
 		berichte.append("v6→7: %d Winterhärten ergänzt" % ergaenze_winterhaerte(db))
 		db.version = 7
+	if db.version < 8:
+		berichte.append("v7→8: " + _migriere_v7_auf_v8(db, standard))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 
@@ -164,6 +166,24 @@ static func _migriere_v5_auf_v6(db: PflanzenDatenbank) -> String:
 			anzahl += 1
 	db.version = 6
 	return "%d Beziehungen ergänzt" % anzahl
+
+
+## Pflanzen aus aller Welt: fehlende NEU_IN_V8-Pflanzen aus der Standard-Datenbank übernehmen,
+## dann fehlende Katalog-Beziehungen und Winterhärten ergänzen. Vorhandenes bleibt unangetastet.
+static func _migriere_v7_auf_v8(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> String:
+	var pflanzen: int = 0
+	for pid: String in PflanzenKatalog.NEU_IN_V8:
+		if db.finde_nach_id(pid) != null:
+			continue
+		var vorlage: PflanzeEintrag = standard.finde_nach_id(pid)
+		if vorlage != null:
+			db.eintraege.append(vorlage.duplicate(true) as PflanzeEintrag)
+			pflanzen += 1
+	var vorher: int = db.beziehungen.size()
+	_migriere_v5_auf_v6(db)
+	var winter: int = ergaenze_winterhaerte(db)
+	db.version = 8
+	return "%d Pflanzen, %d Beziehungen, %d Winterhärten ergänzt" % [pflanzen, db.beziehungen.size() - vorher, winter]
 
 
 ## Trägt die Winterhärte aus PflanzenKlima ein, wo das Feld noch leer ist (Nutzerwerte bleiben).

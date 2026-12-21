@@ -73,6 +73,9 @@ Neue Standarddaten erreichen bestehende Nutzer nur über eine Migration:
 
 ### Neue Pflanze in den Katalog
 
+Seit v8 stehen am Ende von `NEUE_PFLANZEN` gut 100 Pflanzen aus aller Welt; ihre IDs listet `NEU_IN_V8`
+(nur diese ergänzt die v8-Migration). Neue Pflanzen künftig mit neuer Version + eigener ID-Liste ergänzen.
+
 Zeile in `NEUE_PFLANZEN` (eine Zeile, gültiges JSON), Icon mit `python3 tools/pflanzen_icons.py`
 (Motiv in `MOTIV` eintragen, `--alle` überschreibt), mindestens zwei gute Nachbarn in `BEZIEHUNGEN`,
 Migration für bestehende Nutzer. Nach neuen SVGs einmal importieren (`godot --headless --editor --quit`).

@@ -27,6 +27,8 @@ const WINTERHAERTE: Dictionary = {
 	# Gehölze, deren Mindesttemperatur nicht die Winterhärte ist
 	"feige": -12, "mandel": -18, "pfirsich": -22, "aprikose": -22, "esskastanie": -22, "weinrebe": -20,
 	"rhododendron": -22, "hortensie": -18, "buchsbaum": -22, "maulbeere": -20, "sommerflieder": -20,
+	# Ab Version 8 (Pflanzen aus aller Welt; Gehölze über ihre Mindesttemperatur)
+	"artischocke": -10, "topinambur": -30, "lorbeer": -8, "johanniskraut": -30, "engelwurz": -30, "weinraute": -20, "wermut": -30, "brunnenkresse": -20, "loewenzahn": -35, "tigerlilie": -35, "chrysantheme": -25, "prachtspiere": -35, "ballonblume": -35, "traenendes_herz": -35, "indianernessel": -30, "prachtkerze": -15, "eisblume": -20, "gaensebluemchen": -35, "schachbrettblume": -30, "kaiserkrone": -25,
 }
 
 

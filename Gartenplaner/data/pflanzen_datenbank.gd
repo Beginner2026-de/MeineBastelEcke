@@ -14,7 +14,8 @@ extends Resource
 ##            viele neue Pflanzen und der Deko-Katalog.
 ## Version 6: weitere Beziehungen.
 ## Version 7: Winterhärte (winterhaerte_c) für den Standort-Filter.
-const AKTUELLE_VERSION: int = 7
+## Version 8: gut 100 Pflanzen aus aller Welt (PflanzenKatalog.NEU_IN_V8) und ihre Beziehungen.
+const AKTUELLE_VERSION: int = 8
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []
