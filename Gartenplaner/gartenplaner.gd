@@ -45,8 +45,6 @@ var _toast: PanelContainer
 var _auswahl_anzeige: AuswahlAnzeige
 var _toast_lbl: Label
 var _toast_rest: float = 0.0
-## Lade-Fenster, das beim Start nach dem Speicherstand fragt.
-var _start_popup: POPUP_ZUM_LADEN = null
 ## Dateiname des geöffneten Speicherstands ("" = noch nie gespeichert, z. B. neuer Garten oder Beispiel).
 ## Ist einer offen, speichert "Speichern" ohne Nachfrage direkt dorthin.
 var _speicher_datei: String = ""
@@ -66,27 +64,27 @@ func _ready() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_datenbank = GartenDatenbankService.lade_datenbank()
-	_plan = GartenObjektFactory.erstelle_beispiel_plan()
+	_plan = _lade_ersten_speicherstand()
+	if _plan == null:
+		_plan = GartenObjektFactory.erstelle_beispiel_plan()
 	_verlauf.zuruecksetzen(_plan)
 	_baue_oberflaeche()
 	ThemeManager.theme_changed.connect(_on_theme_gewechselt)
 	DateiBus.speicherstand_laden_gedrückt.connect(_on_speicherstand_laden)
 	Loggie.info("Gartenplaner gestartet (", _datenbank.eintraege.size(), " Pflanzenarten)")
-	_frage_nach_speicherstand.call_deferred()
+	if _speicher_datei != "":
+		_zeige_toast("Gartenplan geladen: " + _plan.plan_name)
 
 
-## Beim Start fragen, welcher Garten geladen werden soll.
-## Ohne Speicherstände (oder beim Schließen des Fensters) bleibt der Beispielgarten.
-func _frage_nach_speicherstand() -> void:
-	if SaveManager.liste(SPEICHER_APP).is_empty():
-		return
-	_start_popup = POPUP_ZUM_LADEN.oeffnen(SPEICHER_APP)
-
-
-func _exit_tree() -> void:
-	# Das Fenster hängt am Root – beim Verlassen des Gartenplaners mit schließen
-	if is_instance_valid(_start_popup):
-		_start_popup.queue_free()
+## Start: gibt es eigene Gärten, wird direkt der erste der Speicherliste geöffnet (gleiche Reihenfolge
+## wie im Laden-Fenster). Nur ohne Speicherstand – oder wenn keiner lesbar ist – kommt der Beispielgarten.
+func _lade_ersten_speicherstand() -> GartenPlan:
+	for pfad: String in SaveManager.liste(SPEICHER_APP):
+		var plan: GartenPlan = SaveManager.laden(pfad) as GartenPlan
+		if plan != null:
+			_speicher_datei = SaveManager.name_aus_pfad(pfad)
+			return plan
+	return null
 
 
 func _process(delta: float) -> void:
