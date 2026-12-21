@@ -73,16 +73,16 @@ theme_override_constants/margin_bottom = 5
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="modus-box" type="HBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox"]
+[node name="modus-box" type="HBoxContainer" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox" unique_id=2073292813]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Anzeige" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/modus-box"]
+[node name="Anzeige" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/modus-box" unique_id=1186320944]
 custom_minimum_size = Vector2(110, 0)
 layout_mode = 2
 text = "Anzeige"
 
-[node name="Anzeigemodus" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/modus-box"]
+[node name="Anzeigemodus" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/modus-box" unique_id=974670531]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 tooltip_text = "Folgt dem echten Fenster – auch wenn es über die Fensterknöpfe maximiert wird."
@@ -105,11 +105,11 @@ layout_mode = 2
 text = "Auflösung"
 
 [node name="Auflösung-aussuchen" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box" unique_id=178398350]
+auto_translate_mode = 2
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 tooltip_text = "Fenstergröße im Format 16:9. Größen, die nicht auf den Bildschirm passen, sind ausgegraut.
 Weitere Größen: Eintrag im Format Breite x Höhe ergänzen."
-auto_translate_mode = 2
 item_count = 6
 popup/item_0/text = "3840 x 2160"
 popup/item_0/id = 0
@@ -124,11 +124,11 @@ popup/item_4/id = 4
 popup/item_5/text = "1280 x 720"
 popup/item_5/id = 5
 
-[node name="AktuelleGroesse" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox"]
+[node name="AktuelleGroesse" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox" unique_id=589372547]
+auto_translate_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
 text = "Fenster: 1920 × 1080"
-auto_translate_mode = 2
 
 [node name="Aussehen" type="TabBar" parent="VBoxContainer/MarginContainer/TabContainer" unique_id=733521567]
 visible = false
@@ -167,11 +167,11 @@ popup/item_3/text = "Blau"
 popup/item_3/id = 3
 script = ExtResource("2_ii845")
 
-[node name="LabelSprache" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer"]
+[node name="LabelSprache" type="Label" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer" unique_id=973095650]
 layout_mode = 2
 text = "Sprache"
 
-[node name="OptionButton_sprache" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer"]
+[node name="OptionButton_sprache" type="OptionButton" parent="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer" unique_id=1467993540]
 layout_mode = 2
 tooltip_text = "Sprache der Oberfläche"
 selected = 0
@@ -191,7 +191,7 @@ script = ExtResource("3_upd")
 metadata/_tab_index = 2
 
 [connection signal="pressed" from="VBoxContainer/setting-label/scen-exit-Button" to="." method="_on_scenexit_button_pressed"]
-[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box/Auflösung-aussuchen" to="." method="_on_auflösungaussuchen_item_selected"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/modus-box/Anzeigemodus" to="." method="_on_anzeigemodus_item_selected"]
+[connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Grafik/MarginContainer/linkebox/auflösung-box/Auflösung-aussuchen" to="." method="_on_auflösungaussuchen_item_selected"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_theme" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_theme" method="_on_item_selected"]
 [connection signal="item_selected" from="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_sprache" to="VBoxContainer/MarginContainer/TabContainer/Aussehen/VBoxContainer/OptionButton_sprache" method="_on_item_selected"]
