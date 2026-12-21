@@ -298,8 +298,20 @@ func _passt_zu_mir(datei_name: String) -> bool:
 	var filter: String = _datei_filter()
 	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
 	if filter == _standard_filter() and not muster.is_empty():
+		# Als AppImage gestartet: wieder das AppImage anbieten ("…-linux-x86_64.*" -> "…-x86_64.AppImage")
+		if OS.has_environment("APPIMAGE"):
+			return datei_name.matchn(_appimage_muster(muster))
 		return datei_name.matchn(muster)
 	return not filter.is_empty() and datei_name.to_lower().contains(filter.to_lower())
+
+
+## "MeineBastelEcke-v*-linux-arm64.*" -> "MeineBastelEcke-v*-aarch64.AppImage" (Namen aus linux_pakete.py)
+static func _appimage_muster(muster: String) -> String:
+	var teile: PackedStringArray = muster.trim_suffix(".*").rsplit("-linux-", true, 1)
+	if teile.size() != 2:
+		return muster
+	var arch: String = "aarch64" if teile[1] == "arm64" else teile[1]
+	return "%s-%s.AppImage" % [teile[0], arch]
 
 
 ## Für Builds ohne Muster (z. B. aus dem Editor): Wie gut passt der Dateiname zu diesem Programm?

@@ -200,6 +200,17 @@ jobs:
           rm -f build/*/*.idsig
           ls -lhR build
 
+      - name: Linux-Pakete (AppImage, Arch-PKGBUILD)
+        # Aus jedem Linux-Export: AppImage (läuft überall) und PKGBUILD für Arch (makepkg -si).
+        # Starter und Symbole: packaging/linux/ (siehe README dort).
+        run: |
+          wget -q -O "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          wget -q -O "$RUNNER_TEMP/runtime-aarch64" https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-aarch64
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" RUNTIME_AARCH64="$RUNNER_TEMP/runtime-aarch64" AUSGABE=build \
+            python3 .github/scripts/linux_pakete.py
+          ls -lhR build
+
       - name: Schlüssel entfernen
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"

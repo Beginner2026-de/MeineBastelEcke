@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gartenplaner
+Name[en]=Garden Planner
+Comment=Garten planen: Beete, Pflanzen, Mischkultur und Anbaukalender
+Comment[en]=Plan your garden: beds, plants, companion planting and calendar
+Exec=gartenplaner
+Icon=gartenplaner
+Terminal=false
+Categories=Utility;
+Keywords=Garten;Beet;Pflanzen;Mischkultur;Garden;

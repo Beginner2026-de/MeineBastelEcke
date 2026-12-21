@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MeineBastelEcke
+Comment=Kleine Programme zum Basteln: Gartenplaner, Sinus und mehr
+Comment[en]=Small tinkering apps: garden planner, sine and more
+Exec=meinebastelecke
+Icon=meinebastelecke
+Terminal=false
+Categories=Utility;
+Keywords=Garten;Basteln;Godot;

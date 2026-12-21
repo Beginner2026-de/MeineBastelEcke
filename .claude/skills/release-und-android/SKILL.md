@@ -47,6 +47,15 @@ und (mit Schlüssel) Android – Namen der Vorlagen sind egal, neue brauchen kei
   statt „← Menü“, `get_tree().quit()` statt Hauptmenü.
 - Für jede Plattform eine eigene Vorlage mit demselben Feature anlegen (z. B. „Linux arm64 (gartenplaner)“).
 
+## Linux-Pakete (AppImage, Arch)
+
+Nach dem Export baut `.github/scripts/linux_pakete.py` je App `<App>-v<V>-x86_64.AppImage` /
+`-aarch64.AppImage` (appimagetool + aarch64-Runtime werden im Workflow geladen) und
+`<App>-v<V>-arch-pkgbuild.tar.gz` (`makepkg -si`). Starter `.desktop`, Symbol `.png` und `PKGBUILD.in`
+liegen in `packaging/linux/` (README dort). Namen ohne „-linux-“, damit der Updater weiter die ZIP findet;
+läuft das Programm als AppImage (`APPIMAGE` gesetzt), sucht er das AppImage. Lokal testen:
+Platzhalter-Export + `VERSION=… python3 .github/scripts/linux_pakete.py`, dann `makepkg -f --nodeps`.
+
 ## Linux arm64
 
 Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpacken, `chmod +x`, starten.

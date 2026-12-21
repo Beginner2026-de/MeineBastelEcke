@@ -1,0 +1,33 @@
+# Arch-Linux-Paket für @NAME@ (vom Release-Workflow erzeugt, Vorlage: packaging/linux/PKGBUILD.in)
+# Installieren:   makepkg -si
+# Entfernen:      sudo pacman -R @ID@-bin
+pkgname=@ID@-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc="@BESCHREIBUNG@"
+arch=('x86_64' 'aarch64')
+url="@SEITE@"
+license=('custom')
+# Laufzeitbibliotheken eines Godot-4-Programms (Grafik, Fenster, Ton, Schriften)
+depends=('libglvnd' 'libxcursor' 'libxinerama' 'libxrandr' 'libxi' 'libxkbcommon' 'alsa-lib' 'fontconfig')
+optdepends=('vulkan-icd-loader: Vulkan-Renderer' 'libpulse: Ton über PulseAudio/PipeWire')
+provides=('@ID@')
+conflicts=('@ID@')
+# Nicht strippen: Das Spiel steckt (embed_pck) im Programm und würde sonst beschädigt
+options=('!strip' '!debug')
+source=("@ID@.desktop" "@ID@.png")
+sha256sums=('@SHA_DESKTOP@' '@SHA_PNG@')
+source_x86_64=("@ZIP_X86_64@::@URL_X86_64@")
+sha256sums_x86_64=('@SHA_X86_64@')
+source_aarch64=("@ZIP_AARCH64@::@URL_AARCH64@")
+sha256sums_aarch64=('@SHA_AARCH64@')
+
+package() {
+	local programm
+	programm=$(find "$srcdir" -maxdepth 1 -type f -name '*-linux-*' ! -name '*.zip' | head -n1)
+	install -Dm755 "$programm" "$pkgdir/opt/@ID@/@ID@"
+	install -d "$pkgdir/usr/bin"
+	ln -s "/opt/@ID@/@ID@" "$pkgdir/usr/bin/@ID@"
+	install -Dm644 "$srcdir/@ID@.desktop" "$pkgdir/usr/share/applications/@ID@.desktop"
+	install -Dm644 "$srcdir/@ID@.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/@ID@.png"
+}
