@@ -272,7 +272,6 @@ func _verbinde_signale() -> void:
 	_kopfleiste.zoom_gedrueckt.connect(_canvas.zoom_faktor)
 	_kopfleiste.einpassen_gedrueckt.connect(_einpassen)
 	_kopfleiste.fang_geaendert.connect(_on_fang_geaendert)
-	_kopfleiste.raster_umgeschaltet.connect(_on_raster_umgeschaltet)
 	_kopfleiste.masse_umgeschaltet.connect(_on_masse_umgeschaltet)
 	_kopfleiste.datenbank_gedrueckt.connect(_oeffne_datenbank.bind(""))
 	_kopfleiste.uebersicht_gedrueckt.connect(_oeffne_uebersicht)
@@ -511,11 +510,6 @@ func _on_plan_geaendert(einpassen: bool) -> void:
 
 func _on_fang_geaendert(cm: float) -> void:
 	_canvas.raster_snap_cm = cm
-
-
-func _on_raster_umgeschaltet(an: bool) -> void:
-	_canvas.zeige_raster = an
-	_canvas.queue_redraw()
 
 
 func _on_masse_umgeschaltet(an: bool) -> void:

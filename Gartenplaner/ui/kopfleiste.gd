@@ -1,19 +1,18 @@
 class_name GartenKopfleiste
 extends PanelContainer
-## Obere Leiste: Zurück, Gartenname, Rückgängig, Ansicht (Zoom, Fang, Raster, Maße) und Datei-Aktionen.
+## Obere Leiste: Zurück, Gartenname, Rückgängig, Ansicht (Zoom, Fang, Maße) und Datei-Aktionen.
 ## Zeigt nur an und meldet Klicks per Signal – entschieden wird im Controller.
 ##
 ## Am PC passt sich die Leiste der Fensterbreite an (_passe_an_breite_an):
 ##   breit:   alles sichtbar
 ##   mittel:  ohne "Gartenplaner"-Titel, kurze Beschriftungen ("Anbau", "Datenbank")
-##   schmal:  Fang, Raster und Maße wandern ins Menü "Ansicht"
+##   schmal:  Fang und Maße wandern ins Menü "Ansicht"
 ## Auf Handy/Tablet gibt es eine eigene kompakte Leiste (_baue_kompakt).
 
 signal zurueck_gedrueckt()
 signal zoom_gedrueckt(faktor: float)
 signal einpassen_gedrueckt()
 signal fang_geaendert(cm: float)
-signal raster_umgeschaltet(an: bool)
 signal masse_umgeschaltet(an: bool)
 signal datenbank_gedrueckt()
 signal uebersicht_gedrueckt()
@@ -30,8 +29,7 @@ const FANG_STANDARD_CM: int = 10
 const FEATURE_EIGENE_APP: String = "gartenplaner"
 const SYMBOL_RUECKGAENGIG: String = "res://Gartenplaner/assets/ui/rueckgaengig.svg"
 const SYMBOL_WIEDERHOLEN: String = "res://Gartenplaner/assets/ui/wiederholen.svg"
-## Menü-IDs: Ansicht (0 Raster, 1 Maße, 100 + cm = Fang) und Datei
-const ID_RASTER: int = 0
+## Menü-IDs: Ansicht (1 Maße, 100 + cm = Fang) und Datei
 const ID_MASSE: int = 1
 const ID_FANG: int = 100
 const ID_NEU: int = 0
@@ -46,7 +44,6 @@ var _rueck_knopf: Button
 var _vor_knopf: Button
 
 # Zustand der Ansicht – in Knöpfen und Menü gleich angezeigt
-var _raster_an: bool = true
 var _masse_an: bool = true
 var _fang_cm: int = FANG_STANDARD_CM
 
@@ -55,7 +52,6 @@ var _app_titel: Control = null
 var _app_trenner: Control = null
 var _ansicht_knoepfe: HBoxContainer = null
 var _fang_auswahl: OptionButton = null
-var _raster_knopf: Button = null
 var _masse_knopf: Button = null
 var _ansicht_menue: MenuButton = null
 var _anbau_knopf: Button = null
@@ -118,8 +114,6 @@ func _baue_breit(zeile: HBoxContainer) -> void:
 	zeile.add_child(_ansicht_knoepfe)
 	_fang_auswahl = _mache_fang_auswahl()
 	_ansicht_knoepfe.add_child(_fang_auswahl)
-	_raster_knopf = _umschalter("Raster", "Hilfsraster ein-/ausblenden", _setze_raster)
-	_ansicht_knoepfe.add_child(_raster_knopf)
 	_masse_knopf = _umschalter("Maße", "Maßlinien ein-/ausblenden", _setze_masse)
 	_ansicht_knoepfe.add_child(_masse_knopf)
 	_ansicht_menue = _mache_ansicht_menue(false)
@@ -137,7 +131,7 @@ func _baue_breit(zeile: HBoxContainer) -> void:
 	_zeige_ansicht_zustand()
 
 
-## Handy/Tablet: wenig Platz. Zoomen geht mit zwei Fingern, Raster/Maße/Fang und Neu/Laden stecken in Menüs.
+## Handy/Tablet: wenig Platz. Zoomen geht mit zwei Fingern, Maße/Fang und Neu/Laden stecken in Menüs.
 func _baue_kompakt(zeile: HBoxContainer) -> void:
 	_titel_lbl = GartenTheme.mache_label("", 15)
 	_titel_lbl.clip_text = true
@@ -176,9 +170,8 @@ func _passe_an_breite_an() -> void:
 
 func _mache_ansicht_menue(gross: bool) -> MenuButton:
 	var menue: MenuButton = _menue_knopf("Ansicht", gross)
-	menue.tooltip_text = "Raster, Maße und Fang"
+	menue.tooltip_text = "Maße und Fang"
 	var popup: PopupMenu = menue.get_popup()
-	popup.add_check_item("Raster", ID_RASTER)
 	popup.add_check_item("Maße", ID_MASSE)
 	popup.add_separator("Fang")
 	for cm: int in FANG_STUFEN_CM:
@@ -223,9 +216,7 @@ func _menue_knopf(text: String, gross: bool) -> MenuButton:
 
 
 func _on_ansicht_menue(id: int) -> void:
-	if id == ID_RASTER:
-		_setze_raster(not _raster_an)
-	elif id == ID_MASSE:
+	if id == ID_MASSE:
 		_setze_masse(not _masse_an)
 	elif id >= ID_FANG:
 		_setze_fang(id - ID_FANG)
@@ -243,12 +234,6 @@ func _on_datei_menue(id: int) -> void:
 
 # --- Ansicht-Zustand: eine Quelle, zwei Darstellungen (Knöpfe und Menü) ---
 
-func _setze_raster(an: bool) -> void:
-	_raster_an = an
-	_zeige_ansicht_zustand()
-	raster_umgeschaltet.emit(an)
-
-
 func _setze_masse(an: bool) -> void:
 	_masse_an = an
 	_zeige_ansicht_zustand()
@@ -262,17 +247,14 @@ func _setze_fang(cm: int) -> void:
 
 
 func _zeige_ansicht_zustand() -> void:
-	if _raster_knopf != null:
-		_zeige_umschalter(_raster_knopf, _raster_an)
+	if _masse_knopf != null:
 		_zeige_umschalter(_masse_knopf, _masse_an)
 		_fang_auswahl.select(FANG_STUFEN_CM.find(_fang_cm))
 	if _ansicht_menue != null:
 		var popup: PopupMenu = _ansicht_menue.get_popup()
 		for i: int in range(popup.item_count):
 			var id: int = popup.get_item_id(i)
-			if id == ID_RASTER:
-				popup.set_item_checked(i, _raster_an)
-			elif id == ID_MASSE:
+			if id == ID_MASSE:
 				popup.set_item_checked(i, _masse_an)
 			elif id >= ID_FANG:
 				popup.set_item_checked(i, id - ID_FANG == _fang_cm)
