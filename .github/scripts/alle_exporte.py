@@ -15,6 +15,8 @@ Umgebung:
   NUR_ANZEIGEN 1 = nur zeigen, was gebaut würde
   MIT_ANDROID  true = Android mit planen, auch wenn hier kein Schlüssel liegt (Workflow: Secret vorhanden)
 
+Eigenes Release-Repository für eine App: packaging/release_repos.cfg (dann Tag "v<Version>" dort).
+
 Neue App: in den Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert, z. B.
 "neue_app"), optional config/name.neue_app in project.godot. Mehr braucht es nicht: der Workflow
 baut sie, macht Linux-Pakete und ein eigenes Release "neue_app-v<Version>".
@@ -111,9 +113,19 @@ def setze_einstellung(projekt_text, schluessel, wert):
     return re.sub(r"^(\[application\]\s*\n)", lambda t: t.group(1) + "\n" + zeile + "\n", projekt_text, count=1, flags=re.M)
 
 
-def setze_update_datei(projekt_text, muster, tag_anfang):
+def setze_update_datei(projekt_text, muster, tag_anfang, update_repo=""):
     projekt_text = setze_einstellung(projekt_text, "config/update_datei", muster)
-    return setze_einstellung(projekt_text, "config/update_tag", tag_anfang)
+    projekt_text = setze_einstellung(projekt_text, "config/update_tag", tag_anfang)
+    # Leer = Standard des Updaters (Haupt-Repository)
+    return setze_einstellung(projekt_text, "config/update_repo", update_repo)
+
+
+def lies_release_repos():
+    """packaging/release_repos.cfg: {feature: "besitzer/repo"} für Apps mit eigenem Release-Repo."""
+    pfad = os.path.join("packaging", "release_repos.cfg")
+    if not os.path.isfile(pfad):
+        return {}
+    return {feature: text(werte.get("repo")) for feature, werte in lies_cfg(pfad).items() if text(werte.get("repo"))}
 
 
 # Beschriftung der Jobs im Workflow
@@ -123,6 +135,8 @@ ARTEN = {"windows": "Windows (.exe)", "linux": "Linux %s (.zip)", "android": "An
 def plane(version, projekt, vorlagen):
     """Alle Exporte, die gebaut werden: eine Liste von Einträgen (siehe unten)."""
     app_name = text(projekt.get("config/name")) or "App"
+    haupt_repo = os.environ.get("GITHUB_REPOSITORY", "")
+    eigene_repos = lies_release_repos()
     geplant = []
     for abschnitt in sorted(vorlagen, key=lambda s: [int(t) if t.isdigit() else t for t in s.split(".")]):
         if not re.fullmatch(r"preset\.\d+", abschnitt):
@@ -150,11 +164,18 @@ def plane(version, projekt, vorlagen):
         app = app_name
         titel = app_name
         tag_anfang = "v"
+        release_repo = haupt_repo
+        eigenes_repo = ""
         if features:
             app = text(projekt.get("config/name." + features[0])) or features[0]
             # Anzeigename (Release-Titel, Jobs): "neue_app" -> "Neue App"; Dateinamen bleiben bei app
             titel = text(projekt.get("config/name." + features[0])) or features[0].replace("_", " ").title()
             tag_anfang = sicher(features[0]).lower() + "-v"
+            eigenes_repo = eigene_repos.get(features[0], "")
+            if eigenes_repo:
+                # Eigenes Repo: eigene Tags "v1.2.0" und eigenes "Latest"
+                tag_anfang = "v"
+                release_repo = eigenes_repo
         # Android-APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
         teil = system if system == "android" else "%s-%s" % (system, sicher(architektur))
         stamm = "%s-v%s-%s" % (sicher(app), version, teil)
@@ -170,6 +191,10 @@ def plane(version, projekt, vorlagen):
             "muster": "%s-v*-%s.*" % (sicher(app), teil),
             "teil": teil,
             "tag_anfang": tag_anfang,
+            # Wo das Release landet; eigenes_repo leer = Haupt-Repository
+            "release_repo": release_repo,
+            "eigenes_repo": eigenes_repo,
+            "feature": features[0] if features else "",
             "titel": titel,
             "haupt": not features,
             "art": ARTEN[system] % architektur if system == "linux" else ARTEN[system],
@@ -202,7 +227,8 @@ def schreibe_plan(geplant):
         if any(a["app"] == e["app"] for a in apps):
             continue
         apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"],
-                     "tag": e["tag_anfang"] + os.environ.get("VERSION", "").strip()})
+                     "tag": e["tag_anfang"] + os.environ.get("VERSION", "").strip(),
+                     "repo": e["eigenes_repo"], "feature": e["feature"]})
         if any(x["app"] == e["app"] and x["system"] == "linux" for x in geplant):
             pakete.append({"app": e["app"], "titel": e["titel"], "paket": "appimage", "art": "AppImage",
                            "dateien": "*.AppImage"})
@@ -232,7 +258,7 @@ def baue(eintraege, godot, version, ausgabe):
     try:
         for eintrag in eintraege:
             with open("project.godot", "w", encoding="utf-8") as datei:
-                datei.write(setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"]))
+                datei.write(setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"], eintrag["eigenes_repo"]))
             ordner = os.path.join(ausgabe, eintrag["app"])
             os.makedirs(ordner, exist_ok=True)
             ziel = os.path.abspath(os.path.join(ordner, eintrag["stamm"] + eintrag["endung"]))
@@ -263,17 +289,19 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
         if not os.path.isfile(os.path.join(ausgabe, eintrag["app"], eintrag["datei"])):
             continue
         tag = eintrag["tag_anfang"] + version
-        basis = "https://github.com/%s/releases/download/%s/" % (repo, tag) if repo else ""
+        e_repo = eintrag["eigenes_repo"] or repo
+        basis = "https://github.com/%s/releases/download/%s/" % (e_repo, tag) if e_repo else ""
         r = releases.setdefault(eintrag["app"], {
             "ordner": eintrag["app"], "tag": tag, "titel": "%s v%s" % (eintrag["titel"], version),
-            "haupt": eintrag["haupt"], "links": {},
-            "seite": "https://github.com/%s/releases/tag/%s" % (repo, tag) if repo else "",
+            "haupt": eintrag["haupt"], "links": {}, "repo": eintrag["eigenes_repo"],
+            "seite": "https://github.com/%s/releases/tag/%s" % (e_repo, tag) if e_repo else "",
         })
         r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
     # Pakete dazu (wenn schon da): Schlüssel = Dateiname ohne "-v<Version>" und Endung,
     # z. B. gartenplaner-windows-x86_64-setup, gartenplaner-arch-pkgbuild, gartenplaner-x86_64 (AppImage)
     for r in releases.values():
-        basis = "https://github.com/%s/releases/download/%s/" % (repo, r["tag"]) if repo else ""
+        r_repo = r["repo"] or repo
+        basis = "https://github.com/%s/releases/download/%s/" % (r_repo, r["tag"]) if r_repo else ""
         for datei_name in sorted(os.listdir(os.path.join(ausgabe, r["ordner"]))):
             for endung in ("-setup.exe", "-arch-pkgbuild.tar.gz", ".AppImage"):
                 if datei_name.endswith(endung):

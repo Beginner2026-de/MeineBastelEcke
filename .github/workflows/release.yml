@@ -13,6 +13,9 @@
 #   4. Pakete                pro App: AppImage und Arch-Paket (Linux), Installer (Windows, Inno Setup)
 #   5. Veröffentlichen       ein GitHub-Release pro App
 #
+# Eigenes Release-Repository für eine App (eigene Release-Seite, eigenes "Latest"):
+# packaging/release_repos.cfg + Secret RELEASE_TOKEN (siehe Schritt "Zugang zum Release-Repository").
+#
 # Neue App: in ihren Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert,
 # z. B. "neue_app"). Sie bekommt automatisch eigene Jobs und ein eigenes Release
 # "neue_app-v<Version>" mit allen Dateien. Starter/Symbol für Linux: packaging/linux/neue_app.desktop
@@ -53,6 +56,8 @@ env:
   GODOT_VERSION: "4.7.2"
   GODOT_STATUS: "stable"
   SPIEL_NAME: "MeineBastelEcke"
+  # Apps mit eigenem Release-Repo: zusätzlich ein Hinweis-Release hier für ältere Programmversionen
+  UMZUGS_HINWEIS: "true"
 
 jobs:
   version:
@@ -399,41 +404,93 @@ jobs:
           HAUPT: ${{ matrix.haupt }}
         run: |
           printf '%s\n' "${NACHRICHT:-Version $VERSION}" > "$RUNNER_TEMP/notizen.md"
-          # Haupt-Release: Links zu den anderen Apps derselben Version. GitHub sortiert die
-          # Release-Liste nach eigenem Schema, so findet man sie trotzdem gleich unter "Latest".
-          andere=$(jq -r --arg repo "$GITHUB_REPOSITORY" --arg v "$VERSION" \
-            '.[] | select(.haupt | not) | "- [\(.titel) v\($v)](https://github.com/\($repo)/releases/tag/\(.tag))"' <<<"$APPS")
+          # Haupt-Release: Links zu den anderen Apps derselben Version (im Haupt- oder im eigenen Repo).
+          # GitHub sortiert die Release-Liste nach eigenem Schema, so findet man sie trotzdem gleich.
+          andere=$(jq -r --arg haupt "$GITHUB_REPOSITORY" --arg v "$VERSION" \
+            '.[] | select(.haupt | not) | "- [\(.titel) v\($v)](https://github.com/\(if .repo != "" then .repo else $haupt end)/releases/tag/\(.tag))"' <<<"$APPS")
           if [ "$HAUPT" = "true" ] && [ -n "$andere" ]; then
             printf '\n### Weitere Apps dieser Version\n%s\n' "$andere" >> "$RUNNER_TEMP/notizen.md"
           fi
           cat "$RUNNER_TEMP/notizen.md"
 
-      - name: Release veröffentlichen
-        # GitHub-Releases haben keine Ordner. Darum bekommt jede App ihr eigenes Release:
-        #   MeineBastelEcke  -> Tag v<Version>               (als "Latest" markiert)
-        #   Gartenplaner     -> Tag gartenplaner-v<Version>  (ausdrücklich nicht "Latest")
-        # Weil "Latest" ausdrücklich gesetzt wird, ist die Reihenfolge der parallelen Jobs egal.
-        # So finden auch alte Programmversionen über "releases/latest" nur die Dateien der Haupt-App.
+      - name: Zugang zum Release-Repository
+        # Apps mit eigenem Repo (packaging/release_repos.cfg) brauchen ein Token mit Schreibrecht dort:
+        # Secret RELEASE_TOKEN (fine-grained token, Repository access: das Release-Repo,
+        # Permissions → Contents: Read and write). Das eingebaute github.token darf nur in dieses Repo.
         env:
-          GH_TOKEN: ${{ github.token }}
+          ZIEL_REPO: ${{ matrix.repo }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "$ZIEL_REPO" ]; then
+            echo "Veröffentlicht wird in diesem Repository ($GITHUB_REPOSITORY)"
+          elif [ -z "$RELEASE_TOKEN" ]; then
+            echo "::error::$ZIEL_REPO braucht das Secret RELEASE_TOKEN (Schreibrecht für Contents in $ZIEL_REPO)."
+            exit 1
+          elif ! GH_TOKEN="$RELEASE_TOKEN" gh repo view "$ZIEL_REPO" > /dev/null; then
+            echo "::error::$ZIEL_REPO nicht erreichbar: gibt es das Repository, und darf RELEASE_TOKEN darauf zugreifen?"
+            exit 1
+          else
+            echo "Veröffentlicht wird in $ZIEL_REPO"
+          fi
+
+      - name: Release veröffentlichen
+        # Jede App bekommt ihr eigenes Release:
+        #   MeineBastelEcke  -> hier, Tag v<Version> (als "Latest" markiert)
+        #   App ohne eigenes Repo  -> hier, Tag <feature>-v<Version> (ausdrücklich nicht "Latest")
+        #   App mit eigenem Repo   -> dort, Tag v<Version> (dort "Latest")
+        # Weil "Latest" ausdrücklich gesetzt wird, ist die Reihenfolge der parallelen Jobs egal.
+        env:
+          ZIEL_REPO: ${{ matrix.repo }}
+          GH_TOKEN: ${{ matrix.repo != '' && secrets.RELEASE_TOKEN || github.token }}
         run: |
           eintrag=$(jq -c '.[0]' build/releases.json)
           ordner=$(jq -r .ordner <<<"$eintrag")
           tag=$(jq -r .tag <<<"$eintrag")
           titel=$(jq -r .titel <<<"$eintrag")
           haupt=$(jq -r .haupt <<<"$eintrag")
+          repo="${ZIEL_REPO:-$GITHUB_REPOSITORY}"
           vorab=false
           case "$VERSION" in *-*) vorab=true ;; esac
-          optionen=(--title "$titel" --notes-file "$RUNNER_TEMP/notizen.md" --target "$GITHUB_SHA")
+          optionen=(--repo "$repo" --title "$titel" --notes-file "$RUNNER_TEMP/notizen.md")
+          # Im eigenen Repo gibt es diesen Commit nicht: dort wird der Tag auf dessen Hauptzweig gesetzt
+          if [ -z "$ZIEL_REPO" ]; then optionen+=(--target "$GITHUB_SHA"); fi
           if [ "$vorab" = true ]; then optionen+=(--prerelease); fi
-          if [ "$haupt" = true ] && [ "$vorab" = false ]; then optionen+=(--latest); else optionen+=(--latest=false); fi
+          if { [ "$haupt" = true ] || [ -n "$ZIEL_REPO" ]; } && [ "$vorab" = false ]; then
+            optionen+=(--latest)
+          else
+            optionen+=(--latest=false)
+          fi
           # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen
           mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64)
           printf 'Datei: %s\n' "${dateien[@]}"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "Release $tag gibt es schon – Dateien werden ersetzt"
-            gh release upload "$tag" "${dateien[@]}" --clobber
+          if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            echo "Release $tag in $repo gibt es schon – Dateien werden ersetzt"
+            gh release upload "$tag" "${dateien[@]}" --repo "$repo" --clobber
           else
-            echo "Neues Release $tag ($titel)"
+            echo "Neues Release $tag in $repo ($titel)"
             gh release create "$tag" "${optionen[@]}" "${dateien[@]}"
           fi
+
+      - name: Umzugs-Hinweis im Haupt-Repository
+        # Programme von vor dem Umzug suchen noch hier nach "<feature>-v…". Sie finden dieses Release
+        # ohne Dateien; "Herunterladen" öffnet dann diese Seite mit dem Link zum neuen Repo.
+        # Abschalten (UMZUGS_HINWEIS: "false"), sobald alle Nutzer eine neuere Version haben.
+        if: matrix.repo != '' && env.UMZUGS_HINWEIS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIEL_REPO: ${{ matrix.repo }}
+          FEATURE: ${{ matrix.feature }}
+          TITEL: ${{ matrix.titel }}
+        run: |
+          tag="${FEATURE}-v${VERSION}"
+          ziel="https://github.com/$ZIEL_REPO/releases/tag/v${VERSION}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Hinweis $tag gibt es schon"
+            exit 0
+          fi
+          printf '%s ist umgezogen: Die neue Version gibt es hier:\n\n**%s**\n\nAb dieser Version sucht das Programm Updates direkt dort.\n' \
+            "$TITEL" "$ziel" > "$RUNNER_TEMP/umzug.md"
+          vorab=()
+          case "$VERSION" in *-*) vorab=(--prerelease) ;; esac
+          gh release create "$tag" --title "$TITEL v$VERSION (umgezogen)" --notes-file "$RUNNER_TEMP/umzug.md" \
+            --target "$GITHUB_SHA" --latest=false "${vorab[@]}"

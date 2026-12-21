@@ -40,6 +40,12 @@ Updater und Installationsart: `UpdateManager.paket_art` = "appimage" (Umgebung `
 "pacman" (`paket_art.txt` neben dem Programm, legen Installer und PKGBUILD an) oder "" (portabel).
 `paket_muster()` macht daraus das Dateimuster, `anleitung()` den Hinweistext; version.json-Schlüssel =
 Dateiname ohne `-v<Version>` und Endung (z. B. `gartenplaner-arch-pkgbuild`).
+Eigenes Release-Repo pro App: `packaging/release_repos.cfg` (`[feature]` + `repo="besitzer/name"`, z. B.
+Gartenplaner → `Beginner2026-de/Gartenplaner`). Dort Tag `v<Version>` mit eigenem "Latest"; Secret
+`RELEASE_TOKEN` (fine-grained, Contents read/write auf das Ziel-Repo) nötig, das Ziel-Repo braucht einen
+ersten Commit. Beim Export landet `config/update_repo` in project.godot, `UpdateManager.standard_werte()`
+nimmt es als Standard-Repo. `UMZUGS_HINWEIS` im Workflow legt im Haupt-Repo zusätzlich ein leeres
+`<feature>-v<Version>`-Release mit Link an, damit Programme von vor dem Umzug das Update finden.
 Dateien wandern als Artifacts `export-<App>-<teil>` und `paket-<App>-<art>` zwischen den Jobs.
 "Latest" wird ausdrücklich gesetzt (`--latest` / `--latest=false`), die Reihenfolge der Jobs ist egal.
 **Neue App** = neues Feature in den Export-Vorlagen; Jobs und Release `<feature>-v<Version>` entstehen

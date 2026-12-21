@@ -194,7 +194,7 @@ def main():
         if paket == "appimage":
             continue
         ziel = pkgbuild(app_id, angaben.get("Name", release["ordner"]), angaben.get("Comment", ""),
-                        version, repo, release["tag"], zips, ordner, desktop, symbol)
+                        version, release.get("repo") or repo, release["tag"], zips, ordner, desktop, symbol)
         print("Arch-Paket: %s" % ziel)
 
 

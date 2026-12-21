@@ -32,6 +32,8 @@ const ZEITLIMIT_S: float = 10.0
 
 ## Standardwerte. In der Datei landet nur, was davon abweicht – ändert sich hier später
 ## z. B. das Repository, bekommen alle Nutzer ohne eigene Einstellung den neuen Wert.
+## github_repo ist nur der Ersatz: eine App mit eigenem Release-Repo bekommt ihres beim Build
+## (application/config/update_repo, siehe standard_werte()).
 const STANDARD: Dictionary = {
 	"automatisch_pruefen": true,
 	"vorabversionen": false,
@@ -65,6 +67,9 @@ const UPDATE_DATEI_EINSTELLUNG: String = "application/config/update_datei"
 ## Jede App hat ihr eigenes Release, weil GitHub-Releases keine Ordner kennen; der Build-Workflow
 ## trägt den Wert beim Export ein. Lokal fehlt er (dann "v").
 const UPDATE_TAG_EINSTELLUNG: String = "application/config/update_tag"
+## Eigenes Release-Repository dieser App, z. B. "Beginner2026-de/Gartenplaner" (packaging/release_repos.cfg).
+## Trägt der Build-Workflow beim Export ein; leer = github_repo aus STANDARD.
+const UPDATE_REPO_EINSTELLUNG: String = "application/config/update_repo"
 ## Wie viele Releases abgefragt werden (mehrere Apps teilen sich die Liste)
 const RELEASES_PRO_ABFRAGE: int = 30
 
@@ -116,19 +121,33 @@ static func _ohne_v(version: String) -> String:
 
 # --- Einstellungen ---
 
+## STANDARD mit dem Release-Repo dieser App (falls sie ein eigenes hat).
+static func standard_werte() -> Dictionary:
+	var werte: Dictionary = STANDARD.duplicate()
+	var repo: String = String(ProjectSettings.get_setting(UPDATE_REPO_EINSTELLUNG, "")).strip_edges()
+	if ist_gueltiges_repo(repo):
+		werte["github_repo"] = repo
+	return werte
+
+
 func lade_einstellungen() -> void:
-	einstellungen = STANDARD.duplicate()
+	var standard: Dictionary = standard_werte()
+	einstellungen = standard.duplicate()
 	var datei: ConfigFile = ConfigFile.new()
 	if datei.load(EINSTELLUNGEN_PFAD) != OK:
 		return
-	for key: String in STANDARD:
-		einstellungen[key] = datei.get_value(ABSCHNITT, key, STANDARD[key])
+	for key: String in standard:
+		einstellungen[key] = datei.get_value(ABSCHNITT, key, standard[key])
+	# Umzug in ein eigenes Repo: ein früher gespeichertes altes Standard-Repo nicht festhalten
+	if String(einstellungen["github_repo"]) == String(STANDARD["github_repo"]):
+		einstellungen["github_repo"] = standard["github_repo"]
 
 
 func speichere_einstellungen() -> Error:
+	var standard: Dictionary = standard_werte()
 	var datei: ConfigFile = ConfigFile.new()
-	for key: String in STANDARD:
-		if einstellungen[key] != STANDARD[key]:
+	for key: String in standard:
+		if einstellungen[key] != standard[key]:
 			datei.set_value(ABSCHNITT, key, einstellungen[key])
 	var fehler: Error = datei.save(EINSTELLUNGEN_PFAD)
 	if fehler == OK:
@@ -139,7 +158,7 @@ func speichere_einstellungen() -> Error:
 
 
 func setze_standard() -> Error:
-	einstellungen = STANDARD.duplicate()
+	einstellungen = standard_werte()
 	return speichere_einstellungen()
 
 
