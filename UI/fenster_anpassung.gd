@@ -4,7 +4,7 @@ extends Node
 ##   - Kleinere Fenster als 1920 × 1080 werden nicht mehr verkleinert dargestellt, sondern die Oberfläche
 ##     ordnet sich neu (Schrift bleibt lesbar). Größere Fenster/4K vergrößern alles wie bisher.
 ##   - Mindestgröße, damit nichts abgeschnitten wird.
-##   - Größe, Position und "maximiert" werden beim Beenden gemerkt und beim nächsten Start wiederhergestellt.
+##   - Größe, Position, "maximiert" und "Vollbild" werden beim Beenden gemerkt und beim nächsten Start wiederhergestellt.
 ## Auf Handy/Tablet, im Editor-Spielfenster und ohne Bildschirm (headless) passiert nichts.
 
 const ENTWURF_GROESSE: Vector2 = Vector2(1920.0, 1080.0)
@@ -71,6 +71,7 @@ func _speichere() -> void:
 	cfg.set_value("fenster", "groesse", _letzte_normale_groesse)
 	cfg.set_value("fenster", "position", _letzte_normale_position)
 	cfg.set_value("fenster", "maximiert", modus == DisplayServer.WINDOW_MODE_MAXIMIZED)
+	cfg.set_value("fenster", "vollbild", modus == DisplayServer.WINDOW_MODE_FULLSCREEN or modus == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	cfg.save(DATEI)
 
 
@@ -89,7 +90,9 @@ func _stelle_wieder_her() -> void:
 			DisplayServer.window_set_position(position.clamp(bildschirm.position, bildschirm.end - groesse))
 			_letzte_normale_groesse = groesse
 			_letzte_normale_position = DisplayServer.window_get_position()
-	if bool(cfg.get_value("fenster", "maximiert", false)):
+	if bool(cfg.get_value("fenster", "vollbild", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif bool(cfg.get_value("fenster", "maximiert", false)):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 

@@ -57,3 +57,16 @@ Du hast die neueste Version.,Du hast die neueste Version.,You have the latest ve
 Neue Version {version} ist verfügbar.,Neue Version {version} ist verfügbar.,New version {version} is available.,
 Prüfung fehlgeschlagen: {fehler},Prüfung fehlgeschlagen: {fehler},Check failed: {fehler},
 Noch nicht geprüft.,Noch nicht geprüft.,Not checked yet.,
+Anzeige,Anzeige,Display,
+Fenster,Fenster,Window,
+Maximiert,Maximiert,Maximised,
+Fenster: {b} × {h},Fenster: {b} × {h},Window: {b} × {h},"b = Breite, h = Höhe in Pixeln"
+Größer als der Bildschirm,Größer als der Bildschirm,Larger than the screen,
+Auf diesem Gerät bestimmt das System die Fenstergröße.,Auf diesem Gerät bestimmt das System die Fenstergröße.,On this device the system sets the window size.,
+Sprache der Oberfläche,Sprache der Oberfläche,Interface language,
+Folgt dem echten Fenster – auch wenn es über die Fensterknöpfe maximiert wird.,Folgt dem echten Fenster – auch wenn es über die Fensterknöpfe maximiert wird.,Follows the real window – also when it is maximised with the window buttons.,
+"Fenstergröße im Format 16:9. Größen, die nicht auf den Bildschirm passen, sind ausgegraut.
+Weitere Größen: Eintrag im Format Breite x Höhe ergänzen.","Fenstergröße im Format 16:9. Größen, die nicht auf den Bildschirm passen, sind ausgegraut.
+Weitere Größen: Eintrag im Format Breite x Höhe ergänzen.","Window size in 16:9. Sizes that do not fit the screen are greyed out.
+More sizes: add an entry in the format width x height.",
+Eigene Größe,Eigene Größe,Custom size,
