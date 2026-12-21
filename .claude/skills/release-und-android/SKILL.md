@@ -32,6 +32,10 @@ welche Releases zur App gehören; fehlt ein eigenes, gilt das alte gemeinsame `v
 → `2 · Godot bereitstellen` (Cache) → `3 · Bauen: <App> · <Art>` (Matrix, ein Job pro Vorlage,
 `alle_exporte.py bauen` mit `VORLAGE`) → `4 · Linux-Paket: <App> · AppImage/Arch` (`linux_pakete.py` mit
 `APP`/`PAKET`) → `5 · Veröffentlichen: <App>` (`alle_exporte.py infos` mit `APP`, dann `gh release`).
+Windows: `4 · Windows-Installer: <App>` (windows-latest, Inno Setup, `windows_installer.py` +
+`packaging/windows/installer.iss`) baut `<App>-v<V>-windows-x86_64-setup.exe` neben der portablen `.exe`.
+Installiert ohne Admin nach `%LOCALAPPDATA%\Programs\<Titel>`, Startmenü, optional Desktop, deinstallierbar;
+`AppId` = `<app>.MeineBastelEcke` nie ändern. Neben das Programm legt er `paket_art.txt` ("setup").
 Dateien wandern als Artifacts `export-<App>-<teil>` und `paket-<App>-<art>` zwischen den Jobs.
 "Latest" wird ausdrücklich gesetzt (`--latest` / `--latest=false`), die Reihenfolge der Jobs ist egal.
 **Neue App** = neues Feature in den Export-Vorlagen; Jobs und Release `<feature>-v<Version>` entstehen

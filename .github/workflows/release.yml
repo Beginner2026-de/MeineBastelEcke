@@ -10,7 +10,7 @@
 #   1. Version prüfen        Versionsnummer lesen, Export-Vorlagen lesen und die Jobs planen
 #   2. Godot bereitstellen   Godot + Export-Vorlagen in den Cache (nur beim ersten Mal herunterladen)
 #   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)"
-#   4. Linux-Pakete          pro App: AppImage und Arch-Paket aus den Linux-Exporten
+#   4. Pakete                pro App: AppImage und Arch-Paket (Linux), Installer (Windows, Inno Setup)
 #   5. Veröffentlichen       ein GitHub-Release pro App
 #
 # Neue App: in ihren Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert,
@@ -62,6 +62,7 @@ jobs:
       version: ${{ steps.lesen.outputs.version }}
       exporte: ${{ steps.plan.outputs.exporte }}
       pakete: ${{ steps.plan.outputs.pakete }}
+      installer: ${{ steps.plan.outputs.installer }}
       apps: ${{ steps.plan.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
@@ -303,13 +304,62 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  windows-installer:
+    name: "4 · Windows-Installer: ${{ matrix.titel }}"
+    needs: [version, bauen]
+    if: needs.version.outputs.installer != '[]'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.installer) }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Windows-Export der App holen
+        uses: actions/download-artifact@v4
+        with:
+          name: export-${{ matrix.app }}-windows-x86_64
+          path: build
+
+      - name: Inno Setup bereitstellen
+        run: |
+          if [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            echo "Inno Setup ist schon installiert"
+          else
+            choco install innosetup --no-progress -y
+          fi
+
+      - name: Setup bauen
+        # Vorlage: packaging/windows/installer.iss
+        env:
+          AUSGABE: build
+          APP: ${{ matrix.app }}
+          TITEL: ${{ matrix.titel }}
+          SYMBOL: ${{ matrix.symbol }}
+        run: python .github/scripts/windows_installer.py
+
+      - name: Setup für das Release ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: paket-${{ matrix.app }}-setup
+          path: build/${{ matrix.app }}/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
   veroeffentlichen:
     name: "5 · Veröffentlichen: ${{ matrix.titel }}"
-    needs: [version, bauen, linux-pakete]
-    # Auch ohne Linux-Pakete (keine Linux-Vorlage), aber nie nach einem Fehler
+    needs: [version, bauen, linux-pakete, windows-installer]
+    # Auch ohne Pakete (keine Linux- bzw. Windows-Vorlage), aber nie nach einem Fehler
     if: >-
       !cancelled() && needs.bauen.result == 'success' &&
-      (needs.linux-pakete.result == 'success' || needs.linux-pakete.result == 'skipped')
+      (needs.linux-pakete.result == 'success' || needs.linux-pakete.result == 'skipped') &&
+      (needs.windows-installer.result == 'success' || needs.windows-installer.result == 'skipped')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -327,7 +377,7 @@ jobs:
           path: build
           merge-multiple: true
 
-      - name: Linux-Pakete holen
+      - name: Pakete holen (Linux, Windows-Installer)
         uses: actions/download-artifact@v4
         with:
           pattern: paket-${{ matrix.app }}-*

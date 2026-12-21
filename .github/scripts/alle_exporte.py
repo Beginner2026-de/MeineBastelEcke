@@ -3,7 +3,7 @@
 
 Aufruf (im Projektordner):  python3 .github/scripts/alle_exporte.py [plan|bauen|infos]
   ohne Angabe  alles nacheinander bauen und die Infos schreiben (lokal)
-  plan         nur planen: schreibt die Job-Listen für den Workflow (exporte, pakete, apps) als JSON
+  plan         nur planen: schreibt die Job-Listen für den Workflow (exporte, pakete, installer, apps) als JSON
                nach $GITHUB_OUTPUT (sonst auf die Konsole). Daraus baut GitHub die einzelnen Jobs.
   bauen        nur die Vorlage aus VORLAGE bauen (ein Job im Workflow)
   infos        aus den Dateien in <AUSGABE>/ version.json (pro App) und releases.json schreiben;
@@ -173,6 +173,8 @@ def plane(version, projekt, vorlagen):
             "titel": titel,
             "haupt": not features,
             "art": ARTEN[system] % architektur if system == "linux" else ARTEN[system],
+            # Symbol für den Windows-Installer: aus der Vorlage, sonst das Projektsymbol
+            "symbol": text(optionen.get("application/icon")) or text(projekt.get("config/windows_native_icon")),
         })
 
     if not geplant:
@@ -205,7 +207,10 @@ def schreibe_plan(geplant):
                            "dateien": "*.AppImage"})
             pakete.append({"app": e["app"], "titel": e["titel"], "paket": "arch", "art": "Arch-Paket (PKGBUILD)",
                            "dateien": "*-arch-pkgbuild.tar.gz"})
-    ausgaben = {"exporte": exporte, "pakete": pakete, "apps": apps}
+    # Windows-Installer (Inno Setup) für jede App mit Windows-x86_64-Export
+    installer = [{"app": e["app"], "titel": e["titel"], "symbol": e["symbol"]}
+                 for e in geplant if e["system"] == "windows" and e["architektur"] == "x86_64"]
+    ausgaben = {"exporte": exporte, "pakete": pakete, "installer": installer, "apps": apps}
     for schluessel, wert in ausgaben.items():
         print("%s: %s" % (schluessel, json.dumps(wert, indent=2, ensure_ascii=False)))
     ziel = os.environ.get("GITHUB_OUTPUT", "")
