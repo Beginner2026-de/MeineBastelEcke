@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/auswahl_anzeige.gd" id="1_aa"]
+
+[node name="AuswahlAnzeige" type="PanelContainer"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -160.0
+offset_top = -64.0
+offset_right = 160.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 0
+tooltip_text = "Was gerade ausgewählt ist bzw. welches Werkzeug aktiv ist"
+script = ExtResource("1_aa")
+
+[node name="Zeile" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Symbol" type="ColorRect" parent="Zeile"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="Texte" type="VBoxContainer" parent="Zeile"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 0
+
+[node name="Art" type="Label" parent="Zeile/Texte"]
+layout_mode = 2
+text = "Ausgewählt"
+
+[node name="Name" type="Label" parent="Zeile/Texte"]
+layout_mode = 2
+text = "Name"
+text_overrun_behavior = 3
+clip_text = true
+auto_translate_mode = 2
+
+[node name="Abwaehlen" type="Button" parent="Zeile"]
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Werkzeug beenden und Auswahl aufheben (Esc)"
+text = "Fertig"

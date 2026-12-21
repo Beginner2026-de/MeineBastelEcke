@@ -20,6 +20,8 @@ ui/links_beet_palette.gd   Beet/Rasen offen: Pflanzenliste mit PflanzenFilterLei
 ui/rechts_*.gd             Garten-Einstellungen | Objekt-Inspector | Pflanzen-Steckbrief
 ui/dialoge/                Pflanzen-DB (+ DekoKatalogAnsicht), Anbau-Übersicht, Neuer Garten
 ui/garten_theme.gd         GartenTheme: alle Farben und UI-Bausteine
+ui/szenen/*.tscn           neue UI-Teile als Szenen (Aufbau im Editor änderbar), Skript daneben in ui/
+                           z. B. auswahl_anzeige.tscn (unten mittig: Auswahl/Werkzeug + "Fertig")
 data/                      Datenbank, Katalog, Migration, Services (siehe unten)
 tools/pflanzen_icons.py    erzeugt assets/pflanzen/<id>.svg für Katalog-Pflanzen
 ```

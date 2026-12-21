@@ -42,6 +42,7 @@ var _rechts_schluessel: String = ""
 var _status_lbl: Label
 var _cursor_lbl: Label
 var _toast: PanelContainer
+var _auswahl_anzeige: AuswahlAnzeige
 var _toast_lbl: Label
 var _toast_rest: float = 0.0
 ## Lade-Fenster, das beim Start nach dem Speicherstand fragt.
@@ -176,18 +177,15 @@ func _mache_canvas_bereich() -> Control:
 	_canvas.datenbank = _datenbank
 	bereich.add_child(_canvas)
 
-	# Kurze Meldung oben mittig über dem Canvas. Auf Handy/Tablet unten – oben rechts liegt dort "Details",
-	# rechts unten die Zoom-Knöpfe.
+	# Kurze Meldung oben mittig über dem Canvas (unten liegt die Auswahl-Anzeige).
+	# Auf Handy/Tablet seitlich Platz lassen: oben rechts liegt dort "Details".
 	var oben: CenterContainer = CenterContainer.new()
+	oben.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	oben.offset_top = 14.0
+	oben.offset_bottom = 54.0
 	if TouchAnpassung.aktiv:
-		oben.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		oben.offset_top = -TouchAnpassung.min_tipp() - 24.0
-		oben.offset_bottom = -14.0
-		oben.offset_right = -TouchAnpassung.min_tipp() - 24.0
-	else:
-		oben.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		oben.offset_top = 14.0
-		oben.offset_bottom = 54.0
+		oben.offset_left = 190.0
+		oben.offset_right = -190.0
 	oben.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bereich.add_child(oben)
 
@@ -209,6 +207,11 @@ func _mache_canvas_bereich() -> Control:
 		_details_knopf.pressed.connect(_schalte_details)
 		bereich.add_child(_details_knopf)
 		bereich.add_child(_mache_zoom_knoepfe())
+
+	# Unten mittig: was ist ausgewählt / welches Werkzeug ist aktiv – mit "Fertig"
+	_auswahl_anzeige = (load("res://Gartenplaner/ui/szenen/auswahl_anzeige.tscn") as PackedScene).instantiate() as AuswahlAnzeige
+	_auswahl_anzeige.abwaehlen_gedrueckt.connect(_beende_auswahl)
+	bereich.add_child(_auswahl_anzeige)
 	return bereich
 
 
@@ -299,6 +302,48 @@ func _aktualisiere_leisten() -> void:
 	_aktualisiere_linke_leiste()
 	_aktualisiere_rechte_leiste()
 	_aktualisiere_statuszeile()
+	_aktualisiere_auswahl_anzeige()
+
+
+## Unten mittig: aktives Werkzeug hat Vorrang vor der Auswahl (es bestimmt, was ein Tipp bewirkt).
+func _aktualisiere_auswahl_anzeige() -> void:
+	if _auswahl_anzeige == null:
+		return
+	var werkzeug: String = _canvas.werkzeug
+	if werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN and not _canvas.aktive_pflanze_id.is_empty():
+		var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(_canvas.aktive_pflanze_id)
+		if eintrag != null:
+			_auswahl_anzeige.zeige("Pflanzen setzen", eintrag.pflanzen_name, eintrag.farbe, "Fertig")
+			return
+	if werkzeug == GartenObjektFactory.TYP_DEKO:
+		var deko: DekoEintrag = _datenbank.finde_deko(_canvas.aktive_deko_id)
+		if deko != null:
+			_auswahl_anzeige.zeige("Aufstellen", deko.deko_name, deko.farbe, "Fertig")
+			return
+	if werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL and werkzeug != GartenObjektFactory.WERKZEUG_PFLANZEN:
+		_auswahl_anzeige.zeige("Zeichnen", GartenObjektFactory.typ_label(werkzeug), GartenObjektFactory.standard_farbe(werkzeug), "Fertig")
+		return
+	if _canvas.ist_beet_modus() and not _canvas.ausgewaehlte_pflanze_instanz_id.is_empty():
+		var pflanze: Dictionary = GartenCanvas.finde_pflanze_im_beet(_canvas.finde_objekt(_canvas.aktives_beet_id), _canvas.ausgewaehlte_pflanze_instanz_id)
+		var p_eintrag: PflanzeEintrag = _datenbank.finde_nach_id(String(pflanze.get("pflanze_id", "")))
+		if p_eintrag != null:
+			_auswahl_anzeige.zeige("Ausgewählt", p_eintrag.pflanzen_name, p_eintrag.farbe, "Abwählen")
+			return
+	var obj: Dictionary = _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id)
+	if not _canvas.ist_beet_modus() and not obj.is_empty():
+		var farbe: Color = obj.get("farbe", GartenObjektFactory.standard_farbe(String(obj.get("typ", "")))) as Color
+		_auswahl_anzeige.zeige("Ausgewählt", String(obj.get("name", "Objekt")), farbe, "Abwählen")
+		return
+	_auswahl_anzeige.zeige("", "", Color.TRANSPARENT, "")
+
+
+## "Fertig"/"Abwählen": Werkzeug beenden und Auswahl aufheben – danach verschiebt Ziehen wieder die Ansicht.
+func _beende_auswahl() -> void:
+	_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
+	if _canvas.ist_beet_modus():
+		_canvas.waehle_pflanze("")
+	else:
+		_canvas.waehle_objekt("")
 
 
 func _aktualisiere_linke_leiste() -> void:
@@ -517,7 +562,7 @@ func _waehle_pflanzen_werkzeug(pflanze_id: String) -> void:
 	_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_PFLANZEN, pflanze_id)
 	var eintrag: PflanzeEintrag = _datenbank.finde_nach_id(pflanze_id)
 	if eintrag != null:
-		_zeige_toast("Klicke ins Beet, um %s zu pflanzen!" % eintrag.pflanzen_name)
+		_zeige_toast(("Tippe" if TouchAnpassung.aktiv else "Klicke") + " ins Beet, um %s zu pflanzen!" % eintrag.pflanzen_name)
 
 
 func _fuege_objekt_hinzu(obj: Dictionary) -> void:
