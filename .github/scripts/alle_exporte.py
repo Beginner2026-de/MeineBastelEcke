@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
 """Exportiert alle Godot-Export-Vorlagen (Windows und Linux) aus export_presets.cfg.
 
-Aufruf (im Projektordner):  python3 .github/scripts/alle_exporte.py
+Aufruf (im Projektordner):  python3 .github/scripts/alle_exporte.py [plan|bauen|infos]
+  ohne Angabe  alles nacheinander bauen und die Infos schreiben (lokal)
+  plan         nur planen: schreibt die Job-Listen für den Workflow (exporte, pakete, apps) als JSON
+               nach $GITHUB_OUTPUT (sonst auf die Konsole). Daraus baut GitHub die einzelnen Jobs.
+  bauen        nur die Vorlage aus VORLAGE bauen (ein Job im Workflow)
+  infos        aus den Dateien in <AUSGABE>/ version.json (pro App) und releases.json schreiben;
+               mit APP nur für diese App
 Umgebung:
   VERSION      Versionsnummer, z. B. 0.0.3 (Pflicht)
   GODOT        Pfad zur Godot-Programmdatei (Standard: godot)
   AUSGABE      Zielordner (Standard: build)
   NUR_ANZEIGEN 1 = nur zeigen, was gebaut würde
+  MIT_ANDROID  true = Android mit planen, auch wenn hier kein Schlüssel liegt (Workflow: Secret vorhanden)
+
+Neue App: in den Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert, z. B.
+"neue_app"), optional config/name.neue_app in project.godot. Mehr braucht es nicht: der Workflow
+baut sie, macht Linux-Pakete und ein eigenes Release "neue_app-v<Version>".
 
 Dateinamen:  <App>-v<Version>-<system>-<architektur>.exe / .zip
   App = config/name aus project.godot; bei Vorlagen mit eigenem Feature (z. B. "gartenplaner")
@@ -85,6 +96,8 @@ def setze_android_version(vorlagen_text, version):
 
 
 def android_schluessel_da():
+    if os.environ.get("MIT_ANDROID", "").lower() == "true":
+        return True
     pfad = os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_PATH", "")
     return bool(pfad) and os.path.isfile(pfad)
 
@@ -103,19 +116,13 @@ def setze_update_datei(projekt_text, muster, tag_anfang):
     return setze_einstellung(projekt_text, "config/update_tag", tag_anfang)
 
 
-def main():
-    version = os.environ.get("VERSION", "").strip()
-    if not version:
-        sys.exit("::error::VERSION fehlt")
-    godot = os.path.expanduser(os.environ.get("GODOT", "godot"))
-    ausgabe = os.environ.get("AUSGABE", "build")
-    nur_anzeigen = os.environ.get("NUR_ANZEIGEN") == "1"
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
+# Beschriftung der Jobs im Workflow
+ARTEN = {"windows": "Windows (.exe)", "linux": "Linux %s (.zip)", "android": "Android (.apk)"}
 
-    projekt = lies_cfg("project.godot").get("application", {})
+
+def plane(version, projekt, vorlagen):
+    """Alle Exporte, die gebaut werden: eine Liste von Einträgen (siehe unten)."""
     app_name = text(projekt.get("config/name")) or "App"
-    vorlagen = lies_cfg("export_presets.cfg")
-
     geplant = []
     for abschnitt in sorted(vorlagen, key=lambda s: [int(t) if t.isdigit() else t for t in s.split(".")]):
         if not re.fullmatch(r"preset\.\d+", abschnitt):
@@ -141,9 +148,12 @@ def main():
         architektur = text(optionen.get("binary_format/architecture")) or "x86_64"
         features = [f.strip() for f in text(vorlage.get("custom_features")).split(",") if f.strip()]
         app = app_name
+        titel = app_name
         tag_anfang = "v"
         if features:
             app = text(projekt.get("config/name." + features[0])) or features[0]
+            # Anzeigename (Release-Titel, Jobs): "neue_app" -> "Neue App"; Dateinamen bleiben bei app
+            titel = text(projekt.get("config/name." + features[0])) or features[0].replace("_", " ").title()
             tag_anfang = sicher(features[0]).lower() + "-v"
         # Android-APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
         teil = system if system == "android" else "%s-%s" % (system, sicher(architektur))
@@ -155,11 +165,14 @@ def main():
             "app": sicher(app),
             "stamm": stamm,
             "endung": endung,
+            # Name der fertigen Datei (Linux wird gezippt, damit sie ausführbar bleibt)
+            "datei": stamm + (".zip" if system == "linux" else endung),
             "muster": "%s-v*-%s.*" % (sicher(app), teil),
             "teil": teil,
             "tag_anfang": tag_anfang,
-            "titel": app,
+            "titel": titel,
             "haupt": not features,
+            "art": ARTEN[system] % architektur if system == "linux" else ARTEN[system],
         })
 
     if not geplant:
@@ -172,12 +185,37 @@ def main():
             sys.exit("::error::Diese Vorlagen ergeben denselben Dateinamen %s: %s. "
                      "Bitte bei einer ein Feature (Features → Benutzerdefiniert) oder eine andere Architektur eintragen."
                      % (stamm, ", ".join(namen)))
+    # Haupt-App zuerst, dann die anderen Apps; innerhalb der App Reihenfolge der Vorlagen
+    geplant.sort(key=lambda e: (not e["haupt"], e["app"].lower()))
+    return geplant
 
-    for eintrag in geplant:
-        print("Geplant: \"%s\" -> %s" % (eintrag["vorlage"], eintrag["stamm"]))
-    if nur_anzeigen:
-        return
 
+def schreibe_plan(geplant):
+    """Job-Listen für den Workflow (strategy.matrix)."""
+    exporte = [{"vorlage": e["vorlage"], "app": e["app"], "titel": e["titel"], "art": e["art"],
+                "system": e["system"], "kennung": "%s-%s" % (e["app"], e["teil"])} for e in geplant]
+    apps = []
+    pakete = []
+    for e in geplant:
+        if any(a["app"] == e["app"] for a in apps):
+            continue
+        apps.append({"app": e["app"], "titel": e["titel"]})
+        if any(x["app"] == e["app"] and x["system"] == "linux" for x in geplant):
+            pakete.append({"app": e["app"], "titel": e["titel"], "paket": "appimage", "art": "AppImage",
+                           "dateien": "*.AppImage"})
+            pakete.append({"app": e["app"], "titel": e["titel"], "paket": "arch", "art": "Arch-Paket (PKGBUILD)",
+                           "dateien": "*-arch-pkgbuild.tar.gz"})
+    ausgaben = {"exporte": exporte, "pakete": pakete, "apps": apps}
+    for schluessel, wert in ausgaben.items():
+        print("%s: %s" % (schluessel, json.dumps(wert, indent=2, ensure_ascii=False)))
+    ziel = os.environ.get("GITHUB_OUTPUT", "")
+    if ziel:
+        with open(ziel, "a", encoding="utf-8") as datei:
+            for schluessel, wert in ausgaben.items():
+                datei.write("%s=%s\n" % (schluessel, json.dumps(wert, ensure_ascii=False)))
+
+
+def baue(eintraege, godot, version, ausgabe):
     os.makedirs(ausgabe, exist_ok=True)
     with open("project.godot", encoding="utf-8") as datei:
         original = datei.read()
@@ -185,10 +223,8 @@ def main():
         vorlagen_original = datei.read()
     with open("export_presets.cfg", "w", encoding="utf-8") as datei:
         datei.write(setze_android_version(vorlagen_original, version))
-
-    downloads = {}
     try:
-        for eintrag in geplant:
+        for eintrag in eintraege:
             with open("project.godot", "w", encoding="utf-8") as datei:
                 datei.write(setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"]))
             ordner = os.path.join(ausgabe, eintrag["app"])
@@ -199,25 +235,27 @@ def main():
             print("::endgroup::")
             if ergebnis.returncode != 0 or not os.path.isfile(ziel):
                 sys.exit("::error::Export \"%s\" ist fehlgeschlagen." % eintrag["vorlage"])
-
-            datei_name = os.path.basename(ziel)
             if eintrag["system"] == "linux":
                 # Als zip, damit die Datei ausführbar bleibt
                 os.chmod(ziel, 0o755)
-                datei_name = eintrag["stamm"] + ".zip"
-                subprocess.run(["zip", "-q", "-j", os.path.join(ordner, datei_name), ziel], check=True)
+                subprocess.run(["zip", "-q", "-j", os.path.join(ordner, eintrag["datei"]), ziel], check=True)
                 os.remove(ziel)
-            schluessel = "%s-%s" % (eintrag["app"], eintrag["teil"])
-            downloads[schluessel] = (eintrag, datei_name)
+            print("Fertig: %s" % os.path.join(ordner, eintrag["datei"]))
     finally:
         with open("project.godot", "w", encoding="utf-8") as datei:
             datei.write(original)
         with open("export_presets.cfg", "w", encoding="utf-8") as datei:
             datei.write(vorlagen_original)
 
-    # Pro App: version.json für die Update-Quelle "eigene Adresse"; dazu releases.json für den Workflow
+
+def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
+    """version.json pro App (Update-Quelle "eigene Adresse") und releases.json – aus den Dateien, die da sind."""
     releases = {}
-    for schluessel, (eintrag, datei_name) in downloads.items():
+    for eintrag in geplant:
+        if nur_app and eintrag["app"] != nur_app:
+            continue
+        if not os.path.isfile(os.path.join(ausgabe, eintrag["app"], eintrag["datei"])):
+            continue
         tag = eintrag["tag_anfang"] + version
         basis = "https://github.com/%s/releases/download/%s/" % (repo, tag) if repo else ""
         r = releases.setdefault(eintrag["app"], {
@@ -225,7 +263,9 @@ def main():
             "haupt": eintrag["haupt"], "links": {},
             "seite": "https://github.com/%s/releases/tag/%s" % (repo, tag) if repo else "",
         })
-        r["links"][schluessel] = basis + datei_name
+        r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
+    if not releases:
+        sys.exit("::error::Keine fertigen Exporte in %s gefunden." % ausgabe)
     for r in releases.values():
         links = dict(r["links"])
         if r["haupt"]:
@@ -243,6 +283,42 @@ def main():
     with open(os.path.join(ausgabe, "releases.json"), "w", encoding="utf-8") as datei:
         json.dump(liste, datei, indent=2, ensure_ascii=False)
     print(json.dumps(liste, indent=2, ensure_ascii=False))
+
+
+def main():
+    modus = sys.argv[1] if len(sys.argv) > 1 else "alles"
+    if modus not in ("alles", "plan", "bauen", "infos"):
+        sys.exit("Aufruf: alle_exporte.py [plan|bauen|infos]")
+    version = os.environ.get("VERSION", "").strip()
+    if not version:
+        sys.exit("::error::VERSION fehlt")
+    godot = os.path.expanduser(os.environ.get("GODOT", "godot"))
+    ausgabe = os.environ.get("AUSGABE", "build")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+
+    projekt = lies_cfg("project.godot").get("application", {})
+    app_name = text(projekt.get("config/name")) or "App"
+    geplant = plane(version, projekt, lies_cfg("export_presets.cfg"))
+
+    if modus == "plan":
+        schreibe_plan(geplant)
+        return
+    if modus == "infos":
+        schreibe_infos(geplant, version, ausgabe, app_name, repo, os.environ.get("APP", ""))
+        return
+    if modus == "bauen":
+        vorlage = os.environ.get("VORLAGE", "")
+        geplant = [e for e in geplant if e["vorlage"] == vorlage]
+        if not geplant:
+            sys.exit("::error::Vorlage \"%s\" gibt es nicht (oder sie wird nicht gebaut)." % vorlage)
+    for eintrag in geplant:
+        print("Geplant: \"%s\" -> %s" % (eintrag["vorlage"], eintrag["stamm"]))
+    if os.environ.get("NUR_ANZEIGEN") == "1":
+        return
+    baue(geplant, godot, version, ausgabe)
+    if modus == "alles":
+        schreibe_infos(geplant, version, ausgabe, app_name, repo)
+
 
 if __name__ == "__main__":
     main()

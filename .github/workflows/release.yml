@@ -2,16 +2,28 @@
 # und veröffentlicht sie als GitHub-Releases – eins pro App (MeineBastelEcke: Tag v1.2.0,
 # Gartenplaner: Tag gartenplaner-v1.2.0), weil Releases keine Unterordner kennen.
 #
-# Gebaut wird jede Export-Vorlage aus export_presets.cfg für Windows und Linux
+# Gebaut wird jede Export-Vorlage aus export_presets.cfg für Windows, Linux und Android
 # (siehe .github/scripts/alle_exporte.py). Neue oder umbenannte Vorlagen brauchen
 # hier keine Änderung. macOS wird übersprungen.
+#
+# Ablauf (unter "Actions" als einzelne Schritte mit Pfeilen zu sehen):
+#   1. Version prüfen        Versionsnummer lesen, Export-Vorlagen lesen und die Jobs planen
+#   2. Godot bereitstellen   Godot + Export-Vorlagen in den Cache (nur beim ersten Mal herunterladen)
+#   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)"
+#   4. Linux-Pakete          pro App: AppImage und Arch-Paket aus den Linux-Exporten
+#   5. Veröffentlichen       ein GitHub-Release pro App
+#
+# Neue App: in ihren Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert,
+# z. B. "neue_app"). Sie bekommt automatisch eigene Jobs und ein eigenes Release
+# "neue_app-v<Version>" mit allen Dateien. Starter/Symbol für Linux: packaging/linux/neue_app.desktop
+# und .png (fehlen sie, wird ein einfacher Starter erzeugt).
 #
 # Android wird nur gebaut, wenn im Repo diese Secrets angelegt sind
 # (Settings → Secrets and variables → Actions):
 #   ANDROID_KEYSTORE_BASE64    Inhalt von: base64 -w0 meinebastelecke-release.keystore
 #   ANDROID_KEYSTORE_ALIAS     Alias des Schlüssels
 #   ANDROID_KEYSTORE_PASSWORD  Passwort des Schlüssels
-# Ohne sie werden die Android-Vorlagen übersprungen, der Rest wird trotzdem gebaut.
+# Ohne sie werden die Android-Vorlagen übersprungen (keine Android-Jobs), der Rest wird trotzdem gebaut.
 #
 # Die Versionsnummer kommt aus project.godot (Projekteinstellungen → Application → Config → Version):
 #   config/version="1.2.0"
@@ -44,10 +56,13 @@ env:
 
 jobs:
   version:
-    name: Versionsnummer lesen
+    name: 1 · Version prüfen
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.lesen.outputs.version }}
+      exporte: ${{ steps.plan.outputs.exporte }}
+      pakete: ${{ steps.plan.outputs.pakete }}
+      apps: ${{ steps.plan.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,19 +98,22 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  bauen:
-    name: Bauen & veröffentlichen
+      - name: Jobs planen (Apps und Export-Vorlagen)
+        id: plan
+        if: steps.lesen.outputs.version != ''
+        env:
+          VERSION: ${{ steps.lesen.outputs.version }}
+          # Nur ob das Secret da ist ("true"/"false"), nie sein Inhalt
+          MIT_ANDROID: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: python3 .github/scripts/alle_exporte.py plan
+
+  godot:
+    name: 2 · Godot bereitstellen
     needs: version
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      # Nur zum Prüfen, ob das Secret da ist; Secrets selbst gehen in "if:" nicht
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Godot & Export-Vorlagen aus dem Cache
+      - name: Godot & Export-Vorlagen im Cache?
         id: cache
         uses: actions/cache@v4
         with:
@@ -103,6 +121,7 @@ jobs:
             ~/godot
             ~/.local/share/godot/export_templates
           key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}
+          lookup-only: true
 
       - name: Godot & Export-Vorlagen herunterladen
         if: steps.cache.outputs.cache-hit != 'true'
@@ -119,15 +138,40 @@ jobs:
           unzip -q "Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
           mv templates/* "$vorlagen/"
 
+
+  bauen:
+    name: "3 · Bauen: ${{ matrix.titel }} · ${{ matrix.art }}"
+    needs: [version, godot]
+    runs-on: ubuntu-latest
+    strategy:
+      # Alle Exporte zu Ende bauen, damit man jeden Fehler sieht; veröffentlicht wird dann nichts
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.exporte) }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot & Export-Vorlagen aus dem Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}
+          fail-on-cache-miss: true
+
       - name: Java für Android
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        if: matrix.system == 'android'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Android einrichten (Schlüssel und Pfade für Godot)
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        if: matrix.system == 'android'
         env:
           KS_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -184,35 +228,119 @@ jobs:
       - name: Projekt importieren
         run: ~/godot/godot --headless --import
 
-      - name: Alle Export-Vorlagen bauen
-        # Liest export_presets.cfg und baut jede Vorlage für Windows, Linux und
-        # (mit Schlüssel) Android, egal wie sie heißt. Erstellt auch build/version.json.
+      - name: "Export: ${{ matrix.vorlage }}"
         env:
           GODOT: ~/godot/godot
           AUSGABE: build
+          VORLAGE: ${{ matrix.vorlage }}
           # Liest Godot selbst für das Signieren der Android-App
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          python3 .github/scripts/alle_exporte.py
+          python3 .github/scripts/alle_exporte.py bauen
           # Signatur für "adb install --incremental", zum normalen Installieren nicht nötig
           rm -f build/*/*.idsig
-          ls -lhR build
-
-      - name: Linux-Pakete (AppImage, Arch-PKGBUILD)
-        # Aus jedem Linux-Export: AppImage (läuft überall) und PKGBUILD für Arch (makepkg -si).
-        # Starter und Symbole: packaging/linux/ (siehe README dort).
-        run: |
-          wget -q -O "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          wget -q -O "$RUNNER_TEMP/runtime-aarch64" https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-aarch64
-          chmod +x "$RUNNER_TEMP/appimagetool"
-          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" RUNTIME_AARCH64="$RUNNER_TEMP/runtime-aarch64" AUSGABE=build \
-            python3 .github/scripts/linux_pakete.py
           ls -lhR build
 
       - name: Schlüssel entfernen
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Datei für die nächsten Schritte ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-${{ matrix.kennung }}
+          path: build/
+          if-no-files-found: error
+          retention-days: 3
+
+  linux-pakete:
+    name: "4 · Linux-Paket: ${{ matrix.titel }} · ${{ matrix.art }}"
+    needs: [version, bauen]
+    if: needs.version.outputs.pakete != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.pakete) }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Exporte der App holen
+        uses: actions/download-artifact@v4
+        with:
+          pattern: export-${{ matrix.app }}-*
+          path: build
+          merge-multiple: true
+
+      - name: Werkzeuge für AppImage
+        if: matrix.paket == 'appimage'
+        run: |
+          wget -q -O "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          wget -q -O "$RUNNER_TEMP/runtime-aarch64" https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-aarch64
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+          echo "RUNTIME_AARCH64=$RUNNER_TEMP/runtime-aarch64" >> "$GITHUB_ENV"
+
+      - name: "${{ matrix.art }} bauen"
+        # Starter und Symbole: packaging/linux/ (siehe README dort)
+        env:
+          AUSGABE: build
+          APP: ${{ matrix.app }}
+          PAKET: ${{ matrix.paket }}
+        run: |
+          python3 .github/scripts/alle_exporte.py infos
+          python3 .github/scripts/linux_pakete.py
+          ls -lh build/${{ matrix.app }}
+
+      - name: Paket für das Release ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: paket-${{ matrix.app }}-${{ matrix.paket }}
+          path: build/${{ matrix.app }}/${{ matrix.dateien }}
+          if-no-files-found: error
+          retention-days: 3
+
+  veroeffentlichen:
+    name: "5 · Veröffentlichen: ${{ matrix.titel }}"
+    needs: [version, bauen, linux-pakete]
+    # Auch ohne Linux-Pakete (keine Linux-Vorlage), aber nie nach einem Fehler
+    if: >-
+      !cancelled() && needs.bauen.result == 'success' &&
+      (needs.linux-pakete.result == 'success' || needs.linux-pakete.result == 'skipped')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.apps) }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Exporte holen
+        uses: actions/download-artifact@v4
+        with:
+          pattern: export-${{ matrix.app }}-*
+          path: build
+          merge-multiple: true
+
+      - name: Linux-Pakete holen
+        uses: actions/download-artifact@v4
+        with:
+          pattern: paket-${{ matrix.app }}-*
+          path: build/${{ matrix.app }}
+          merge-multiple: true
+
+      - name: version.json und Release-Angaben
+        env:
+          AUSGABE: build
+          APP: ${{ matrix.app }}
+        run: |
+          python3 .github/scripts/alle_exporte.py infos
+          ls -lh build/${{ matrix.app }}
 
       - name: Release-Text aus der Commit-Nachricht
         env:
@@ -220,32 +348,32 @@ jobs:
         run: |
           printf '%s\n' "${NACHRICHT:-Version $VERSION}" > "$RUNNER_TEMP/notizen.md"
 
-      - name: Releases veröffentlichen (eins pro App)
+      - name: Release veröffentlichen
         # GitHub-Releases haben keine Ordner. Darum bekommt jede App ihr eigenes Release:
         #   MeineBastelEcke  -> Tag v<Version>               (als "Latest" markiert)
-        #   Gartenplaner     -> Tag gartenplaner-v<Version>  (nicht "Latest")
-        # Welche es gibt, steht in build/releases.json (aus den Feature-Tags der Export-Vorlagen).
+        #   Gartenplaner     -> Tag gartenplaner-v<Version>  (ausdrücklich nicht "Latest")
+        # Weil "Latest" ausdrücklich gesetzt wird, ist die Reihenfolge der parallelen Jobs egal.
         # So finden auch alte Programmversionen über "releases/latest" nur die Dateien der Haupt-App.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          eintrag=$(jq -c '.[0]' build/releases.json)
+          ordner=$(jq -r .ordner <<<"$eintrag")
+          tag=$(jq -r .tag <<<"$eintrag")
+          titel=$(jq -r .titel <<<"$eintrag")
+          haupt=$(jq -r .haupt <<<"$eintrag")
           vorab=false
           case "$VERSION" in *-*) vorab=true ;; esac
-          jq -c '.[]' build/releases.json | while read -r eintrag; do
-            ordner=$(jq -r .ordner <<<"$eintrag")
-            tag=$(jq -r .tag <<<"$eintrag")
-            titel=$(jq -r .titel <<<"$eintrag")
-            haupt=$(jq -r .haupt <<<"$eintrag")
-            optionen=(--title "$titel" --notes-file "$RUNNER_TEMP/notizen.md" --target "$GITHUB_SHA")
-            if [ "$vorab" = true ]; then optionen+=(--prerelease); fi
-            if [ "$haupt" = true ] && [ "$vorab" = false ]; then optionen+=(--latest); else optionen+=(--latest=false); fi
-            # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen
-            mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64)
-            if gh release view "$tag" > /dev/null 2>&1; then
-              echo "Release $tag gibt es schon – Dateien werden ersetzt"
-              gh release upload "$tag" "${dateien[@]}" --clobber
-            else
-              echo "Neues Release $tag ($titel)"
-              gh release create "$tag" "${optionen[@]}" "${dateien[@]}"
-            fi
-          done
+          optionen=(--title "$titel" --notes-file "$RUNNER_TEMP/notizen.md" --target "$GITHUB_SHA")
+          if [ "$vorab" = true ]; then optionen+=(--prerelease); fi
+          if [ "$haupt" = true ] && [ "$vorab" = false ]; then optionen+=(--latest); else optionen+=(--latest=false); fi
+          # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen
+          mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64)
+          printf 'Datei: %s\n' "${dateien[@]}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag gibt es schon – Dateien werden ersetzt"
+            gh release upload "$tag" "${dateien[@]}" --clobber
+          else
+            echo "Neues Release $tag ($titel)"
+            gh release create "$tag" "${optionen[@]}" "${dateien[@]}"
+          fi

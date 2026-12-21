@@ -26,6 +26,17 @@ hochgeladen (v0.0.2 nimmt die erste Datei mit „linux“ im Namen).
 Updater: `application/config/update_tag` (vom Export-Skript gesetzt, z. B. `gartenplaner-v`) bestimmt,
 welche Releases zur App gehören; fehlt ein eigenes, gilt das alte gemeinsame `v…`-Release.
 
+## Ablauf im Workflow (einzelne Jobs)
+
+`1 · Version prüfen` (liest Version, `alle_exporte.py plan` schreibt die Job-Listen exporte/pakete/apps)
+→ `2 · Godot bereitstellen` (Cache) → `3 · Bauen: <App> · <Art>` (Matrix, ein Job pro Vorlage,
+`alle_exporte.py bauen` mit `VORLAGE`) → `4 · Linux-Paket: <App> · AppImage/Arch` (`linux_pakete.py` mit
+`APP`/`PAKET`) → `5 · Veröffentlichen: <App>` (`alle_exporte.py infos` mit `APP`, dann `gh release`).
+Dateien wandern als Artifacts `export-<App>-<teil>` und `paket-<App>-<art>` zwischen den Jobs.
+"Latest" wird ausdrücklich gesetzt (`--latest` / `--latest=false`), die Reihenfolge der Jobs ist egal.
+**Neue App** = neues Feature in den Export-Vorlagen; Jobs und Release `<feature>-v<Version>` entstehen
+von selbst. Ohne `packaging/linux/<feature>.desktop`/`.png` wird ein einfacher Starter erzeugt.
+
 ## Export-Vorlagen dynamisch
 
 `.github/scripts/alle_exporte.py` liest `export_presets.cfg` und baut **jede** Vorlage für Windows, Linux

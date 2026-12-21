@@ -9,8 +9,13 @@ Starter (.desktop) und Symbole (.png) kommen aus packaging/linux/ (siehe README 
 Die Dateinamen enthalten absichtlich nicht "-linux-", damit der Updater im Programm weiter die
 ZIP-Datei findet (Muster "<App>-v*-linux-<arch>.*") – außer er läuft selbst als AppImage.
 
+Fehlt packaging/linux/<app>.desktop (z. B. bei einer neuen App), wird ein einfacher Starter erzeugt
+und das Symbol der Haupt-App genommen – mit Hinweis im Log. Eigene Dateien dort sind schöner.
+
 Umgebung:
   VERSION        Versionsnummer (Pflicht)
+  APP            nur diese App (Ordnername in build/), sonst alle
+  PAKET          appimage oder arch = nur diese Art, sonst beide
   AUSGABE        Ordner der Exporte (Standard: build)
   APPIMAGETOOL   Pfad zu appimagetool (ohne: keine AppImages)
   RUNTIME_AARCH64  Pfad zur AppImage-Laufzeit für aarch64 (ohne: kein aarch64-AppImage)
@@ -52,10 +57,15 @@ def lies_desktop(pfad):
     return werte
 
 
-def paket_dateien(app_id):
+def paket_dateien(app_id, titel, ausgabe):
     desktop = os.path.join(PAKETE, app_id + ".desktop")
     if not os.path.isfile(desktop):
-        sys.exit("::error::%s fehlt – bitte einen Starter für %s anlegen (Vorlage: meinebastelecke.desktop)" % (desktop, app_id))
+        print("::warning::%s fehlt – erzeuge einen einfachen Starter für %s (Vorlage: meinebastelecke.desktop)"
+              % (desktop, app_id))
+        desktop = os.path.join(ausgabe, app_id + ".desktop")
+        with open(desktop, "w", encoding="utf-8") as datei:
+            datei.write("[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=%s\nIcon=%s\n"
+                        "Terminal=false\nCategories=Utility;\n" % (titel, titel, app_id, app_id))
     symbol = os.path.join(PAKETE, app_id + ".png")
     if not os.path.isfile(symbol):
         print("::notice::%s fehlt, nehme meinebastelecke.png" % symbol)
@@ -139,10 +149,14 @@ def main():
     werkzeug = os.environ.get("APPIMAGETOOL", "")
     laufzeit_arm = os.environ.get("RUNTIME_AARCH64", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
+    nur_app = os.environ.get("APP", "")
+    paket = os.environ.get("PAKET", "")
     with open(os.path.join(ausgabe, "releases.json"), encoding="utf-8") as datei:
         releases = json.load(datei)
 
     for release in releases:
+        if nur_app and release["ordner"] != nur_app:
+            continue
         ordner = os.path.join(ausgabe, release["ordner"])
         app_id = release["ordner"].lower()
         zips = {}
@@ -153,10 +167,13 @@ def main():
         if not zips:
             print("::notice::%s: kein Linux-Export, keine Pakete" % release["ordner"])
             continue
-        desktop, symbol = paket_dateien(app_id)
+        # Titel "Gartenplaner v1.2.0" -> "Gartenplaner"
+        desktop, symbol = paket_dateien(app_id, release["titel"].rsplit(" v", 1)[0], ausgabe)
         angaben = lies_desktop(desktop)
 
-        if werkzeug:
+        if paket == "arch":
+            pass
+        elif werkzeug:
             for arch, zip_pfad in zips.items():
                 laufzeit = laufzeit_arm if arch == "aarch64" else ""
                 if arch == "aarch64" and not laufzeit:
@@ -174,6 +191,8 @@ def main():
         else:
             print("::notice::APPIMAGETOOL nicht gesetzt – keine AppImages")
 
+        if paket == "appimage":
+            continue
         ziel = pkgbuild(app_id, angaben.get("Name", release["ordner"]), angaben.get("Comment", ""),
                         version, repo, release["tag"], zips, ordner, desktop, symbol)
         print("Arch-Paket: %s" % ziel)
