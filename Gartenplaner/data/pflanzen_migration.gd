@@ -90,6 +90,11 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		db.version = 7
 	if db.version < 8:
 		berichte.append("v7→8: " + _migriere_v7_auf_v8(db, standard))
+	if db.version < 9:
+		var vorher: int = db.beziehungen.size()
+		_migriere_v5_auf_v6(db)
+		db.version = 9
+		berichte.append("v8→9: %d Beziehungen ergänzt" % (db.beziehungen.size() - vorher))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 

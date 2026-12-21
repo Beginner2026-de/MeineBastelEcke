@@ -15,7 +15,8 @@ extends Resource
 ## Version 6: weitere Beziehungen.
 ## Version 7: Winterhärte (winterhaerte_c) für den Standort-Filter.
 ## Version 8: gut 100 Pflanzen aus aller Welt (PflanzenKatalog.NEU_IN_V8) und ihre Beziehungen.
-const AKTUELLE_VERSION: int = 8
+## Version 9: fehlende Beziehungen (Lauch ↔ Hülsenfrüchte, Meerrettich) nach Prüfung aller Paare.
+const AKTUELLE_VERSION: int = 9
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []
