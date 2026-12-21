@@ -2,7 +2,8 @@ extends Node
 ## UpdateManager (Autoload) – schaut nach, ob es eine neuere Version des Programms gibt.
 ##
 ## Woher die Info kommt, steht in den Einstellungen (Einstellungen → Tab "Updates"):
-##   GITHUB      – neuestes Release eines GitHub-Repositorys (über die GitHub-API)
+##   GITHUB      – neuestes Release dieser App in einem GitHub-Repository (über die GitHub-API;
+##                 jede App hat eigene Tags, z. B. v1.2.0 und gartenplaner-v1.2.0)
 ##   EIGENE_URL  – eine version.json auf einem beliebigen Server
 ##
 ## Format der version.json (der GitHub-Workflow legt genau diese Datei jedem Release bei,
@@ -53,6 +54,12 @@ var _http: HTTPRequest
 ## Namensmuster der passenden Release-Datei, z. B. "MeineBastelEcke-v*-linux-x86_64.*".
 ## Trägt der Build-Workflow beim Export ein (.github/scripts/alle_exporte.py); lokal fehlt es.
 const UPDATE_DATEI_EINSTELLUNG: String = "application/config/update_datei"
+## Anfang der Release-Tags dieses Programms: "v" (MeineBastelEcke) oder z. B. "gartenplaner-v".
+## Jede App hat ihr eigenes Release, weil GitHub-Releases keine Ordner kennen; der Build-Workflow
+## trägt den Wert beim Export ein. Lokal fehlt er (dann "v").
+const UPDATE_TAG_EINSTELLUNG: String = "application/config/update_tag"
+## Wie viele Releases abgefragt werden (mehrere Apps teilen sich die Liste)
+const RELEASES_PRO_ABFRAGE: int = 30
 
 
 func _ready() -> void:
@@ -164,10 +171,40 @@ func _abfrage_url() -> String:
 	var repo: String = String(einstellungen["github_repo"]).strip_edges()
 	if not ist_gueltiges_repo(repo):
 		return ""
-	if bool(einstellungen["vorabversionen"]):
-		# "latest" kennt keine Vorabversionen – daher die Liste, neueste zuerst
-		return "https://api.github.com/repos/%s/releases?per_page=10" % repo
-	return "https://api.github.com/repos/%s/releases/latest" % repo
+	# Immer die Liste (neueste zuerst): "latest" kennt weder Vorabversionen noch die Releases
+	# der anderen Apps im selben Repository
+	return "https://api.github.com/repos/%s/releases?per_page=%d" % [repo, RELEASES_PRO_ABFRAGE]
+
+
+func tag_anfang() -> String:
+	var anfang: String = String(ProjectSettings.get_setting(UPDATE_TAG_EINSTELLUNG, "")).strip_edges()
+	return anfang if not anfang.is_empty() else "v"
+
+
+## Das neueste Release dieser App aus der Liste: eigener Tag-Anfang, kein Entwurf,
+## Vorabversionen nur, wenn eingestellt. Ältere gemeinsame Releases (Tag "v…") gelten als Ersatz.
+func _waehle_release(liste: Array) -> Dictionary:
+	for anfang: String in ([tag_anfang(), "v"] if tag_anfang() != "v" else ["v"]):
+		for eintrag: Variant in liste:
+			if not eintrag is Dictionary:
+				continue
+			var r: Dictionary = eintrag as Dictionary
+			if bool(r.get("draft", false)) or (bool(r.get("prerelease", false)) and not bool(einstellungen["vorabversionen"])):
+				continue
+			if _tag_version(String(r.get("tag_name", "")), anfang).is_empty():
+				continue
+			r["_tag_anfang"] = anfang
+			return r
+	return {}
+
+
+## "gartenplaner-v1.2.0" mit Anfang "gartenplaner-v" -> "1.2.0"; passt der Anfang nicht -> "".
+## "v…" passt nur, wenn direkt eine Zahl folgt (sonst wäre jeder Tag ein "v"-Tag).
+static func _tag_version(tag: String, anfang: String) -> String:
+	if not tag.to_lower().begins_with(anfang.to_lower()):
+		return ""
+	var rest: String = tag.substr(anfang.length())
+	return rest if not rest.is_empty() and rest[0].is_valid_int() else ""
 
 
 func _on_antwort(ergebnis: int, code: int, _kopfzeilen: PackedStringArray, inhalt: PackedByteArray) -> void:
@@ -205,12 +242,10 @@ func _on_antwort(ergebnis: int, code: int, _kopfzeilen: PackedStringArray, inhal
 func _lies_github(daten: Variant) -> Dictionary:
 	var release: Dictionary = {}
 	if daten is Array:
-		for eintrag: Variant in daten as Array:
-			if eintrag is Dictionary and not bool((eintrag as Dictionary).get("draft", false)):
-				release = eintrag as Dictionary
-				break
+		release = _waehle_release(daten as Array)
 	elif daten is Dictionary:
 		release = daten as Dictionary
+		release["_tag_anfang"] = "v"
 	if not release.has("tag_name"):
 		return {}
 
@@ -227,8 +262,9 @@ func _lies_github(daten: Variant) -> Dictionary:
 		if punkte > beste_punkte:
 			beste_punkte = punkte
 			download = String((asset as Dictionary).get("browser_download_url", ""))
+	var version: String = _tag_version(String(release["tag_name"]), String(release.get("_tag_anfang", "v")))
 	return {
-		"version": _ohne_v(String(release["tag_name"])),
+		"version": version if not version.is_empty() else _ohne_v(String(release["tag_name"])),
 		"seite": String(release.get("html_url", "")),
 		"download": download,
 	}
