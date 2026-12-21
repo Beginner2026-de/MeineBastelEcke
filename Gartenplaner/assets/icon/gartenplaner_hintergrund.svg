@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 512 512">
+  <!-- Android adaptive Symbol: Hintergrund (füllt die ganze Fläche, das System schneidet die Form aus) -->
+  <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd1e8"/><stop offset="0.62" stop-color="#cdebd2"/><stop offset="0.62" stop-color="#5aa84f"/><stop offset="1" stop-color="#3d8a3c"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#hg)"/>
+</svg>

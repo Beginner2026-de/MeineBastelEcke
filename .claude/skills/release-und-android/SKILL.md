@@ -56,6 +56,15 @@ liegen in `packaging/linux/` (README dort). Namen ohne „-linux-“, damit der 
 läuft das Programm als AppImage (`APPIMAGE` gesetzt), sucht er das AppImage. Lokal testen:
 Platzhalter-Export + `VERSION=… python3 .github/scripts/linux_pakete.py`, dann `makepkg -f --nodeps`.
 
+## Symbole der Gartenplaner-App
+
+`Gartenplaner/assets/icon/`: `gartenplaner.svg` (Quelle), Android-Teile (`_vordergrund`, `_hintergrund`,
+`_einfarbig`, je 432 px; Vordergrund auf 66 % für die Safe-Zone) und `gartenplaner.ico`. Nach Änderungen
+`sh Gartenplaner/assets/icon/erzeuge.sh` (schreibt auch `packaging/linux/gartenplaner.png`).
+Eingetragen in den „(gartenplaner)“-Vorlagen (Windows `application/icon`, Android `launcher_icons/*`,
+`package/name="Gartenplaner"`) und als `config/icon.gartenplaner` (Fenstersymbol). `config/name` **nicht**
+überschreiben: davon hängt der user://-Ordner ab (gespeicherte Gärten wären weg).
+
 ## Linux arm64
 
 Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpacken, `chmod +x`, starten.

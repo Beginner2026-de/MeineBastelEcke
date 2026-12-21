@@ -178,8 +178,7 @@ jobs:
           else
             sed -i "/^config\/name=/a config/version=\"${VERSION}\"" project.godot
           fi
-          # Windows-Dateiinfos bräuchten das Tool rcedit, das es hier nicht gibt
-          sed -i 's|^application/modify_resources=true|application/modify_resources=false|' export_presets.cfg
+          # Symbol und Dateiinfos der Windows-.exe schreibt Godot (ab 4.3) selbst, rcedit ist nicht nötig
           grep '^config/version=' project.godot
 
       - name: Projekt importieren
