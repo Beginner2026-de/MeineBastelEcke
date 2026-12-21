@@ -34,7 +34,7 @@ func _aktualisiere() -> void:
 		"installiert": UpdateManager.installierte_version(),
 	})
 	var anleitung: String = UpdateManager.anleitung()
-	_anleitung.text = anleitung
+	_anleitung.text = atr(anleitung)
 	_anleitung.visible = not anleitung.is_empty()
 
 

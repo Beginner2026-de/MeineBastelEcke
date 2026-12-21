@@ -36,6 +36,10 @@ Windows: `4 · Windows-Installer: <App>` (windows-latest, Inno Setup, `windows_i
 `packaging/windows/installer.iss`) baut `<App>-v<V>-windows-x86_64-setup.exe` neben der portablen `.exe`.
 Installiert ohne Admin nach `%LOCALAPPDATA%\Programs\<Titel>`, Startmenü, optional Desktop, deinstallierbar;
 `AppId` = `<app>.MeineBastelEcke` nie ändern. Neben das Programm legt er `paket_art.txt` ("setup").
+Updater und Installationsart: `UpdateManager.paket_art` = "appimage" (Umgebung `APPIMAGE`), "setup" bzw.
+"pacman" (`paket_art.txt` neben dem Programm, legen Installer und PKGBUILD an) oder "" (portabel).
+`paket_muster()` macht daraus das Dateimuster, `anleitung()` den Hinweistext; version.json-Schlüssel =
+Dateiname ohne `-v<Version>` und Endung (z. B. `gartenplaner-arch-pkgbuild`).
 Dateien wandern als Artifacts `export-<App>-<teil>` und `paket-<App>-<art>` zwischen den Jobs.
 "Latest" wird ausdrücklich gesetzt (`--latest` / `--latest=false`), die Reihenfolge der Jobs ist egal.
 **Neue App** = neues Feature in den Export-Vorlagen; Jobs und Release `<feature>-v<Version>` entstehen

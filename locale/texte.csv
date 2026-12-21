@@ -70,3 +70,7 @@ Weitere Größen: Eintrag im Format Breite x Höhe ergänzen.","Fenstergröße i
 Weitere Größen: Eintrag im Format Breite x Höhe ergänzen.","Window size in 16:9. Sizes that do not fit the screen are greyed out.
 More sizes: add an entry in the format width x height.",
 Eigene Größe,Eigene Größe,Custom size,
+Setup herunterladen und starten – es ersetzt die installierte Version.,Setup herunterladen und starten – es ersetzt die installierte Version.,Download and run the setup – it replaces the installed version.,
+"Arch-Paket herunterladen, entpacken und im Ordner „makepkg -si“ ausführen.","Arch-Paket herunterladen, entpacken und im Ordner „makepkg -si“ ausführen.","Download the Arch package, unpack it and run “makepkg -si” in the folder.",
+Die neue AppImage-Datei herunterladen und die alte damit ersetzen.,Die neue AppImage-Datei herunterladen und die alte damit ersetzen.,Download the new AppImage file and replace the old one with it.,
+Die neue Datei herunterladen und die alte damit ersetzen.,Die neue Datei herunterladen und die alte damit ersetzen.,Download the new file and replace the old one with it.,

@@ -26,6 +26,8 @@ package() {
 	local programm
 	programm=$(find "$srcdir" -maxdepth 1 -type f -name '*-linux-*' ! -name '*.zip' | head -n1)
 	install -Dm755 "$programm" "$pkgdir/opt/@ID@/@ID@"
+	# Merker für den Updater im Programm: bietet beim Update wieder das Arch-Paket an
+	printf 'pacman\n' > "$pkgdir/opt/@ID@/paket_art.txt"
 	install -d "$pkgdir/usr/bin"
 	ln -s "/opt/@ID@/@ID@" "$pkgdir/usr/bin/@ID@"
 	install -Dm644 "$srcdir/@ID@.desktop" "$pkgdir/usr/share/applications/@ID@.desktop"

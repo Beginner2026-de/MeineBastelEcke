@@ -269,6 +269,18 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
             "seite": "https://github.com/%s/releases/tag/%s" % (repo, tag) if repo else "",
         })
         r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
+    # Pakete dazu (wenn schon da): Schlüssel = Dateiname ohne "-v<Version>" und Endung,
+    # z. B. gartenplaner-windows-x86_64-setup, gartenplaner-arch-pkgbuild, gartenplaner-x86_64 (AppImage)
+    for r in releases.values():
+        basis = "https://github.com/%s/releases/download/%s/" % (repo, r["tag"]) if repo else ""
+        for datei_name in sorted(os.listdir(os.path.join(ausgabe, r["ordner"]))):
+            for endung in ("-setup.exe", "-arch-pkgbuild.tar.gz", ".AppImage"):
+                if datei_name.endswith(endung):
+                    schluessel = datei_name.replace("-v%s-" % version, "-")
+                    for teil in (".tar.gz", ".exe", ".AppImage"):
+                        if schluessel.endswith(teil):
+                            schluessel = schluessel[:-len(teil)]
+                    r["links"][schluessel] = basis + datei_name
     if not releases:
         sys.exit("::error::Keine fertigen Exporte in %s gefunden." % ausgabe)
     for r in releases.values():

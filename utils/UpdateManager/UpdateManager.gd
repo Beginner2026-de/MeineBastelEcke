@@ -15,6 +15,8 @@ extends Node
 ##   }
 ##
 ## Das Programm lädt selbst nichts herunter: der Download-Knopf öffnet die Datei im Browser.
+## Welche Datei, hängt von der Installationsart ab (paket_art): portable .exe/ZIP, AppImage,
+## Windows-Setup oder Arch-Paket – jeweils wieder dieselbe Art, dazu eine kurze Anleitung (anleitung()).
 ## Die eigene Version steht in den Projekteinstellungen (application/config/version),
 ## beim Bauen auf GitHub trägt der Workflow sie automatisch ein.
 
@@ -51,6 +53,9 @@ var fehler_text: String = ""
 var _http: HTTPRequest
 ## In dieser Sitzung "Später" gewählt
 var _spaeter: bool = false
+## Wie das Programm installiert ist: "appimage", "setup" (Windows-Installer), "pacman" (Arch-Paket)
+## oder "" (portable .exe, entpacktes ZIP, Android, Editor). Siehe _ermittle_paket_art().
+var paket_art: String = ""
 
 
 ## Namensmuster der passenden Release-Datei, z. B. "MeineBastelEcke-v*-linux-x86_64.*".
@@ -69,6 +74,7 @@ func _ready() -> void:
 	_http.timeout = ZEITLIMIT_S
 	_http.request_completed.connect(_on_antwort)
 	add_child(_http)
+	paket_art = _ermittle_paket_art()
 	lade_einstellungen()
 	if bool(einstellungen["automatisch_pruefen"]):
 		pruefe.call_deferred()
@@ -280,8 +286,10 @@ func _lies_version_json(daten: Variant) -> Dictionary:
 	var downloads: Variant = d.get("downloads", {})
 	if downloads is Dictionary:
 		var liste: Dictionary = downloads as Dictionary
-		# Genaue Art (z. B. "gartenplaner-linux-arm64"), sonst Kurzform ("linux")
-		download = String(liste.get(_download_schluessel(), liste.get(_system_schluessel(), "")))
+		# Genaue Art (z. B. "gartenplaner-linux-arm64"), sonst Kurzform ("linux"). Bei Setup/Paket
+		# keine Kurzform: die wäre die portable Datei – dann lieber die Release-Seite öffnen.
+		var ersatz: String = String(liste.get(_system_schluessel(), "")) if paket_art.is_empty() else ""
+		download = String(liste.get(_download_schluessel(), ersatz))
 	return {
 		"version": _ohne_v(String(d["version"])),
 		"seite": String(d.get("seite", "")),
@@ -300,11 +308,41 @@ func _passt_zu_mir(datei_name: String) -> bool:
 	var filter: String = _datei_filter()
 	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
 	if filter == _standard_filter() and not muster.is_empty():
-		# Als AppImage gestartet: wieder das AppImage anbieten ("…-linux-x86_64.*" -> "…-x86_64.AppImage")
-		if OS.has_environment("APPIMAGE"):
-			return datei_name.matchn(_appimage_muster(muster))
-		return datei_name.matchn(muster)
+		# Wieder dieselbe Art anbieten: AppImage, Setup oder Arch-Paket statt der portablen Datei
+		return datei_name.matchn(paket_muster(muster, paket_art))
 	return not filter.is_empty() and datei_name.to_lower().contains(filter.to_lower())
+
+
+## Installer (packaging/windows/installer.iss) und Arch-Paket (packaging/linux/PKGBUILD.in) legen
+## paket_art.txt neben das Programm; ein AppImage erkennt man an der Umgebungsvariable APPIMAGE.
+func _ermittle_paket_art() -> String:
+	if OS.has_environment("APPIMAGE"):
+		return "appimage"
+	if OS.has_feature("editor") or OS.has_feature("android"):
+		return ""
+	var merker: String = OS.get_executable_path().get_base_dir().path_join("paket_art.txt")
+	if not FileAccess.file_exists(merker):
+		return ""
+	var art: String = FileAccess.get_file_as_string(merker).strip_edges().to_lower()
+	return art if art in ["setup", "pacman"] else ""
+
+
+## Muster vom Build (portable Datei) -> Muster der Datei für diese Installationsart:
+##   "App-v*-windows-x86_64.*"  setup  -> "App-v*-windows-x86_64-setup.exe"
+##   "App-v*-linux-x86_64.*"    pacman -> "App-v*-arch-pkgbuild.tar.gz"
+##   "App-v*-linux-arm64.*"   appimage -> "App-v*-aarch64.AppImage"
+static func paket_muster(muster: String, art: String) -> String:
+	match art:
+		"appimage":
+			return _appimage_muster(muster)
+		"setup":
+			if muster.contains("-windows-"):
+				return muster.trim_suffix(".*") + "-setup.exe"
+		"pacman":
+			var teile: PackedStringArray = muster.rsplit("-linux-", true, 1)
+			if teile.size() == 2:
+				return teile[0] + "-arch-pkgbuild.tar.gz"
+	return muster
 
 
 ## "MeineBastelEcke-v*-linux-arm64.*" -> "MeineBastelEcke-v*-aarch64.AppImage" (Namen aus linux_pakete.py)
@@ -328,10 +366,14 @@ func _naehe(datei_name: String) -> int:
 	return punkte
 
 
-## Schlüssel in version.json, z. B. "MeineBastelEcke-linux-x86_64" (aus dem Muster vom Build).
+## Schlüssel in version.json = Dateiname ohne Version und Endung, z. B. "MeineBastelEcke-linux-x86_64",
+## "gartenplaner-windows-x86_64-setup" oder "gartenplaner-arch-pkgbuild" (siehe alle_exporte.py).
 func _download_schluessel() -> String:
-	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
-	return muster.replace("-v*-", "-").trim_suffix(".*")
+	var muster: String = paket_muster(String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, "")), paket_art)
+	var schluessel: String = muster.replace("-v*-", "-")
+	for endung: String in [".*", ".tar.gz", ".exe", ".AppImage"]:
+		schluessel = schluessel.trim_suffix(endung)
+	return schluessel
 
 
 func _standard_filter() -> String:
@@ -386,9 +428,19 @@ func spaeter_erinnern() -> void:
 	status_geaendert.emit()
 
 
-## Kurzer Hinweis, wie das Update bei dieser Installationsart eingespielt wird ("" = nur herunterladen).
+## Kurzer Hinweis, wie das Update bei dieser Installationsart eingespielt wird ("" = keiner).
+## Gibt den deutschen Schlüssel zurück; übersetzt wird in der Anzeige (UpdateHinweis, atr).
 func anleitung() -> String:
-	return ""
+	match paket_art:
+		"setup":
+			return "Setup herunterladen und starten – es ersetzt die installierte Version."
+		"pacman":
+			return "Arch-Paket herunterladen, entpacken und im Ordner „makepkg -si“ ausführen."
+		"appimage":
+			return "Die neue AppImage-Datei herunterladen und die alte damit ersetzen."
+	if OS.has_feature("android") or OS.has_feature("editor"):
+		return ""
+	return "Die neue Datei herunterladen und die alte damit ersetzen."
 
 
 ## Öffnet die passende Datei im Browser – oder die Release-Seite, wenn keine Datei passt.
