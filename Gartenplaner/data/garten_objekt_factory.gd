@@ -25,6 +25,14 @@ const ALLE_OBJEKT_TYPEN: Array[String] = [
 ]
 
 
+## Gesperrte Objekte lassen sich nicht mit der Maus/dem Finger verschieben oder in der Größe ändern –
+## Ziehen auf ihnen verschiebt die Ansicht. Rasen ist ohne eigene Angabe gesperrt, weil er meist
+## als Untergrund unter allem liegt und sonst aus Versehen mitwandert.
+## Gespeichert als "gesperrt" im Objekt; fehlt der Schlüssel (alte Pläne), gilt die Vorgabe je Typ.
+static func ist_gesperrt(obj: Dictionary) -> bool:
+	return bool(obj.get("gesperrt", String(obj.get("typ", "")) == TYP_GRUENFLAECHE))
+
+
 ## Flächen, die man öffnen und bepflanzen kann (Beete und Rasen).
 static func ist_bepflanzbar(typ: String) -> bool:
 	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE

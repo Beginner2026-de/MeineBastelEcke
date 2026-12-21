@@ -50,6 +50,7 @@ func zeige(obj: Dictionary, datenbank: PflanzenDatenbank, im_beet_modus: bool) -
 	add_child(name_feld)
 
 	_baue_masse()
+	_baue_sperre(typ)
 	if ist_beet:
 		_baue_beet_stil()
 	elif not bepflanzbar:
@@ -128,6 +129,16 @@ func _baue_masse() -> void:
 
 	for feld: SpinBox in [_breite, _laenge, _pos_x, _pos_y]:
 		feld.value_changed.connect(_on_geometrie.unbind(1))
+
+
+## Fixieren: Objekt bleibt beim Ziehen liegen, die Ansicht bewegt sich (Rasen ist ab Werk fixiert).
+func _baue_sperre(typ: String) -> void:
+	var sperre: CheckBox = GartenTheme.mache_checkbox("Position fixieren")
+	sperre.button_pressed = GartenObjektFactory.ist_gesperrt(_obj)
+	sperre.tooltip_text = "Fixiert lässt sich das Objekt nicht mehr aus Versehen verschieben – Ziehen bewegt dann " \
+		+ "die ganze Ansicht. Maße und Position gehen weiter über die Felder oben."
+	sperre.toggled.connect(_setze_wert.bind("gesperrt"))
+	add_child(sperre)
 
 
 func _on_geometrie() -> void:

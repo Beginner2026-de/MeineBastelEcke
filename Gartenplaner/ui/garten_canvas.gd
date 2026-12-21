@@ -341,6 +341,8 @@ func _griff_punkte_welt(obj: Dictionary) -> Dictionary:
 
 
 func _treffer_griff(obj: Dictionary, pos_bildschirm: Vector2) -> String:
+	if GartenObjektFactory.ist_gesperrt(obj):
+		return ""
 	var griffe: Dictionary = _griff_punkte_welt(obj)
 	for key: String in griffe.keys():
 		if pos_bildschirm.distance_to(welt_zu_bildschirm(griffe[key] as Vector2)) <= (GRIFF_RADIUS_TOUCH_PX if _touch_modus else GRIFF_RADIUS_PX):
@@ -508,7 +510,7 @@ func _verschiebe_per_taste(richtung: Vector2, fein: bool) -> bool:
 		pflanze["pos"] = _klemme_ins_beet(beet, (pflanze.get("pos", Vector2.ZERO) as Vector2) + richtung * schritt)
 	else:
 		var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
-		if obj.is_empty():
+		if obj.is_empty() or GartenObjektFactory.ist_gesperrt(obj):
 			return false
 		obj["pos"] = (obj.get("pos", Vector2.ZERO) as Vector2) + richtung * schritt
 	geometrie_geaendert.emit(false)
@@ -664,8 +666,14 @@ func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> vo
 			_merke_startgeometrie(auswahl)
 			return
 
-	# 3. Objekt getroffen: auswählen und Verschieben vorbereiten
+	# 3. Objekt getroffen: auswählen und Verschieben vorbereiten.
+	#    Gesperrte Objekte (z. B. Rasen) nur auswählen – Ziehen verschiebt dann die ganze Ansicht.
 	var treffer_id: String = _treffer_objekt(pos_welt)
+	if not treffer_id.is_empty() and GartenObjektFactory.ist_gesperrt(finde_objekt(treffer_id)):
+		_starte_ansicht_ziehen(pos_bildschirm)
+		_hat_bewegt = false
+		waehle_objekt(treffer_id)
+		return
 	if not treffer_id.is_empty():
 		_ziehen = Ziehen.OBJEKT_BEWEGEN
 		_merke_startgeometrie(finde_objekt(treffer_id))
@@ -861,6 +869,8 @@ func _passender_cursor() -> CursorShape:
 			return Control.CURSOR_VSIZE
 		"l", "r":
 			return Control.CURSOR_HSIZE
+	if not _hover_objekt_id.is_empty() and GartenObjektFactory.ist_gesperrt(finde_objekt(_hover_objekt_id)):
+		return Control.CURSOR_ARROW
 	return Control.CURSOR_POINTING_HAND if not _hover_objekt_id.is_empty() else Control.CURSOR_ARROW
 
 
@@ -1309,6 +1319,11 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 		ecken.append(welt_zu_bildschirm(griffe[key] as Vector2))
 	draw_polyline(ecken, GartenTheme.akzent(), 2.2)
 
+	var gr: Vector2 = obj.get("groesse", Vector2.ZERO) as Vector2
+	if GartenObjektFactory.ist_gesperrt(obj):
+		# Keine Griffe: zeigt, dass Ziehen hier die Ansicht bewegt
+		_zeichne_info_pille("Fixiert  ·  %d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))], welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
+		return
 	for key: String in griffe.keys():
 		var hover: bool = key == _hover_griff
 		var halb: float = 6.0 if hover else 5.0
@@ -1316,7 +1331,6 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 		draw_rect(griff, GartenTheme.akzent() if hover else Color.WHITE, true)
 		draw_rect(griff, GartenTheme.akzent_dunkel(), false, 1.8)
 
-	var gr: Vector2 = obj.get("groesse", Vector2.ZERO) as Vector2
 	_zeichne_info_pille("%d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))], welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
 
 

@@ -31,8 +31,11 @@ Regel: UI-Teile **melden nur per Signal**, der Controller entscheidet und ruft `
 ```
 {id, typ, name, pos: Vector2, groesse: Vector2, rotation_deg, farbe, stil,
  pflanzen: [{instanz_id, pflanze_id, pos (lokal zur Fläche), notiz}],   # nur bepflanzbare
- deko_id}                                                             # nur typ "deko"
+ deko_id,                                                             # nur typ "deko"
+ gesperrt: bool}                       # optional; fehlt er, ist nur Rasen gesperrt (ist_gesperrt())
 ```
+Gesperrte (fixierte) Objekte: Ziehen darauf verschiebt die Ansicht, keine Griffe, keine Pfeiltasten;
+Checkbox „Position fixieren“ im Objekt-Inspector.
 Typen in `GartenObjektFactory`: `pflanzbeet`, `gruenflaeche`, `huette`, `terrasse`, `mauer`, `steinplatte`,
 `stein`, `deko`. `ist_bepflanzbar(typ)` = Beet oder Rasen; diese werden **nie gedreht**.
 Deko-Objekte speichern eine Kopie von Größe/Farbe/Stil, damit alte Pläne gleich aussehen.
