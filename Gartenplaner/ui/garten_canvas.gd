@@ -78,6 +78,9 @@ var _kamera_animiert: bool = false
 var _ziehen: Ziehen = Ziehen.NICHTS
 ## Klick auf die bereits ausgewählte Pflanze: beim Loslassen ohne Ziehen wird sie abgewählt.
 var _pflanze_war_ausgewaehlt: bool = false
+## Pflanze, die gerade gezogen wird. Auf Touch wird sie dabei nicht ausgewählt: sonst klappt schon beim
+## Aufsetzen des Fingers die Detail-Leiste mit dem Steckbrief auf. Ausgewählt wird dort erst per Tipp.
+var _zieh_pflanze_id: String = ""
 var _zieh_start_bildschirm: Vector2 = Vector2.ZERO
 var _zieh_start_welt: Vector2 = Vector2.ZERO
 var _zieh_start_pos: Vector2 = Vector2.ZERO
@@ -458,10 +461,11 @@ func _brich_ziehen_ab() -> void:
 				obj["groesse"] = _zieh_start_groesse
 				geometrie_geaendert.emit(false)
 		Ziehen.PFLANZE_BEWEGEN:
-			var pflanze: Dictionary = finde_pflanze_im_beet(finde_objekt(aktives_beet_id), ausgewaehlte_pflanze_instanz_id)
+			var pflanze: Dictionary = finde_pflanze_im_beet(finde_objekt(aktives_beet_id), _zieh_pflanze_id)
 			if not pflanze.is_empty():
 				pflanze["pos"] = _zieh_start_pos
 				geometrie_geaendert.emit(false)
+			_zieh_pflanze_id = ""
 		Ziehen.OBJEKT_ZEICHNEN:
 			_neues_rechteck = Rect2()
 	_tipp_aktion = ""
@@ -668,14 +672,17 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 			_tipp_lokal = _klemme_ins_beet(beet, _fang_vec(pos_welt - _objekt_rect(beet).position))
 		return
 
-	# 2. Auf eine Pflanze geklickt: auswählen und Ziehen vorbereiten
-	#    (nochmal auf dieselbe Pflanze klicken wählt sie ab, siehe _loslassen)
+	# 2. Auf eine Pflanze geklickt: Ziehen vorbereiten. Maus: sofort auswählen; Finger: erst beim
+	#    Loslassen ohne Bewegung (Tipp), damit Verschieben nicht den Steckbrief öffnet.
+	#    Nochmal auf dieselbe Pflanze tippen/klicken wählt sie ab (siehe _loslassen).
 	var inst_id: String = _treffer_pflanze(beet, pos_welt)
 	if not inst_id.is_empty():
 		_pflanze_war_ausgewaehlt = inst_id == ausgewaehlte_pflanze_instanz_id
 		_ziehen = Ziehen.PFLANZE_BEWEGEN
+		_zieh_pflanze_id = inst_id
 		_zieh_start_pos = finde_pflanze_im_beet(beet, inst_id).get("pos", Vector2.ZERO) as Vector2
-		waehle_pflanze(inst_id)
+		if not TouchAnpassung.aktiv:
+			waehle_pflanze(inst_id)
 		return
 
 	# 3. Leere Stelle im Beet: Tipp hebt die Pflanzenauswahl auf, Ziehen verschiebt die Ansicht
@@ -801,7 +808,7 @@ func _ziehe_griff() -> void:
 
 func _ziehe_pflanze() -> void:
 	var beet: Dictionary = finde_objekt(aktives_beet_id)
-	var pflanze: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
+	var pflanze: Dictionary = finde_pflanze_im_beet(beet, _zieh_pflanze_id)
 	if pflanze.is_empty() or not _hat_bewegt:
 		return
 	pflanze["pos"] = _klemme_ins_beet(beet, _fang_vec(_zieh_start_pos + _maus_welt - _zieh_start_welt))
@@ -833,6 +840,10 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 				geometrie_geaendert.emit(true)
 			elif _pflanze_war_ausgewaehlt:
 				waehle_pflanze("")
+			elif TouchAnpassung.aktiv:
+				# Tipp ohne Ziehen: jetzt erst auswählen (zeigt den Steckbrief)
+				waehle_pflanze(_zieh_pflanze_id)
+			_zieh_pflanze_id = ""
 	_aktualisiere_cursor()
 	queue_redraw()
 
@@ -1307,7 +1318,8 @@ func _zeichne_pflanzen_beschriftung(beet: Dictionary, analyse: Dictionary) -> vo
 		var mitte: Vector2 = welt_zu_bildschirm(beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2))
 		var radius_px: float = _symbol_radius_cm(eintrag) * _cam_zoom
 		var inst_id: String = String(pflanze.get("instanz_id", ""))
-		var hervorgehoben: bool = inst_id == ausgewaehlte_pflanze_instanz_id or inst_id == _hover_pflanze_id
+		var hervorgehoben: bool = inst_id == ausgewaehlte_pflanze_instanz_id or inst_id == _hover_pflanze_id \
+			or inst_id == _zieh_pflanze_id
 		# Bei dicht stehenden kleinen Pflanzen würden sich die Namen überdecken:
 		# dann nur beim Drüberfahren oder für die ausgewählte Pflanze zeigen.
 		if hervorgehoben or eintrag.pflanzabstand_cm() * _cam_zoom >= _name_breite_px(eintrag.pflanzen_name):
