@@ -24,6 +24,13 @@ var _url_hinweis: Label
 
 
 func _ready() -> void:
+	if UpdateManager.ohne_updater():
+		# Build ohne Updater (Feature no_updater_manager): Reiter "Updates" ganz ausblenden
+		var reiter: TabContainer = get_parent() as TabContainer
+		if reiter != null:
+			reiter.set_tab_hidden(get_index(), true)
+		visible = false
+		return
 	for seite: String in ["left", "top", "right", "bottom"]:
 		add_theme_constant_override("margin_" + seite, 16)
 	_baue()
@@ -188,7 +195,7 @@ func _zeige_werte() -> void:
 
 func _zeige_status() -> void:
 	_status_lbl.text = UpdateManager.status_text()
-	_pruefen_btn.disabled = UpdateManager.status == UpdateManager.Status.PRUEFT or UpdateManager.ohne_updater()
+	_pruefen_btn.disabled = UpdateManager.status == UpdateManager.Status.PRUEFT
 	_download_btn.visible = UpdateManager.status == UpdateManager.Status.UPDATE_VERFUEGBAR
 
 

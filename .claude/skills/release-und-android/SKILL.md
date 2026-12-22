@@ -96,25 +96,27 @@ Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpa
 Auf x86-Rechnern läuft die arm64-Datei nicht (qemu-Fehler sind normal). Ältere Geräte ohne Vulkan
 brauchen ggf. den Renderer `gl_compatibility` (Projekt-Override nur für diese Vorlage).
 
-## Google Play (AAB)
+## AAB (Gradle-Build)
 
-Jede Android-Vorlage wird zweimal gebaut: APK (`<App>-v<V>-android.apk`) und AAB für Google Play
-(`<App>-v<V>-android.aab`, Job "Android (.aab)"). Für das AAB schaltet `alle_exporte.py` (`setze_aab`)
-nur für diesen Export `gradle_build/use_gradle_build=true` und `export_format=1` ein, hängt das Feature
-`no_updater_manager` an `custom_features` und ruft Godot mit `--install-android-build-template` auf
-(Ordner `android/` ist in .gitignore). Das AAB steht nicht in version.json. Ältere Updater (Muster
-`…-android.*`) nehmen trotzdem die APK, weil der Workflow `.aab` zuletzt hochlädt; neue suchen `…-android.apk`.
+Jede Android-Vorlage wird zweimal gebaut: APK (`<App>-v<V>-android<…>.apk`) und AAB (`…-android<…>.aab`,
+Job "Android (.aab)"). Für das AAB schaltet `alle_exporte.py` (`setze_aab`) nur für diesen Export
+`gradle_build/use_gradle_build=true` und `export_format=1` ein und ruft Godot mit
+`--install-android-build-template` auf (Ordner `android/` ist in .gitignore). Das AAB hat **denselben
+Updater wie die APK**; für Google Play eine Vorlage mit `no_updater_manager` nehmen (Play-Richtlinie).
+Das AAB steht nicht in version.json. Ältere Updater (Muster `…-android.*`) nehmen trotzdem die APK,
+weil der Workflow `.aab` zuletzt hochlädt; neue suchen `…-android.apk`.
 Erste Version in der Play Console von Hand hochladen; der Keystore ist dort der Upload-Schlüssel.
 
-## Feature `no_updater_manager` (Build ohne Updater)
+## Mehrere Features: App, Varianten, Schalter
 
-Schalter-Feature, keine App: Das erste Feature einer Vorlage, das nicht in `SCHALTER_FEATURES` steht,
-bestimmt die App, z. B. `custom_features="gartenplaner,no_updater_manager"` → Gartenplaner ohne Updater.
-Im Programm `UpdateManager.ohne_updater()` (= `OS.has_feature("no_updater_manager")`): keine Prüfung,
-Statustext „Updates kommen über den Google Play Store.“ (Android) bzw. „… abgeschaltet“, Knopf aus.
-Datei `<App>-v<V>-<system>-<arch>-ohne-updater.<ext>` (eigener Name, liegt neben dem normalen Build,
-kein Updater lädt ihn); kein Setup, kein AppImage/PKGBUILD, nicht in version.json.
-Neue Schalter: in `SCHALTER_FEATURES` eintragen.
+`custom_features="gartenplaner,no_updater_manager,fdroid"` wird dynamisch gelesen:
+- erstes Feature, das kein Schalter ist (`SCHALTER_FEATURES`) → App (`gartenplaner`, Release, Repo)
+- weitere Features → Variante im Dateinamen, z. B. `gartenplaner-v<V>-android-fdroid-ohne-updater.apk`
+- `no_updater_manager` → Build ohne Updater: `UpdateManager.ohne_updater()` (= `OS.has_feature`) →
+  keine Prüfung, kein Hinweis, Reiter „Updates“ in den Einstellungen ausgeblendet; Name `…-ohne-updater`,
+  nicht in version.json.
+Varianten und Builds ohne Updater bekommen kein Setup/AppImage/PKGBUILD. Neue Schalter in
+`SCHALTER_FEATURES` eintragen; neue Varianten brauchen keine Änderung.
 
 ## Android-Signierung
 

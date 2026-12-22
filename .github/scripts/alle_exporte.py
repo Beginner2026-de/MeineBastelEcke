@@ -35,14 +35,17 @@ Skript vor jedem Export in project.godot:
   application/config/update_tag    Tag-Anfang des eigenen Releases, z. B. "gartenplaner-v"
   application/config/update_datei  Namensmuster der Datei, z. B. "gartenplaner-v*-linux-arm64.*"
 
-Feature-Tags einer Vorlage (custom_features, mehrere mit Komma): das erste Feature, das kein Schalter
-ist, bestimmt die App (z. B. "gartenplaner"); Schalter (SCHALTER_FEATURES) ändern nur den Build:
-  no_updater_manager   Build ohne eigenen Updater. Die Datei heißt <App>-v<V>-<system>-ohne-updater.<ext>,
-                       damit sie neben dem normalen Build liegen kann und kein Updater sie lädt.
+Feature-Tags einer Vorlage (custom_features, mehrere mit Komma), z. B. "gartenplaner,no_updater_manager,fdroid":
+  - das erste Feature, das kein Schalter ist, bestimmt die App ("gartenplaner")
+  - weitere Features sind Varianten und kommen in den Dateinamen ("…-android-fdroid…")
+  - Schalter (SCHALTER_FEATURES) ändern den Build:
+      no_updater_manager  ohne eigenen Updater (keine Prüfung, kein Update-Reiter), Datei "…-ohne-updater"
+Varianten und Builds ohne Updater bekommen kein Setup/AppImage/PKGBUILD; Builds ohne Updater stehen
+auch nicht in version.json, damit kein Updater sie lädt.
 
-Aus jeder Android-Vorlage entstehen zwei Dateien: <App>-v<V>-android.apk zum Installieren und
-<App>-v<V>-android.aab für den Google Play Store (Gradle-Build). Das AAB bekommt beim Export
-automatisch no_updater_manager: Google erlaubt keine Updates an Play vorbei.
+Aus jeder Android-Vorlage entstehen zwei Dateien: <App>-v<V>-android<…>.apk und <App>-v<V>-android<…>.aab
+(Gradle-Build, z. B. für Google Play). Das AAB hat denselben Updater wie die APK – für Google Play eine
+Vorlage mit no_updater_manager nehmen (Play erlaubt keine Updates an Play vorbei).
 
 Android wird nur gebaut, wenn ein Signier-Schlüssel da ist (Umgebungsvariable
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH, dazu _USER und _PASSWORD; die liest Godot selbst).
@@ -107,20 +110,9 @@ def setze_android_version(vorlagen_text, version):
 
 
 def setze_aab(vorlagen_text, abschnitt):
-    """Schaltet in einer Android-Vorlage Gradle-Build und Format AAB ein und hängt das Feature
-    no_updater_manager an (nur für diesen Export)."""
+    """Schaltet in einer Android-Vorlage Gradle-Build und Format AAB ein (nur für diesen Export)."""
     teile = re.split(r"(?m)^(\[[^\]]+\]\s*$)", vorlagen_text)
     for i in range(1, len(teile), 2):
-        if teile[i].strip() == "[%s]" % abschnitt:
-            treffer = re.search(r'(?m)^custom_features="(.*)"$', teile[i + 1])
-            features = [f.strip() for f in (treffer.group(1) if treffer else "").split(",") if f.strip()]
-            if OHNE_UPDATER not in features:
-                features.append(OHNE_UPDATER)
-            zeile = 'custom_features="%s"' % ",".join(features)
-            if treffer:
-                teile[i + 1] = teile[i + 1][:treffer.start()] + zeile + teile[i + 1][treffer.end():]
-            else:
-                teile[i + 1] = "\n" + zeile + teile[i + 1]
         if teile[i].strip() == "[%s.options]" % abschnitt:
             inhalt = teile[i + 1]
             for schluessel, wert in (("gradle_build/use_gradle_build", "true"), ("gradle_build/export_format", "1")):
@@ -201,6 +193,8 @@ def plane(version, projekt, vorlagen):
         app_features = [f for f in features if f not in SCHALTER_FEATURES]
         feature = app_features[0] if app_features else ""
         ohne_updater = OHNE_UPDATER in features
+        # Varianten (weitere Features) und Schalter in den Dateinamen, damit Builds sich nicht überschreiben
+        zusatz = "".join("-" + sicher(f).lower() for f in app_features[1:]) + ("-ohne-updater" if ohne_updater else "")
         app = app_name
         titel = app_name
         tag_anfang = "v"
@@ -224,26 +218,24 @@ def plane(version, projekt, vorlagen):
         for aab in varianten:
             eintrag = _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, version,
                                      tag_anfang, release_repo, eigenes_repo, feature, aab,
-                                     ohne_updater or aab, optionen, projekt)
+                                     ohne_updater, zusatz, optionen, projekt)
             geplant.append(eintrag)
     return _pruefe_plan(geplant)
 
 
 def _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, version,
-                   tag_anfang, release_repo, eigenes_repo, feature, aab, ohne_updater, optionen, projekt):
+                   tag_anfang, release_repo, eigenes_repo, feature, aab, ohne_updater, zusatz, optionen, projekt):
     """Ein Export: Vorlage + Variante (aab = Play-Store-Build) -> Dateiname, Muster, Job-Beschriftung."""
     if system == "android":
         # APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
         teil = "android"
     else:
         teil = "%s-%s" % (system, sicher(architektur))
+    teil += zusatz
     if aab:
         # Gleicher Name wie die APK, nur .aab. Ältere Updater (Muster "…-android.*") nehmen trotzdem
         # die APK: der Workflow lädt sie vor dem AAB hoch, und sie suchen die erste passende Datei.
         endung = ".aab"
-    elif ohne_updater:
-        # Eigener Name, damit kein Updater diese Datei für ein Update hält
-        teil += "-ohne-updater"
     stamm = "%s-v%s-%s" % (sicher(app), version, teil)
     # Muster für den Updater im Build: bei Android nur die APK
     muster = "%s-v*-%s%s" % (sicher(app), teil, ".apk" if system == "android" else ".*")
@@ -252,8 +244,10 @@ def _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, ver
             # Abschnitt in export_presets.cfg, z. B. "preset.3" (für die Gradle-Optionen beim AAB)
             "abschnitt": abschnitt,
             "aab": aab,
-            # Build ohne eigenen Updater (Feature no_updater_manager, beim AAB immer)
+            # Build ohne eigenen Updater (Feature no_updater_manager)
             "ohne_updater": ohne_updater,
+            # Variante/Schalter im Namen, z. B. "-fdroid-ohne-updater"; leer = Standard-Build
+            "zusatz": zusatz,
             "system": system,
             "architektur": architektur,
             "app": sicher(app),
@@ -271,7 +265,8 @@ def _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, ver
             "titel": titel,
             "haupt": not feature,
             "art": (ARTEN["aab"] if aab else (ARTEN[system] % architektur if system == "linux" else ARTEN[system]))
-                   + (" ohne Updater" if ohne_updater and not aab else ""),
+                   + "".join(" " + t for t in zusatz.replace("-ohne-updater", "").split("-") if t)
+                   + (" ohne Updater" if ohne_updater else ""),
             # Symbol für den Windows-Installer: aus der Vorlage, sonst das Projektsymbol
             "symbol": text(optionen.get("application/icon")) or text(projekt.get("config/windows_native_icon")),
     }
@@ -306,7 +301,7 @@ def schreibe_plan(geplant):
         apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"],
                      "tag": e["tag_anfang"] + os.environ.get("VERSION", "").strip(),
                      "repo": e["eigenes_repo"], "feature": e["feature"]})
-        if any(x["app"] == e["app"] and x["system"] == "linux" and not x["ohne_updater"] for x in geplant):
+        if any(x["app"] == e["app"] and x["system"] == "linux" and not x["zusatz"] for x in geplant):
             pakete.append({"app": e["app"], "titel": e["titel"], "paket": "appimage", "art": "AppImage",
                            "dateien": "*.AppImage"})
             pakete.append({"app": e["app"], "titel": e["titel"], "paket": "arch", "art": "Arch-Paket (PKGBUILD)",
@@ -314,7 +309,7 @@ def schreibe_plan(geplant):
     # Windows-Installer (Inno Setup) für jede App mit Windows-x86_64-Export
     installer = [{"app": e["app"], "titel": e["titel"], "symbol": e["symbol"]}
                  for e in geplant if e["system"] == "windows" and e["architektur"] == "x86_64"
-                 and not e["ohne_updater"]]
+                 and not e["zusatz"]]
     ausgaben = {"exporte": exporte, "pakete": pakete, "installer": installer, "apps": apps}
     for schluessel, wert in ausgaben.items():
         print("%s: %s" % (schluessel, json.dumps(wert, indent=2, ensure_ascii=False)))
@@ -380,7 +375,7 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
             "haupt": eintrag["haupt"], "links": {}, "repo": eintrag["eigenes_repo"],
             "seite": "https://github.com/%s/releases/tag/%s" % (e_repo, tag) if e_repo else "",
         })
-        if not eintrag["ohne_updater"]:
+        if not eintrag["aab"] and not eintrag["ohne_updater"]:
             r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
     # Pakete dazu (wenn schon da): Schlüssel = Dateiname ohne "-v<Version>" und Endung,
     # z. B. gartenplaner-windows-x86_64-setup, gartenplaner-arch-pkgbuild, gartenplaner-x86_64 (AppImage)

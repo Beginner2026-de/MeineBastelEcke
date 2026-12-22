@@ -70,9 +70,8 @@ const UPDATE_TAG_EINSTELLUNG: String = "application/config/update_tag"
 ## Eigenes Release-Repository dieser App, z. B. "Beginner2026-de/Gartenplaner" (packaging/release_repos.cfg).
 ## Trägt der Build-Workflow beim Export ein; leer = github_repo aus STANDARD.
 const UPDATE_REPO_EINSTELLUNG: String = "application/config/update_repo"
-## Feature-Tag einer Export-Vorlage: dieser Build hat keinen eigenen Updater (z. B. für einen App-Store).
-## Das AAB für Google Play bekommt ihn beim Export automatisch – Google erlaubt Apps aus dem
-## Play Store nicht, sich an Play vorbei zu aktualisieren.
+## Feature-Tag einer Export-Vorlage: dieser Build hat keinen eigenen Updater (z. B. für F-Droid oder
+## Google Play – Play erlaubt keine Updates an Play vorbei). Keine Prüfung, kein Reiter "Updates".
 const OHNE_UPDATER_FEATURE: String = "no_updater_manager"
 ## Wie viele Releases abgefragt werden (mehrere Apps teilen sich die Liste)
 const RELEASES_PRO_ABFRAGE: int = 30
@@ -425,10 +424,6 @@ func _fertig(neuer_status: Status, text: String = "") -> void:
 # --- Für die Oberfläche ---
 
 func status_text() -> String:
-	if ohne_updater():
-		if OS.has_feature("android"):
-			return tr("Updates kommen über den Google Play Store.")
-		return tr("Der Update-Manager ist in dieser Version abgeschaltet.")
 	match status:
 		Status.PRUEFT:
 			return tr("Suche nach Updates …")
