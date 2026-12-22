@@ -1,13 +1,16 @@
 class_name PflanzenFilter
 extends RefCounted
-## Welche Pflanzen in einer Liste erscheinen: Suchtext, Art und Merkmale.
-## Mehrere Merkmale: Alle müssen passen (UND).
+## Welche Pflanzen in einer Liste erscheinen: Suchtext, Art, Merkmale und Invasivität.
+## Mehrere Merkmale: Alle müssen passen (UND). Die Invasivität ist eine eigene Kategorie.
 
 const ALLE_ARTEN: int = -1
+## Invasivität egal (sonst ein Wert aus PflanzeEintrag.Invasiv)
+const ALLE_STUFEN: int = -1
 
 var suchtext: String = ""
 var art: int = ALLE_ARTEN
 var merkmale: Array[String] = []
+var invasiv: int = ALLE_STUFEN
 
 
 func _init(start_art: int = ALLE_ARTEN) -> void:
@@ -18,6 +21,8 @@ func passt(e: PflanzeEintrag) -> bool:
 	if e == null:
 		return false
 	if art != ALLE_ARTEN and e.art != art:
+		return false
+	if invasiv != ALLE_STUFEN and int(e.invasiv) != invasiv:
 		return false
 	for m: String in merkmale:
 		if not e.hat_merkmal(m):
@@ -36,9 +41,9 @@ func filtere(liste: Array[PflanzeEintrag]) -> Array[PflanzeEintrag]:
 	return ergebnis
 
 
-## Art oder Merkmale gesetzt (der Suchtext zählt nicht, den sieht man im Eingabefeld).
+## Art, Merkmale oder Invasivität gesetzt (der Suchtext zählt nicht, den sieht man im Eingabefeld).
 func ist_eingeschraenkt() -> bool:
-	return art != ALLE_ARTEN or not merkmale.is_empty()
+	return art != ALLE_ARTEN or not merkmale.is_empty() or invasiv != ALLE_STUFEN
 
 
 func schalte_merkmal(merkmal_id: String) -> void:
@@ -51,4 +56,5 @@ func schalte_merkmal(merkmal_id: String) -> void:
 func zuruecksetzen() -> void:
 	art = ALLE_ARTEN
 	merkmale.clear()
+	invasiv = ALLE_STUFEN
 	suchtext = ""

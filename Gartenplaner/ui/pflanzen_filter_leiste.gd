@@ -1,6 +1,7 @@
 class_name PflanzenFilterLeiste
 extends VBoxContainer
-## Bedienelemente für einen PflanzenFilter: Suche, Art-Reiter, Themen-Vorschläge und Merkmale.
+## Bedienelemente für einen PflanzenFilter: Suche, Art-Reiter, Invasivität (eigene Zeile, getrennt
+## von den übrigen Kategorien), Themen-Vorschläge und Merkmale.
 ## Ändert den Filter direkt und meldet jede Änderung mit geaendert.
 ## Baut dabei nur die Knöpfe neu, nie das Suchfeld (sonst ginge beim Tippen der Fokus verloren).
 ## Auf Handy/Tablet (TouchAnpassung.aktiv) kompakt: Suchfeld + Knopf "Filter", der Art, Themen und
@@ -13,6 +14,7 @@ static var _merkmale_offen: bool = false
 
 var _filter: PflanzenFilter
 var _arten_box: HFlowContainer
+var _invasiv_box: HFlowContainer
 var _merkmal_knopf: Button
 var _merkmale_box: HFlowContainer
 var _thema: OptionButton
@@ -38,6 +40,8 @@ func zeige(filter: PflanzenFilter, platzhalter: String = "Pflanze suchen...") ->
 	suche.text_changed.connect(_on_suche)
 
 	_arten_box = _mache_fluss()
+	_invasiv_box = _mache_fluss()
+	_invasiv_box.tooltip_text = PflanzenInvasiv.QUELLE
 	_thema = OptionButton.new()
 	_thema.add_item("Themen-Vorschlag wählen ...")
 	for t: Dictionary in PflanzenMerkmale.THEMEN:
@@ -46,7 +50,7 @@ func zeige(filter: PflanzenFilter, platzhalter: String = "Pflanze suchen...") ->
 	GartenTheme.style_button(_thema, "neutral", 7, 10, 5, 12)
 	_thema.item_selected.connect(_on_thema)
 	_zuruecksetzen = GartenTheme.mache_button("Zurücksetzen", "ghost", 11)
-	_zuruecksetzen.tooltip_text = "Art, Merkmale und Suche zurücksetzen"
+	_zuruecksetzen.tooltip_text = "Art, Invasivität, Merkmale und Suche zurücksetzen"
 	_zuruecksetzen.pressed.connect(_on_zuruecksetzen)
 	_merkmale_box = _mache_fluss()
 
@@ -61,6 +65,7 @@ func zeige(filter: PflanzenFilter, platzhalter: String = "Pflanze suchen...") ->
 func _baue_breit(suche: LineEdit) -> void:
 	add_child(suche)
 	add_child(_arten_box)
+	add_child(_invasiv_box)
 	add_child(_thema)
 
 	var zeile: HBoxContainer = HBoxContainer.new()
@@ -83,7 +88,7 @@ func _baue_kompakt(suche: LineEdit) -> void:
 	suche.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	zeile.add_child(suche)
 	_filter_knopf = GartenTheme.mache_button("Filter", "neutral", 13)
-	_filter_knopf.tooltip_text = "Art, Themen und Merkmale wählen"
+	_filter_knopf.tooltip_text = "Art, Invasivität, Themen und Merkmale wählen"
 	_filter_knopf.pressed.connect(_oeffne_fenster)
 	zeile.add_child(_filter_knopf)
 
@@ -120,6 +125,8 @@ func _baue_kompakt(suche: LineEdit) -> void:
 	_fenster_scroll.add_child(koerper)
 	koerper.add_child(GartenTheme.mache_sektion_titel("Art"))
 	koerper.add_child(_arten_box)
+	koerper.add_child(GartenTheme.mache_sektion_titel("Invasivität (Mitteleuropa)"))
+	koerper.add_child(_invasiv_box)
 	koerper.add_child(GartenTheme.mache_sektion_titel("Themen-Vorschlag"))
 	koerper.add_child(_thema)
 	koerper.add_child(GartenTheme.mache_sektion_titel("Merkmale (alle müssen passen)"))
@@ -171,6 +178,15 @@ func _baue_knoepfe() -> void:
 	for i: int in range(PflanzenMerkmale.ART_TEXT.size()):
 		_arten_box.add_child(_chip(PflanzenMerkmale.art_text(i), _filter.art == i, PflanzenMerkmale.art_farbe(i), _on_art.bind(i)))
 
+	GartenTheme.leere(_invasiv_box)
+	if not _kompakt:
+		_invasiv_box.add_child(GartenTheme.mache_label("Invasiv:", 12, true))
+	_invasiv_box.add_child(_chip("Alle", _filter.invasiv == PflanzenFilter.ALLE_STUFEN, Color.TRANSPARENT, _on_invasiv.bind(PflanzenFilter.ALLE_STUFEN)))
+	for stufe: int in [PflanzeEintrag.Invasiv.NEIN, PflanzeEintrag.Invasiv.POTENZIELL, PflanzeEintrag.Invasiv.JA]:
+		var chip: Button = _chip(PflanzenInvasiv.text(stufe), _filter.invasiv == stufe, PflanzenInvasiv.farbe(stufe), _on_invasiv.bind(stufe))
+		chip.tooltip_text = PflanzenInvasiv.QUELLE
+		_invasiv_box.add_child(chip)
+
 	GartenTheme.leere(_merkmale_box)
 	_merkmale_box.visible = _merkmale_offen or _kompakt
 	for m: Dictionary in PflanzenMerkmale.MERKMALE:
@@ -195,6 +211,8 @@ func _zeige_aktive_filter() -> void:
 	var teile: Array[String] = []
 	if _filter.art != PflanzenFilter.ALLE_ARTEN:
 		teile.append(PflanzenMerkmale.art_text(_filter.art))
+	if _filter.invasiv != PflanzenFilter.ALLE_STUFEN:
+		teile.append(PflanzenInvasiv.text(_filter.invasiv))
 	for m_id: String in _filter.merkmale:
 		teile.append(PflanzenMerkmale.merkmal_text(m_id))
 	_filter_knopf.text = "Filter" if teile.is_empty() else "Filter (%d)" % teile.size()
@@ -240,6 +258,12 @@ func _on_suche(text: String) -> void:
 
 func _on_art(art: int) -> void:
 	_filter.art = art
+	_baue_knoepfe()
+	geaendert.emit()
+
+
+func _on_invasiv(stufe: int) -> void:
+	_filter.invasiv = stufe
 	_baue_knoepfe()
 	geaendert.emit()
 

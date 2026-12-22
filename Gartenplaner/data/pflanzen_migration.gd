@@ -95,6 +95,13 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 		_migriere_v5_auf_v6(db)
 		db.version = 9
 		berichte.append("v8→9: %d Beziehungen ergänzt" % (db.beziehungen.size() - vorher))
+	if db.version < 10:
+		# Nur Standardpflanzen einstufen; eigene Pflanzen bleiben "nicht bewertet"
+		var standard_ids: Dictionary = {}
+		for e: PflanzeEintrag in standard.eintraege:
+			standard_ids[e.id] = true
+		db.version = 10
+		berichte.append("v9→10: %d Pflanzen nach Invasivität eingestuft" % PflanzenInvasiv.ergaenze(db, standard_ids))
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 

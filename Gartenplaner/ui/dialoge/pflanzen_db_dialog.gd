@@ -66,6 +66,8 @@ var _temp_max_spin: SpinBox
 var _frost_check: CheckBox
 var _winterhart_spin: SpinBox
 var _mehrjaehrig_check: CheckBox
+var _invasiv_auswahl: OptionButton
+var _invasiv_grund_input: TextEdit
 
 # Reiter "Wuchs"
 var _hoehe_spin: SpinBox
@@ -356,6 +358,20 @@ func _baue_reiter_standort() -> ScrollContainer:
 
 	_mehrjaehrig_check = GartenTheme.mache_checkbox("Mehrjährig (bleibt mehrere Jahre am selben Platz)")
 	reiter.add_child(_mehrjaehrig_check)
+
+	# Eigene Kategorie, unabhängig von Art und Merkmalen
+	reiter.add_child(HSeparator.new())
+	reiter.add_child(GartenTheme.mache_sektion_titel("Invasivität (Mitteleuropa)"))
+	reiter.add_child(GartenTheme.mache_hinweis("Invasiv = breitet sich in der freien Natur aus und verdrängt heimische Arten. "
+		+ "Wuchern im Beet (z. B. Minze) zählt nicht. " + PflanzenInvasiv.QUELLE))
+	_invasiv_auswahl = GartenTheme.mache_auswahl(PflanzeEintrag.INVASIV_TEXT, 0)
+	reiter.add_child(_invasiv_auswahl)
+	_invasiv_grund_input = TextEdit.new()
+	_invasiv_grund_input.custom_minimum_size = Vector2(0.0, 70.0)
+	_invasiv_grund_input.placeholder_text = "Begründung / Hinweis (wo verwildert sie, was hilft?)"
+	_invasiv_grund_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	GartenTheme.style_input(_invasiv_grund_input, 10, 8, 13)
+	reiter.add_child(_invasiv_grund_input)
 	return reiter.get_parent() as ScrollContainer
 
 
@@ -664,6 +680,8 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_frost_check.button_pressed = e.frostempfindlich
 	_winterhart_spin.value = e.winterhaerte()
 	_mehrjaehrig_check.button_pressed = e.mehrjaehrig
+	_invasiv_auswahl.selected = e.invasiv
+	_invasiv_grund_input.text = e.invasiv_grund
 
 	_setze_monate("vorzucht", e.vorzucht_monate)
 	_setze_monate("aussaat", e.aussaat_monate)
@@ -865,6 +883,8 @@ func _on_speichern() -> void:
 	e.temperatur_max = int(_temp_max_spin.value)
 	e.frostempfindlich = _frost_check.button_pressed
 	e.mehrjaehrig = _mehrjaehrig_check.button_pressed
+	e.invasiv = _invasiv_auswahl.selected as PflanzeEintrag.Invasiv
+	e.invasiv_grund = _invasiv_grund_input.text.strip_edges()
 	# Nur eintragen, wenn vom geschätzten Wert abweichend geändert (sonst bleibt die Schätzung beweglich)
 	if int(_winterhart_spin.value) != e.winterhaerte():
 		e.winterhaerte_c = int(_winterhart_spin.value)

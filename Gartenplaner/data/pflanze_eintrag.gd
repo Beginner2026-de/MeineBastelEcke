@@ -10,10 +10,13 @@ const WINTERHAERTE_UNBEKANNT: int = 99
 enum Licht { VOLLSONNE, SONNIG, HALBSCHATTEN, SCHATTEN }
 enum Wasser { GERING, MITTEL, HOCH }
 enum Naehrstoff { SCHWACH, MITTEL, STARK }
+## Invasivität in Mitteleuropa (eigene Kategorie, siehe PflanzenInvasiv). UNBEKANNT = nicht bewertet.
+enum Invasiv { UNBEKANNT, NEIN, POTENZIELL, JA }
 
 const LICHT_TEXT: Array[String] = ["Vollsonnig", "Sonnig", "Halbschatten", "Schatten"]
 const WASSER_TEXT: Array[String] = ["Gering", "Mittel", "Hoch"]
 const NAEHRSTOFF_TEXT: Array[String] = ["Schwachzehrer", "Mittelzehrer", "Starkzehrer"]
+const INVASIV_TEXT: Array[String] = ["Nicht bewertet", "Nicht invasiv", "Potenziell invasiv", "Invasiv"]
 const MONAT_KURZ: Array[String] = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 
 ## Wie weit sich die Blattkreise zweier ausgewachsener Pflanzen überlappen dürfen (10 %).
@@ -62,6 +65,10 @@ const ALTE_FELDER: Array[String] = [
 ## Tiefste Wintertemperatur, die die Pflanze im Freien übersteht (°C). WINTERHAERTE_UNBEKANNT = aus den
 ## übrigen Angaben schätzen (siehe winterhaerte()). Gilt für alles, was im Beet überwintert.
 @export_range(-50, 99) var winterhaerte_c: int = WINTERHAERTE_UNBEKANNT
+## Breitet sich die Art in Mitteleuropa in der freien Natur aus? (Standardwerte: PflanzenInvasiv)
+@export var invasiv: Invasiv = Invasiv.UNBEKANNT
+## Kurze Begründung bzw. Hinweis zur Einstufung (leer bei "nicht invasiv")
+@export_multiline var invasiv_grund: String = ""
 
 @export_group("Zeiten")
 ## Monate 1–12. Aussaat = Direktsaat oder Auspflanzen ins Beet.

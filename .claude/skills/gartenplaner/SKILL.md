@@ -100,6 +100,14 @@ Winterhärte: Feld `winterhaerte_c` (99 = geschätzt über `winterhaerte()`), St
 `PflanzenKlima.WINTERHAERTE` – neue mehrjährige Katalogpflanzen dort eintragen. Dialog: `ui/szenen/standort_dialog.tscn`,
 geöffnet aus den Garten-Grundeinstellungen.
 
+### Invasivität (eigene Kategorie)
+
+`PflanzeEintrag.invasiv` (`Invasiv {UNBEKANNT, NEIN, POTENZIELL, JA}`) + `invasiv_grund`, getrennt von Art und
+Merkmalen. Standardwerte in `PflanzenInvasiv.TABELLE` (nur invasive/potenziell invasive; alle anderen
+Standardpflanzen = NEIN, eigene Pflanzen bleiben UNBEKANNT). Bezug Mitteleuropa (BfN, Info Flora, EU-Liste);
+"wuchert im Beet" ist nicht invasiv. Filter: `PflanzenFilter.invasiv` (eigene Chip-Zeile in der Filterleiste).
+Neue invasive Standardpflanze → in TABELLE eintragen (+ Migration, wenn bestehende Nutzer sie brauchen).
+
 ### Beziehungen
 
 `MischkulturService.sammle_empfehlungen()` speist den Reiter „Passt dazu“. Jede Pflanze soll mindestens zwei

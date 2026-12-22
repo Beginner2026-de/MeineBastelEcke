@@ -63,6 +63,11 @@ func _kopf(eintrag: PflanzeEintrag) -> Container:
 	badges.add_theme_constant_override("separation", 4)
 	badges.add_child(GartenTheme.mache_badge(eintrag.art_text(), PflanzenMerkmale.art_farbe(eintrag.art)))
 	badges.add_child(GartenTheme.mache_badge("Abstand: " + PflanzeEintrag.laenge_text(eintrag.pflanzabstand_cm()), eintrag.farbe))
+	# Warnung gleich oben, wenn die Pflanze in der Natur Probleme macht
+	if eintrag.invasiv == PflanzeEintrag.Invasiv.POTENZIELL or eintrag.invasiv == PflanzeEintrag.Invasiv.JA:
+		var warnung: PanelContainer = GartenTheme.mache_badge(PflanzenInvasiv.text(eintrag.invasiv), PflanzenInvasiv.farbe(eintrag.invasiv))
+		warnung.tooltip_text = eintrag.invasiv_grund
+		badges.add_child(warnung)
 	texte.add_child(badges)
 	zeile.add_child(texte)
 	if eintrag.merkmale.is_empty():
@@ -137,6 +142,11 @@ func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	var grund: String = GartenStandort.grund(eintrag)
 	reiter.add_child(GartenTheme.mache_info_zeile("Standort", "passt zur Region" if grund.is_empty() else grund,
 		GartenTheme.akzent() if grund.is_empty() else GartenTheme.AKZENT_GEFAHR))
+	reiter.add_child(GartenTheme.mache_info_zeile("Invasiv", PflanzenInvasiv.text(eintrag.invasiv), PflanzenInvasiv.farbe(eintrag.invasiv)))
+	if not eintrag.invasiv_grund.is_empty():
+		var hinweis: Label = GartenTheme.mache_hinweis(eintrag.invasiv_grund)
+		hinweis.tooltip_text = PflanzenInvasiv.QUELLE
+		reiter.add_child(hinweis)
 	reiter.add_child(GartenTheme.mache_info_zeile("Wuchs", eintrag.wuchs_text(), eintrag.farbe))
 	reiter.add_child(GartenTheme.mache_info_zeile("Wurzeln", eintrag.wurzel_text(), Color("#a0785a")))
 	if eintrag.keimrate < 1.0:
