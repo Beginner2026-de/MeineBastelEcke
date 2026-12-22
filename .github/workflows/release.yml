@@ -10,7 +10,7 @@
 #   1. Version prüfen        Versionsnummer lesen, Export-Vorlagen lesen und die Jobs planen
 #   2. Godot bereitstellen   Godot + Export-Vorlagen in den Cache (nur beim ersten Mal herunterladen)
 #   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)";
-#                            jede Android-Vorlage zweimal: APK und "Android Play Store (.aab)"
+#                            jede Android-Vorlage zweimal: APK und "Android (.aab)" für Google Play
 #   4. Pakete                pro App: AppImage und Arch-Paket (Linux), Installer (Windows, Inno Setup)
 #   5. Veröffentlichen       ein GitHub-Release pro App
 #
@@ -463,8 +463,9 @@ jobs:
           else
             optionen+=(--latest=false)
           fi
-          # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen
-          mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64)
+          # x86_64 zuerst hochladen: Version 0.0.2 nimmt die erste Datei mit "linux" im Namen.
+          # .aab zuletzt: ältere Updater suchen "…-android.*" und nehmen die erste passende Datei (die APK).
+          mapfile -t dateien < <(ls build/"$ordner"/*x86_64* 2>/dev/null; ls build/"$ordner"/* | grep -v x86_64 | grep -v '\.aab$'; ls build/"$ordner"/*.aab 2>/dev/null)
           printf 'Datei: %s\n' "${dateien[@]}"
           if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
             echo "Release $tag in $repo gibt es schon – Dateien werden ersetzt"

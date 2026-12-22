@@ -99,12 +99,22 @@ brauchen ggf. den Renderer `gl_compatibility` (Projekt-Override nur für diese V
 ## Google Play (AAB)
 
 Jede Android-Vorlage wird zweimal gebaut: APK (`<App>-v<V>-android.apk`) und AAB für Google Play
-(`<App>-v<V>-playstore.aab`, Job "Android Play Store (.aab)"). Für das AAB schaltet `alle_exporte.py`
-(`setze_aab`) nur für diesen Export `gradle_build/use_gradle_build=true` und `export_format=1` ein und ruft
-Godot mit `--install-android-build-template` auf (Ordner `android/` ist in .gitignore). Name bewusst ohne
-"-android.", damit ältere Updater das AAB nie anbieten; es steht nicht in version.json. Im AAB steht
-`config/update_aus="true"`: `UpdateManager.ueber_store()` → keine eigene Prüfung (Play-Richtlinie).
+(`<App>-v<V>-android.aab`, Job "Android (.aab)"). Für das AAB schaltet `alle_exporte.py` (`setze_aab`)
+nur für diesen Export `gradle_build/use_gradle_build=true` und `export_format=1` ein, hängt das Feature
+`no_updater_manager` an `custom_features` und ruft Godot mit `--install-android-build-template` auf
+(Ordner `android/` ist in .gitignore). Das AAB steht nicht in version.json. Ältere Updater (Muster
+`…-android.*`) nehmen trotzdem die APK, weil der Workflow `.aab` zuletzt hochlädt; neue suchen `…-android.apk`.
 Erste Version in der Play Console von Hand hochladen; der Keystore ist dort der Upload-Schlüssel.
+
+## Feature `no_updater_manager` (Build ohne Updater)
+
+Schalter-Feature, keine App: Das erste Feature einer Vorlage, das nicht in `SCHALTER_FEATURES` steht,
+bestimmt die App, z. B. `custom_features="gartenplaner,no_updater_manager"` → Gartenplaner ohne Updater.
+Im Programm `UpdateManager.ohne_updater()` (= `OS.has_feature("no_updater_manager")`): keine Prüfung,
+Statustext „Updates kommen über den Google Play Store.“ (Android) bzw. „… abgeschaltet“, Knopf aus.
+Datei `<App>-v<V>-<system>-<arch>-ohne-updater.<ext>` (eigener Name, liegt neben dem normalen Build,
+kein Updater lädt ihn); kein Setup, kein AppImage/PKGBUILD, nicht in version.json.
+Neue Schalter: in `SCHALTER_FEATURES` eintragen.
 
 ## Android-Signierung
 

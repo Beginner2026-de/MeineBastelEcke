@@ -70,9 +70,10 @@ const UPDATE_TAG_EINSTELLUNG: String = "application/config/update_tag"
 ## Eigenes Release-Repository dieser App, z. B. "Beginner2026-de/Gartenplaner" (packaging/release_repos.cfg).
 ## Trägt der Build-Workflow beim Export ein; leer = github_repo aus STANDARD.
 const UPDATE_REPO_EINSTELLUNG: String = "application/config/update_repo"
-## "true" im Play-Store-Build (AAB): Updates nur über Google Play, der eigene Updater bleibt still.
-## Google erlaubt Apps aus dem Play Store nicht, sich an Play vorbei zu aktualisieren.
-const UPDATE_AUS_EINSTELLUNG: String = "application/config/update_aus"
+## Feature-Tag einer Export-Vorlage: dieser Build hat keinen eigenen Updater (z. B. für einen App-Store).
+## Das AAB für Google Play bekommt ihn beim Export automatisch – Google erlaubt Apps aus dem
+## Play Store nicht, sich an Play vorbei zu aktualisieren.
+const OHNE_UPDATER_FEATURE: String = "no_updater_manager"
 ## Wie viele Releases abgefragt werden (mehrere Apps teilen sich die Liste)
 const RELEASES_PRO_ABFRAGE: int = 30
 
@@ -178,13 +179,13 @@ static func ist_sichere_url(url: String) -> bool:
 
 # --- Prüfen ---
 
-## Updates kommen über einen App-Store (Play-Store-Build), nicht über diesen Updater.
-static func ueber_store() -> bool:
-	return String(ProjectSettings.get_setting(UPDATE_AUS_EINSTELLUNG, "")).strip_edges() == "true"
+## Der Updater ist in diesem Build abgeschaltet (Feature-Tag "no_updater_manager").
+static func ohne_updater() -> bool:
+	return OS.has_feature(OHNE_UPDATER_FEATURE)
 
 
 func pruefe() -> void:
-	if status == Status.PRUEFT or ueber_store():
+	if status == Status.PRUEFT or ohne_updater():
 		return
 	var url: String = _abfrage_url()
 	if url.is_empty():
@@ -424,8 +425,10 @@ func _fertig(neuer_status: Status, text: String = "") -> void:
 # --- Für die Oberfläche ---
 
 func status_text() -> String:
-	if ueber_store():
-		return tr("Updates kommen über den Google Play Store.")
+	if ohne_updater():
+		if OS.has_feature("android"):
+			return tr("Updates kommen über den Google Play Store.")
+		return tr("Der Update-Manager ist in dieser Version abgeschaltet.")
 	match status:
 		Status.PRUEFT:
 			return tr("Suche nach Updates …")
