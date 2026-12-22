@@ -8,6 +8,8 @@ description: Versionen, GitHub-Release-Workflow, Export-Vorlagen (Windows, Linux
 ## Ablauf eines Releases
 
 1. Version in `project.godot` erhöhen: `config/version="X.Y.Z"` (Editor: Projekteinstellungen → Application → Config).
+   Dazu `config/version_code` (= X·10000 + Y·100 + Z, z. B. 0.0.12 → 12) – F-Droid liest ihn per Regex aus
+   project.godot; der Workflow bricht mit genauer Meldung ab, wenn er nicht zur Version passt.
 2. Committen und auf `master` pushen. Der Nutzer committet und pusht **selbst** bzw. nur auf ausdrückliche Bitte.
 3. `.github/workflows/release.yml` baut nur, wenn es das Release `vX.Y.Z` noch nicht gibt; `-beta` o. Ä. = Vorabversion.
    Die Commit-Nachricht wird zur Release-Beschreibung. Manuell: Actions → „Release bauen“ → Run workflow.

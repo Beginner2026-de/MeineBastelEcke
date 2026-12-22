@@ -411,6 +411,19 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
     print(json.dumps(liste, indent=2, ensure_ascii=False))
 
 
+def pruefe_versions_code(version, projekt):
+    """application/config/version_code (für F-Droid, das ihn per Regex aus project.godot liest) muss zur
+    Version passen. Fehlt er, rechnet der Export ihn wie bisher aus."""
+    code = text(projekt.get("config/version_code")).strip()
+    if not code or text(projekt.get("config/version")) != version:
+        return
+    erwartet = versions_code(version)
+    if not code.isdigit() or int(code) != erwartet:
+        sys.exit("::error::Projekteinstellung application/config/version_code ist %s, zu Version %s gehört %d. "
+                 "Bitte in project.godot config/version_code=%d eintragen (F-Droid liest ihn dort)."
+                 % (code, version, erwartet, erwartet))
+
+
 def main():
     modus = sys.argv[1] if len(sys.argv) > 1 else "alles"
     if modus not in ("alles", "plan", "bauen", "infos"):
@@ -424,6 +437,7 @@ def main():
 
     projekt = lies_cfg("project.godot").get("application", {})
     app_name = text(projekt.get("config/name")) or "App"
+    pruefe_versions_code(version, projekt)
     geplant = plane(version, projekt, lies_cfg("export_presets.cfg"))
 
     if modus == "plan":
