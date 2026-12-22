@@ -104,5 +104,6 @@ Seite nichts – beim Team nachfragen.
 - [ ] Quellcode öffentlich (Repo MeineBastelEcke)
 - [ ] Android-Vorlage mit `gartenplaner,no_updater_manager,<variante>` → APK ohne Updater
 - [ ] APK ≤ 30 MB (siehe oben)
-- [ ] Fastlane-Ordner mit en-US (+ de), Icon, Screenshots, Changelog – **fehlt bisher**
+- [x] Fastlane-Ordner `fastlane/metadata/android/` mit en-US (+ de), Icon, Banner, Screenshots, Changelog
+- [x] versionCode lesbar (`config/version_code` in project.godot)
 - [ ] KI-Regel mit dem Nutzer besprochen (siehe oben) – wahrscheinlich Ablehnungsgrund

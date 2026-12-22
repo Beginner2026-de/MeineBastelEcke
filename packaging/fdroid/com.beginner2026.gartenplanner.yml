@@ -1,0 +1,59 @@
+Categories:
+  - Science & Education
+License: TODO-SPDX-LIZENZ
+AuthorName: Beginner2026
+SourceCode: https://github.com/Beginner2026-de/MeineBastelEcke
+IssueTracker: https://github.com/Beginner2026-de/MeineBastelEcke/issues
+Changelog: https://github.com/Beginner2026-de/Gartenplaner/releases
+
+AutoName: Gartenplaner
+
+RepoType: git
+Repo: https://github.com/Beginner2026-de/MeineBastelEcke.git
+
+Builds:
+  - versionName: 0.0.12
+    versionCode: 12
+    commit: v0.0.12
+    timeout: 14400
+    sudo:
+      - apt-get update
+      - apt-get install -y pkgconf scons g++ libx11-dev libxcursor-dev libxinerama-dev
+        libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev
+        libxrandr-dev
+    output: gartenplaner-fdroid.apk
+    srclibs:
+      - Godot@4.7.2-stable
+    build:
+      - export ANDROID_NDK_ROOT=$$NDK$$
+      - export ANDROID_HOME=$$SDK$$
+      - export ANDROID_SDK_ROOT=$$SDK$$
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - pushd $$Godot$$
+      - export SCONS="scons -j `nproc` verbose=no warnings=no progress=no"
+      - $SCONS target=editor platform=linuxbsd
+      - $SCONS target=template_release platform=android arch=arm64 production=yes
+        swappy=no generate_android_binaries=yes generate_apk=yes
+      - popd
+      - mv $$Godot$$/bin/android_release.apk ./android_release.apk
+      - sed -i -e 's|^package/signed=.*|package/signed=false|' export_presets.cfg
+      - sed -i -e 's|^custom_template/release=.*|custom_template/release="./android_release.apk"|'
+        export_presets.cfg
+      - sed -i -e 's|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=false|' export_presets.cfg
+      - sed -i -e 's|^custom_features="gartenplaner"$|custom_features="gartenplaner,no_updater_manager,fdroid"|'
+        export_presets.cfg
+      - $$Godot$$/bin/godot.linuxbsd.editor.x86_64 --headless --import
+      - export GODOT_CFG=$(ls ~/.config/godot/editor_settings-*.tres)
+      - grep -q '^export/android/java_sdk_path' $GODOT_CFG || echo "export/android/java_sdk_path
+        = \"$JAVA_HOME\"" >> $GODOT_CFG
+      - grep -q '^export/android/android_sdk_path' $GODOT_CFG || echo 'export/android/android_sdk_path
+        = "$$SDK$$"' >> $GODOT_CFG
+      - $$Godot$$/bin/godot.linuxbsd.editor.x86_64 --headless --export-release "Android
+        (gartenplaner)" gartenplaner-fdroid.apk
+    ndk: 29.0.14206865
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[\d.]+$
+UpdateCheckData: project.godot|config/version_code=(\d+)|.|config/version="([\d.]+)"
+CurrentVersion: 0.0.12
+CurrentVersionCode: 12

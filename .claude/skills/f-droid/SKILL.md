@@ -98,11 +98,19 @@ Im Quellcode-Repo unter `fastlane/metadata/android/<locale>/` (oder `metadata/<l
 
 Nur Metadaten der neuesten Release zählen. Ohne Changelog/Grafiken erscheint die App nicht unter „Neueste“.
 
-## Checkliste für dieses Projekt
+## Stand im Projekt
 
-- [ ] Lizenzdatei (`LICENSE`) – **fehlt bisher**; Lizenzen von Schriften, Bildern, `addons/` (z. B. Loggie) prüfen
-- [ ] Mindestens 6 Monate öffentliche Entwicklung
-- [ ] Rezept: Godot + Android-Vorlagen aus Quellcode bauen, Vorlage mit `no_updater_manager` exportieren
-- [ ] versionCode im Repo lesbar
-- [ ] Fastlane-Ordner – **fehlt bisher**
-- [ ] Keine Netzverbindung beim Start ohne Zustimmung (Updater aus)
+- **Rezept-Entwurf**: `packaging/fdroid/com.beginner2026.gartenplanner.yml` (+ README mit Testbefehlen), nach
+  fdroiddata `templates/build-godot.yml` und dem laufenden 4.7.2-Rezept `metadata/org.seishingakuen.shougibu.yml`
+  (srclib `Godot@4.7.2-stable`, `ndk: 29.0.14206865`, Editor + Android-Vorlage per scons, Export mit
+  `custom_template/release="./android_release.apk"`, `package/signed=false`). Die Export-Vorlage wird im Rezept
+  per `sed` angepasst (Features `gartenplaner,no_updater_manager,fdroid`, nur arm64) – keine eigene Vorlage nötig.
+  Noch nie gebaut.
+- **versionCode**: `config/version_code` in project.godot; `UpdateCheckData` liest ihn dort. Release-Workflow prüft ihn.
+- **Fastlane**: `fastlane/metadata/android/{en-US,de}/` (Bilder nur in en-US = Rückfall), `.gdignore` darin,
+  damit Godot die Bilder nicht importiert. Screenshots 2160×1080 aus dem Beispielgarten (Skill `godot-testen`).
+  Changelog-Datei = versionCode (`12.txt` für 0.0.12). Gartenplaner-Oberfläche ist nur Deutsch → englische
+  Beschreibung sagt das.
+- 6-Monats-Regel erfüllt (Repo seit 2025-08).
+- [ ] **Lizenz fehlt** (`LICENSE` + `License:` im Rezept); Lizenzen prüfen: `addons/loggie` (keine Lizenzdatei
+  im Ordner), Schriften `PatrickHandSC-Regular.ttf` (OFL), `coffee_soda.ttf` (unbekannt) – notfalls vom Export ausschließen.
