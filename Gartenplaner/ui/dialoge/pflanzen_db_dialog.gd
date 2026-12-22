@@ -185,7 +185,8 @@ func _baue_kopf() -> PanelContainer:
 	texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_titel_lbl = GartenTheme.mache_label("Pflanzen-Datenbank", 21)
 	texte.add_child(_titel_lbl)
-	_untertitel_lbl = GartenTheme.mache_label("", 12, true)
+	# Bricht um statt das Fenster zu verbreitern (auf dem Handy sonst rechts abgeschnitten)
+	_untertitel_lbl = GartenTheme.mache_hinweis("")
 	texte.add_child(_untertitel_lbl)
 	zeile.add_child(texte)
 
@@ -476,6 +477,8 @@ func _baue_reiter_zeiten() -> ScrollContainer:
 			knopf.toggle_mode = true
 			knopf.custom_minimum_size = Vector2(36.0, 28.0)
 			knopf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			# 12 Monate nebeneinander: auf dem Handy nur höher, nicht 48 dp breit (sonst zu breit fürs Fenster)
+			knopf.set_meta(TouchAnpassung.META_FREIE_BREITE, true)
 			knopf.tooltip_text = "%s im %s" % [String(titel[reihe]), PflanzeEintrag.MONAT_KURZ[i]]
 			_stil_monatsknopf(knopf, farbe)
 			knopf.toggled.connect(_aktualisiere_kalender_vorschau.unbind(1))

@@ -19,6 +19,10 @@ const MIN_TIPP_DP: float = 48.0
 ## Kleinste lesbare Schrift in sp
 const MIN_SCHRIFT_SP: float = 12.0
 
+## Knöpfe mit dieser Meta-Angabe bekommen nur die Mindesthöhe, nicht die Mindestbreite
+## (z. B. 12 Monatsknöpfe nebeneinander, die sonst nicht ins Fenster passen).
+const META_FREIE_BREITE: StringName = &"touch_freie_breite"
+
 static var aktiv: bool = false
 
 
@@ -114,7 +118,7 @@ static func _passe_an(ctrl: Control) -> void:
 	var min_groesse: float = min_tipp()
 	ctrl.custom_minimum_size.y = maxf(ctrl.custom_minimum_size.y, min_groesse)
 	# Symbol-Knöpfe (←, ?, Rückgängig) auch in der Breite fingerfreundlich
-	if ctrl is BaseButton:
+	if ctrl is BaseButton and not ctrl.has_meta(META_FREIE_BREITE):
 		ctrl.custom_minimum_size.x = maxf(ctrl.custom_minimum_size.x, min_groesse)
 	# Knöpfe in Listen geben das Ziehen an die Liste weiter; sobald sie scrollt, wird der Knopf nicht ausgelöst
 	if in_liste and ctrl is BaseButton:

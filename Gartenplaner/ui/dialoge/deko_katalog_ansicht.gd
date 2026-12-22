@@ -113,8 +113,10 @@ func _baue_formular() -> VBoxContainer:
 	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_feld(felder, "Name", _name_input)
 
-	var zeile: HBoxContainer = HBoxContainer.new()
-	zeile.add_theme_constant_override("separation", 12)
+	# Bricht in die nächste Zeile um, wenn das Fenster schmal ist (Handy)
+	var zeile: HFlowContainer = HFlowContainer.new()
+	zeile.add_theme_constant_override("h_separation", 12)
+	zeile.add_theme_constant_override("v_separation", 10)
 	felder.add_child(zeile)
 	_kategorie_auswahl = GartenTheme.mache_auswahl(DekoEintrag.KATEGORIE_TEXT, 0)
 	_feld(zeile, "Kategorie", _kategorie_auswahl)
