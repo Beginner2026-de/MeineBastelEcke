@@ -16,6 +16,8 @@ const GROESSEN_FAKTOR: float = 0.8
 const MIN_HOEHE: float = 560.0
 ## Mindestgröße eines Tippziels in dp (Material Design 3 / Android-Barrierefreiheit)
 const MIN_TIPP_DP: float = 48.0
+## So weit (in dp) darf sich der Finger bewegen, damit es noch als Tippen zählt
+const TIPP_TOLERANZ_DP: float = 10.0
 ## Kleinste lesbare Schrift in sp
 const MIN_SCHRIFT_SP: float = 12.0
 
@@ -120,9 +122,41 @@ static func _passe_an(ctrl: Control) -> void:
 	# Symbol-Knöpfe (←, ?, Rückgängig) auch in der Breite fingerfreundlich
 	if ctrl is BaseButton and not ctrl.has_meta(META_FREIE_BREITE):
 		ctrl.custom_minimum_size.x = maxf(ctrl.custom_minimum_size.x, min_groesse)
+	if ctrl is OptionButton or ctrl is MenuButton:
+		_nur_bei_tippen_oeffnen(ctrl as BaseButton)
 	# Knöpfe in Listen geben das Ziehen an die Liste weiter; sobald sie scrollt, wird der Knopf nicht ausgelöst
 	if in_liste and ctrl is BaseButton:
 		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## Auswahlfelder und Menüknöpfe öffnen in Godot schon beim Aufsetzen des Fingers – beim Wischen
+## durch eine Liste ging dann ständig eine Auswahl auf. Hier öffnen sie erst beim Loslassen und nur,
+## wenn sich der Finger dazwischen kaum bewegt hat (also getippt und nicht gewischt wurde).
+static func _nur_bei_tippen_oeffnen(knopf: BaseButton) -> void:
+	knopf.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	knopf.gui_input.connect(func(ereignis: InputEvent) -> void: _pruefe_wischen(knopf, ereignis))
+
+
+static func _pruefe_wischen(knopf: BaseButton, ereignis: InputEvent) -> void:
+	if knopf.disabled:
+		return
+	var taste: InputEventMouseButton = ereignis as InputEventMouseButton
+	if taste != null and taste.button_index == MOUSE_BUTTON_LEFT and taste.pressed:
+		knopf.set_meta(&"_tipp_start", taste.global_position)
+		return
+	var bewegung: InputEventMouseMotion = ereignis as InputEventMouseMotion
+	if bewegung == null or not knopf.has_meta(&"_tipp_start"):
+		return
+	if (bewegung.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+		knopf.remove_meta(&"_tipp_start")
+		return
+	var start: Vector2 = knopf.get_meta(&"_tipp_start")
+	if bewegung.global_position.distance_to(start) > TIPP_TOLERANZ_DP * px_pro_dp():
+		# Gewischt: Druck abbrechen (Ab- und wieder Einschalten setzt den Knopf zurück),
+		# damit er beim Loslassen nicht aufgeht. Die Bewegung geht weiter an die Liste.
+		knopf.remove_meta(&"_tipp_start")
+		knopf.disabled = true
+		knopf.disabled = false
 
 
 ## Menüeinträge (auch die Listen von Auswahlfeldern) groß genug zum Tippen.
