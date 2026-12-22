@@ -23,7 +23,7 @@ const WINTERHAERTE: Dictionary = {
 	"storchschnabel": -30, "wiesensalbei": -30, "wilde_malve": -25, "ysop": -25, "zitronenverbene": -5,
 	# Zweijährige: überwintern als Rosette im Beet
 	"fingerhut": -25, "nachtkerze": -30, "stockrose": -25, "koenigskerze": -25, "karde": -25,
-	"wilde_moehre": -30, "bartnelke": -25, "goldlack": -15, "vergissmeinnicht": -25,
+	"wilde_moehre": -30, "bartnelke": -25, "goldlack": -15, "vergissmeinnicht": -25, "natternkopf": -25,
 	# Gehölze, deren Mindesttemperatur nicht die Winterhärte ist
 	"feige": -12, "mandel": -18, "pfirsich": -22, "aprikose": -22, "esskastanie": -22, "weinrebe": -20,
 	"rhododendron": -22, "hortensie": -18, "buchsbaum": -22, "maulbeere": -20, "sommerflieder": -20,

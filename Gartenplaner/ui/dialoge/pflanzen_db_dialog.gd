@@ -53,6 +53,7 @@ var _familie_input: LineEdit
 var _farbe_picker: ColorPickerButton
 var _art_auswahl: OptionButton
 var _beschreibung_input: TextEdit
+var _wiki_input: LineEdit
 
 # Reiter "Merkmale": Merkmal-ID -> CheckBox
 var _merkmal_checks: Dictionary = {}
@@ -309,6 +310,18 @@ func _baue_reiter_allgemein() -> ScrollContainer:
 	_beschreibung_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	GartenTheme.style_input(_beschreibung_input, 10, 8, 14)
 	reiter.add_child(_beschreibung_input)
+
+	reiter.add_child(GartenTheme.mache_sektion_titel("Mehr Infos (Link)"))
+	var link_zeile: HBoxContainer = HBoxContainer.new()
+	link_zeile.add_theme_constant_override("separation", 8)
+	reiter.add_child(link_zeile)
+	_wiki_input = GartenTheme.mache_eingabe("", "z. B. https://de.wikipedia.org/wiki/Tomate")
+	_wiki_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	link_zeile.add_child(_wiki_input)
+	var oeffnen: Button = GartenTheme.mache_button("Öffnen", "neutral")
+	oeffnen.tooltip_text = "Link im Browser öffnen"
+	oeffnen.pressed.connect(func() -> void: PflanzenWiki.oeffne(_wiki_input.text))
+	link_zeile.add_child(oeffnen)
 	return reiter.get_parent() as ScrollContainer
 
 
@@ -674,6 +687,7 @@ func _fuelle_formular(e: PflanzeEintrag) -> void:
 	_keimrate_spin.value = roundf(e.keimrate * 100.0)
 	_aktualisiere_abstand_ergebnis()
 	_beschreibung_input.text = e.beschreibung
+	_wiki_input.text = e.wiki_link
 
 	_licht_auswahl.selected = e.licht
 	_wasser_auswahl.selected = e.wasserbedarf
@@ -879,6 +893,7 @@ func _on_speichern() -> void:
 	e.wurzel_tiefe_cm = float(_wurzel_tiefe_spin.value)
 	e.keimrate = float(_keimrate_spin.value) / 100.0
 	e.beschreibung = _beschreibung_input.text.strip_edges()
+	e.wiki_link = _wiki_input.text.strip_edges()
 	e.licht = _licht_auswahl.selected as PflanzeEintrag.Licht
 	e.wasserbedarf = _wasser_auswahl.selected as PflanzeEintrag.Wasser
 	e.naehrstoffbedarf = _naehrstoff_auswahl.selected as PflanzeEintrag.Naehrstoff

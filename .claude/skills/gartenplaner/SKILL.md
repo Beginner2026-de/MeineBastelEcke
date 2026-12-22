@@ -79,6 +79,10 @@ Seit v8 stehen am Ende von `NEUE_PFLANZEN` gut 100 Pflanzen aus aller Welt; ihre
 Zeile in `NEUE_PFLANZEN` (eine Zeile, gültiges JSON), Icon mit `python3 tools/pflanzen_icons.py`
 (Motiv in `MOTIV` eintragen, `--alle` überschreibt), mindestens zwei gute Nachbarn in `BEZIEHUNGEN`,
 Migration für bestehende Nutzer. Nach neuen SVGs einmal importieren (`godot --headless --editor --quit`).
+Wikipedia-Artikel in `PflanzenWiki.ARTIKEL` eintragen (Titel vorher prüfen: Artikel, keine Begriffsklärung;
+bei Gattungen lieber die Art). `PflanzeEintrag.wiki_link` ist vom Nutzer änderbar.
+Standardwerte korrigieren: Wert im Quelltext ändern und den **alten** Wert in `PflanzenKorrekturen`
+eintragen (die Migration ändert nur, was noch dem alten Standard entspricht).
 Monate 1–12; Gehölze und gekaufte Pflanzen `keimrate` 1.0 (dann „Pflanzen“ statt „Aussaat“, keine Reserve).
 
 ### Merkmale, Arten, Filter

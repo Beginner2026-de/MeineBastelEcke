@@ -102,6 +102,12 @@ static func migriere(db: PflanzenDatenbank, standard: PflanzenDatenbank) -> Stri
 			standard_ids[e.id] = true
 		db.version = 10
 		berichte.append("v9→10: %d Pflanzen nach Invasivität eingestuft" % PflanzenInvasiv.ergaenze(db, standard_ids))
+	if db.version < 11:
+		var links: int = PflanzenWiki.ergaenze(db)
+		var korrigiert: int = PflanzenKorrekturen.wende_an(db, standard)
+		var winter: int = ergaenze_winterhaerte(db)
+		db.version = 11
+		berichte.append("v10→11: %d Wikipedia-Links, %d Werte korrigiert, %d Winterhärten ergänzt" % [links, korrigiert, winter])
 	db.version = PflanzenDatenbank.AKTUELLE_VERSION
 	return " | ".join(berichte)
 

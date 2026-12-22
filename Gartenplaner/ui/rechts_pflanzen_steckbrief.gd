@@ -158,7 +158,14 @@ func _reiter_info(eintrag: PflanzeEintrag) -> VBoxContainer:
 	if not eintrag.beschreibung.is_empty():
 		reiter.add_child(HSeparator.new())
 		reiter.add_child(GartenTheme.mache_hinweis(eintrag.beschreibung))
+	if not eintrag.wiki_link.is_empty():
+		reiter.add_child(GartenTheme.mache_link(_link_text(eintrag.wiki_link), eintrag.wiki_link, 12))
 	return reiter
+
+
+## "Mehr auf Wikipedia" für Wikipedia-Links, sonst "Mehr Infos".
+static func _link_text(adresse: String) -> String:
+	return "Mehr auf Wikipedia" if adresse.contains("wikipedia.org") else "Mehr Infos"
 
 
 func _reiter_nachbarn(analyse: Dictionary) -> VBoxContainer:

@@ -17,7 +17,7 @@ extends Resource
 ## Version 8: gut 100 Pflanzen aus aller Welt (PflanzenKatalog.NEU_IN_V8) und ihre Beziehungen.
 ## Version 9: fehlende Beziehungen (Lauch ↔ Hülsenfrüchte, Meerrettich) nach Prüfung aller Paare.
 ## Version 10: Invasivität (eigene Kategorie, PflanzenInvasiv) für alle Standardpflanzen.
-const AKTUELLE_VERSION: int = 10
+const AKTUELLE_VERSION: int = 11
 
 @export var version: int = 1
 @export var eintraege: Array[PflanzeEintrag] = []

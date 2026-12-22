@@ -426,6 +426,21 @@ static func mache_label(text: String, groesse: int = 13, sekundaer: bool = false
 	return lbl
 
 
+## Anklickbarer Link in Akzentfarbe, öffnet die Adresse im Browser.
+static func mache_link(text: String, adresse: String, groesse: int = 13) -> LinkButton:
+	var link: LinkButton = LinkButton.new()
+	link.text = text
+	link.tooltip_text = adresse
+	link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
+	link.add_theme_font_size_override("font_size", schrift(groesse))
+	for farbe_name: String in ["font_color", "font_focus_color"]:
+		link.add_theme_color_override(farbe_name, akzent())
+	for farbe_name: String in ["font_hover_color", "font_pressed_color"]:
+		link.add_theme_color_override(farbe_name, akzent().lightened(0.25))
+	link.pressed.connect(PflanzenWiki.oeffne.bind(adresse))
+	return link
+
+
 ## Grauer Hinweistext mit Zeilenumbruch.
 static func mache_hinweis(text: String, groesse: int = 12) -> Label:
 	var lbl: Label = mache_label(text, groesse, true)

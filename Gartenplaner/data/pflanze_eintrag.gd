@@ -36,6 +36,8 @@ const ALTE_FELDER: Array[String] = [
 @export_multiline var beschreibung: String = ""
 @export var bild_pfad: String = ""
 @export var farbe: Color = Color("#58b970")
+## Link zu mehr Infos, z. B. der Wikipedia-Artikel (Standardpflanzen: PflanzenWiki).
+@export var wiki_link: String = ""
 ## Gemüse, Kräuter, Blumen, Sträucher oder Bäume (Reiter im Filter).
 @export var art: PflanzenMerkmale.Art = PflanzenMerkmale.Art.GEMUESE
 ## Merkmal-IDs aus PflanzenMerkmale, z. B. ["bienenweide", "heimisch"].
