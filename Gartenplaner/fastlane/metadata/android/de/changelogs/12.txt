@@ -1,0 +1,3 @@
+- Beet-Details: Pflanzen nach Art zusammengefasst, Knopf "Automatisch bepflanzen"
+- Neue Kategorie Invasivität (Mitteleuropa) für alle Pflanzen
+- Handy: Pflanze verschieben öffnet nicht mehr den Steckbrief

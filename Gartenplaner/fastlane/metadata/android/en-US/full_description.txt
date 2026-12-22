@@ -1,0 +1,30 @@
+Gartenplaner lets you draw your garden to scale and plan what grows where.
+
+<b>Note:</b> the app and its plant database are currently available in <b>German only</b>.
+
+<b>Draw your garden</b>
+<ul>
+<li>Beds, lawn, shed, terrace, walls, paving and stones in centimetres</li>
+<li>Decoration and furniture from a catalogue</li>
+<li>Undo/redo, save several gardens</li>
+</ul>
+
+<b>Plant your beds</b>
+<ul>
+<li>More than 300 vegetables, herbs, flowers, shrubs and trees</li>
+<li>Good and bad neighbours (companion planting) with reasons</li>
+<li>Spacing based on root and leaf width, underplanting of trees and shrubs</li>
+<li>Plant or arrange a bed automatically</li>
+<li>Filters: insect-friendly, native, bird-friendly, low maintenance, drought tolerant …</li>
+<li>Warning about invasive species in Central Europe</li>
+<li>Choose your location: only plants that suit the climate are shown</li>
+</ul>
+
+<b>Growing overview</b>
+<ul>
+<li>What to do now and what comes next</li>
+<li>Timeline for pre-cultivation, sowing, harvest and flowering</li>
+<li>How many seeds you need, based on germination rate</li>
+</ul>
+
+The plant database can be edited and extended freely. The app works without an account and without internet, collects no data and shows no ads. For phone, tablet and PC.

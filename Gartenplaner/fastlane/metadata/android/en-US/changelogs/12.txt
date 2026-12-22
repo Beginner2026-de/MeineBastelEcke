@@ -1,0 +1,3 @@
+- Bed details: plants grouped by species, new button "Plant automatically"
+- New category: invasiveness (Central Europe) for all plants
+- Phone: moving a plant no longer opens its profile

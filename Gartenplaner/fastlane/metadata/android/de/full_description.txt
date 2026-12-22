@@ -1,0 +1,28 @@
+Mit dem Gartenplaner zeichnest du deinen Garten maßstabsgetreu und planst, was wo wachsen soll.
+
+<b>Garten zeichnen</b>
+<ul>
+<li>Beete, Rasen, Hütte, Terrasse, Mauern, Platten und Steine in Zentimetern</li>
+<li>Deko und Möbel aus einem Katalog</li>
+<li>Rückgängig/Wiederholen, mehrere Gärten speichern</li>
+</ul>
+
+<b>Beete bepflanzen</b>
+<ul>
+<li>Über 300 Gemüse, Kräuter, Blumen, Sträucher und Bäume</li>
+<li>Gute und schlechte Nachbarn (Mischkultur) mit Begründung</li>
+<li>Pflanzabstände nach Wurzel- und Blattbreite, Unterpflanzung von Gehölzen</li>
+<li>Beet automatisch bepflanzen oder sortieren lassen</li>
+<li>Filter: insektenfreundlich, heimisch, vogelfreundlich, pflegeleicht, trockenheitsverträglich …</li>
+<li>Hinweis auf invasive Arten in Mitteleuropa</li>
+<li>Standort wählen: es erscheinen nur Pflanzen, die das Klima vertragen</li>
+</ul>
+
+<b>Anbau-Übersicht</b>
+<ul>
+<li>Was ist jetzt zu tun, was kommt als Nächstes</li>
+<li>Zeitstrahl für Vorziehen, Aussaat, Ernte und Blüte</li>
+<li>Wie viele Samen nötig sind, nach Keimrate</li>
+</ul>
+
+Die Pflanzen-Datenbank lässt sich frei bearbeiten und ergänzen. Die App funktioniert ohne Konto und ohne Internet, sammelt keine Daten und zeigt keine Werbung. Für Handy, Tablet und PC.
