@@ -7,9 +7,13 @@ extends VBoxContainer
 signal objekt_geaendert()
 signal beet_oeffnen(beet_id: String)
 signal pflanze_gewaehlt(beet_id: String, instanz_id: String)
+## Dialog "Automatisch bepflanzen" öffnen
+signal bepflanzung_angefordert(beet_id: String)
 signal ebene_verschieben(objekt_id: String, richtung: int)
 signal duplizieren(objekt_id: String)
 signal loeschen(objekt_id: String)
+
+const ARTEN_LISTE: PackedScene = preload("res://Gartenplaner/ui/szenen/pflanzen_arten_liste.tscn")
 
 var _obj: Dictionary
 var _breite: SpinBox
@@ -198,21 +202,21 @@ func _baue_farbe(ist_beet: bool) -> void:
 
 func _baue_pflanzenliste(datenbank: PflanzenDatenbank) -> void:
 	var liste: Array = _obj.get("pflanzen", [])
-	add_child(HSeparator.new())
-	add_child(GartenTheme.mache_sektion_titel("Gepflanzt (%d)" % liste.size()))
-	if liste.is_empty():
-		add_child(GartenTheme.mache_hinweis("Noch keine Pflanzen gesetzt. Öffne die Fläche und wähle links eine Pflanze aus!"))
-		return
 	var beet_id: String = String(_obj.get("id", ""))
-	for item: Variant in liste:
-		var pflanze: Dictionary = item as Dictionary
-		var eintrag: PflanzeEintrag = datenbank.finde_nach_id(String(pflanze.get("pflanze_id", "")))
-		var pos: Vector2 = pflanze.get("pos", Vector2.ZERO) as Vector2
-		var text: String = "%s  (%d, %d cm)" % [eintrag.pflanzen_name if eintrag != null else "Unbekannt", int(roundf(pos.x)), int(roundf(pos.y))]
-		var btn: Button = GartenTheme.mache_button(text, "ghost", 12)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.pressed.connect(pflanze_gewaehlt.emit.bind(beet_id, String(pflanze.get("instanz_id", ""))))
-		add_child(btn)
+	add_child(HSeparator.new())
+	add_child(GartenTheme.mache_sektion_titel("Gepflanzt"))
+	if liste.is_empty():
+		add_child(GartenTheme.mache_hinweis("Noch keine Pflanzen gesetzt. Öffne die Fläche und wähle links eine Pflanze aus – oder lass sie automatisch bepflanzen."))
+	else:
+		var arten: PflanzenArtenListe = ARTEN_LISTE.instantiate() as PflanzenArtenListe
+		add_child(arten)
+		arten.zeige(liste, datenbank)
+		arten.pflanze_gewaehlt.connect(func(instanz_id: String) -> void: pflanze_gewaehlt.emit(beet_id, instanz_id))
+	# Gleiche Aktion wie langes Drücken bzw. Rechtsklick auf das Beet – hier für alle sichtbar
+	var auto: Button = GartenTheme.mache_button("Automatisch bepflanzen …", "neutral", 13)
+	auto.tooltip_text = "Pflanzen wählen und nach Abstand in Reihen, im Raster oder gemischt setzen lassen"
+	auto.pressed.connect(bepflanzung_angefordert.emit.bind(beet_id))
+	add_child(auto)
 
 
 func _baue_aktionen(obj_id: String) -> void:

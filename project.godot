@@ -20,9 +20,9 @@ run/main_scene="uid://cai3brn5qfu2v"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/max_fps=60
 config/icon="uid://dgr6srjx8708v"
-config/icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.svg"
 config/macos_native_icon="res://UI/icon_bastelecke.icns"
 config/windows_native_icon="res://UI/icon_bastelecke.ico"
+config/icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.svg"
 run/main_scene.gartenplaner="res://Gartenplaner/gartenplaner.tscn"
 
 [autoload]

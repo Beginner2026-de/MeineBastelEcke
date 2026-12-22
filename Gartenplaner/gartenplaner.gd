@@ -439,6 +439,7 @@ func _zeige_objekt_inspector(obj: Dictionary, im_beet_modus: bool) -> Control:
 	ansicht.objekt_geaendert.connect(_on_objekt_bearbeitet)
 	ansicht.beet_oeffnen.connect(_canvas.zoome_auf_beet.bind(true))
 	ansicht.pflanze_gewaehlt.connect(_waehle_pflanze_in_beet)
+	ansicht.bepflanzung_angefordert.connect(_oeffne_bepflanzung)
 	ansicht.ebene_verschieben.connect(_verschiebe_ebene)
 	ansicht.duplizieren.connect(_dupliziere_objekt)
 	ansicht.loeschen.connect(_loesche_objekt)

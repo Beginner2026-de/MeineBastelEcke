@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/pflanzen_arten_liste.gd" id="1_arten"]
+
+[node name="PflanzenArtenListe" type="VBoxContainer"]
+offset_right = 300.0
+offset_bottom = 200.0
+theme_override_constants/separation = 4
+script = ExtResource("1_arten")
+
+[node name="Kopf" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Arten ein- oder ausklappen"
+toggle_mode = true
+text = "+  3 Arten · 12 Pflanzen"
+alignment = 0
+
+[node name="Arten" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
