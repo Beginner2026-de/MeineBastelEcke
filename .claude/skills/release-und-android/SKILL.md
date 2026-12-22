@@ -96,6 +96,16 @@ Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpa
 Auf x86-Rechnern läuft die arm64-Datei nicht (qemu-Fehler sind normal). Ältere Geräte ohne Vulkan
 brauchen ggf. den Renderer `gl_compatibility` (Projekt-Override nur für diese Vorlage).
 
+## Google Play (AAB)
+
+Jede Android-Vorlage wird zweimal gebaut: APK (`<App>-v<V>-android.apk`) und AAB für Google Play
+(`<App>-v<V>-playstore.aab`, Job "Android Play Store (.aab)"). Für das AAB schaltet `alle_exporte.py`
+(`setze_aab`) nur für diesen Export `gradle_build/use_gradle_build=true` und `export_format=1` ein und ruft
+Godot mit `--install-android-build-template` auf (Ordner `android/` ist in .gitignore). Name bewusst ohne
+"-android.", damit ältere Updater das AAB nie anbieten; es steht nicht in version.json. Im AAB steht
+`config/update_aus="true"`: `UpdateManager.ueber_store()` → keine eigene Prüfung (Play-Richtlinie).
+Erste Version in der Play Console von Hand hochladen; der Keystore ist dort der Upload-Schlüssel.
+
 ## Android-Signierung
 
 Secrets (Repository secrets, nicht Environment): `ANDROID_KEYSTORE_BASE64` (`base64 -w0 datei.keystore`),

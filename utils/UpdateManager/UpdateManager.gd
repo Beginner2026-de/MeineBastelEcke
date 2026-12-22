@@ -70,6 +70,9 @@ const UPDATE_TAG_EINSTELLUNG: String = "application/config/update_tag"
 ## Eigenes Release-Repository dieser App, z. B. "Beginner2026-de/Gartenplaner" (packaging/release_repos.cfg).
 ## Trägt der Build-Workflow beim Export ein; leer = github_repo aus STANDARD.
 const UPDATE_REPO_EINSTELLUNG: String = "application/config/update_repo"
+## "true" im Play-Store-Build (AAB): Updates nur über Google Play, der eigene Updater bleibt still.
+## Google erlaubt Apps aus dem Play Store nicht, sich an Play vorbei zu aktualisieren.
+const UPDATE_AUS_EINSTELLUNG: String = "application/config/update_aus"
 ## Wie viele Releases abgefragt werden (mehrere Apps teilen sich die Liste)
 const RELEASES_PRO_ABFRAGE: int = 30
 
@@ -175,8 +178,13 @@ static func ist_sichere_url(url: String) -> bool:
 
 # --- Prüfen ---
 
+## Updates kommen über einen App-Store (Play-Store-Build), nicht über diesen Updater.
+static func ueber_store() -> bool:
+	return String(ProjectSettings.get_setting(UPDATE_AUS_EINSTELLUNG, "")).strip_edges() == "true"
+
+
 func pruefe() -> void:
-	if status == Status.PRUEFT:
+	if status == Status.PRUEFT or ueber_store():
 		return
 	var url: String = _abfrage_url()
 	if url.is_empty():
@@ -416,6 +424,8 @@ func _fertig(neuer_status: Status, text: String = "") -> void:
 # --- Für die Oberfläche ---
 
 func status_text() -> String:
+	if ueber_store():
+		return tr("Updates kommen über den Google Play Store.")
 	match status:
 		Status.PRUEFT:
 			return tr("Suche nach Updates …")

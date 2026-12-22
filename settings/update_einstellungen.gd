@@ -188,7 +188,7 @@ func _zeige_werte() -> void:
 
 func _zeige_status() -> void:
 	_status_lbl.text = UpdateManager.status_text()
-	_pruefen_btn.disabled = UpdateManager.status == UpdateManager.Status.PRUEFT
+	_pruefen_btn.disabled = UpdateManager.status == UpdateManager.Status.PRUEFT or UpdateManager.ueber_store()
 	_download_btn.visible = UpdateManager.status == UpdateManager.Status.UPDATE_VERFUEGBAR
 
 

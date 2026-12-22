@@ -9,7 +9,8 @@
 # Ablauf (unter "Actions" als einzelne Schritte mit Pfeilen zu sehen):
 #   1. Version prüfen        Versionsnummer lesen, Export-Vorlagen lesen und die Jobs planen
 #   2. Godot bereitstellen   Godot + Export-Vorlagen in den Cache (nur beim ersten Mal herunterladen)
-#   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)"
+#   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)";
+#                            jede Android-Vorlage zweimal: APK und "Android Play Store (.aab)"
 #   4. Pakete                pro App: AppImage und Arch-Paket (Linux), Installer (Windows, Inno Setup)
 #   5. Veröffentlichen       ein GitHub-Release pro App
 #
@@ -239,6 +240,8 @@ jobs:
           GODOT: ~/godot/godot
           AUSGABE: build
           VORLAGE: ${{ matrix.vorlage }}
+          # "aab" = Play-Store-Build derselben Vorlage (Gradle-Build, Format AAB)
+          FORMAT: ${{ matrix.format }}
           # Liest Godot selbst für das Signieren der Android-App
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

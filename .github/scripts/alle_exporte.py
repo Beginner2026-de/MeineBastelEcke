@@ -35,6 +35,9 @@ Skript vor jedem Export in project.godot:
   application/config/update_tag    Tag-Anfang des eigenen Releases, z. B. "gartenplaner-v"
   application/config/update_datei  Namensmuster der Datei, z. B. "gartenplaner-v*-linux-arm64.*"
 
+Aus jeder Android-Vorlage entstehen zwei Dateien: <App>-v<V>-android.apk zum Installieren und
+<App>-v<V>-playstore.aab für den Google Play Store (Gradle-Build, eigener Updater darin aus).
+
 Android wird nur gebaut, wenn ein Signier-Schlüssel da ist (Umgebungsvariable
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH, dazu _USER und _PASSWORD; die liest Godot selbst).
 Versionsname und Versionscode (1.2.3 -> 10203) setzt das Skript für den Export ein.
@@ -97,6 +100,22 @@ def setze_android_version(vorlagen_text, version):
     return re.sub(r"^version/name=.*$", 'version/name="%s"' % version.split("-")[0], vorlagen_text, flags=re.M)
 
 
+def setze_aab(vorlagen_text, abschnitt):
+    """Schaltet in einer Android-Vorlage Gradle-Build und Format AAB ein (nur für diesen Export)."""
+    teile = re.split(r"(?m)^(\[[^\]]+\]\s*$)", vorlagen_text)
+    for i in range(1, len(teile), 2):
+        if teile[i].strip() == "[%s.options]" % abschnitt:
+            inhalt = teile[i + 1]
+            for schluessel, wert in (("gradle_build/use_gradle_build", "true"), ("gradle_build/export_format", "1")):
+                muster = r"(?m)^" + re.escape(schluessel) + r"=.*$"
+                if re.search(muster, inhalt):
+                    inhalt = re.sub(muster, "%s=%s" % (schluessel, wert), inhalt)
+                else:
+                    inhalt = "\n%s=%s" % (schluessel, wert) + inhalt
+            teile[i + 1] = inhalt
+    return "".join(teile)
+
+
 def android_schluessel_da():
     if os.environ.get("MIT_ANDROID", "").lower() == "true":
         return True
@@ -129,7 +148,8 @@ def lies_release_repos():
 
 
 # Beschriftung der Jobs im Workflow
-ARTEN = {"windows": "Windows (.exe)", "linux": "Linux %s (.zip)", "android": "Android (.apk)"}
+ARTEN = {"windows": "Windows (.exe)", "linux": "Linux %s (.zip)", "android": "Android (.apk)",
+         "playstore": "Android Play Store (.aab)"}
 
 
 def plane(version, projekt, vorlagen):
@@ -156,9 +176,6 @@ def plane(version, projekt, vorlagen):
             if not android_schluessel_da():
                 print("::notice::Übersprungen: \"%s\" (kein Signier-Schlüssel, Secret ANDROID_KEYSTORE_BASE64 fehlt)" % name)
                 continue
-            if optionen.get("gradle_build/export_format", "0") != "0":
-                print("::notice::Übersprungen: \"%s\" (nur APK wird gebaut, AAB braucht den Gradle-Build)" % name)
-                continue
         architektur = text(optionen.get("binary_format/architecture")) or "x86_64"
         features = [f.strip() for f in text(vorlage.get("custom_features")).split(",") if f.strip()]
         app = app_name
@@ -176,11 +193,36 @@ def plane(version, projekt, vorlagen):
                 # Eigenes Repo: eigene Tags "v1.2.0" und eigenes "Latest"
                 tag_anfang = "v"
                 release_repo = eigenes_repo
-        # Android-APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
-        teil = system if system == "android" else "%s-%s" % (system, sicher(architektur))
-        stamm = "%s-v%s-%s" % (sicher(app), version, teil)
-        geplant.append({
+        # Android: aus jeder Vorlage eine APK (zum Installieren) und ein AAB für den Google Play Store
+        # (Gradle-Build). Eine Vorlage, die schon auf AAB steht, ergibt nur das AAB.
+        varianten = [False]
+        if system == "android":
+            varianten = [True] if optionen.get("gradle_build/export_format", "0") == "1" else [False, True]
+        for aab in varianten:
+            eintrag = _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, version,
+                                     tag_anfang, release_repo, eigenes_repo, features, aab, optionen, projekt)
+            geplant.append(eintrag)
+    return _pruefe_plan(geplant)
+
+
+def _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, version,
+                   tag_anfang, release_repo, eigenes_repo, features, aab, optionen, projekt):
+    """Ein Export: Vorlage + Variante (aab = Play-Store-Build) -> Dateiname, Muster, Job-Beschriftung."""
+    if aab:
+        # Nicht "-android.": das Muster älterer Updater ("…-android.*") soll das AAB nie finden
+        teil = "playstore"
+        endung = ".aab"
+    elif system == "android":
+        # APKs enthalten alle angehakten Architekturen, deshalb ohne Architektur im Namen
+        teil = "android"
+    else:
+        teil = "%s-%s" % (system, sicher(architektur))
+    stamm = "%s-v%s-%s" % (sicher(app), version, teil)
+    return {
             "vorlage": name,
+            # Abschnitt in export_presets.cfg, z. B. "preset.3" (für die Gradle-Optionen beim AAB)
+            "abschnitt": abschnitt,
+            "aab": aab,
             "system": system,
             "architektur": architektur,
             "app": sicher(app),
@@ -197,16 +239,18 @@ def plane(version, projekt, vorlagen):
             "feature": features[0] if features else "",
             "titel": titel,
             "haupt": not features,
-            "art": ARTEN[system] % architektur if system == "linux" else ARTEN[system],
+            "art": ARTEN["playstore"] if aab else (ARTEN[system] % architektur if system == "linux" else ARTEN[system]),
             # Symbol für den Windows-Installer: aus der Vorlage, sonst das Projektsymbol
             "symbol": text(optionen.get("application/icon")) or text(projekt.get("config/windows_native_icon")),
-        })
+    }
 
+
+def _pruefe_plan(geplant):
     if not geplant:
         sys.exit("::error::Keine Export-Vorlage für Windows oder Linux in export_presets.cfg gefunden.")
     doppelt = {}
     for eintrag in geplant:
-        doppelt.setdefault(eintrag["stamm"], []).append(eintrag["vorlage"])
+        doppelt.setdefault(eintrag["datei"], []).append(eintrag["vorlage"])
     for stamm, namen in doppelt.items():
         if len(namen) > 1:
             sys.exit("::error::Diese Vorlagen ergeben denselben Dateinamen %s: %s. "
@@ -220,7 +264,8 @@ def plane(version, projekt, vorlagen):
 def schreibe_plan(geplant):
     """Job-Listen für den Workflow (strategy.matrix)."""
     exporte = [{"vorlage": e["vorlage"], "app": e["app"], "titel": e["titel"], "art": e["art"],
-                "system": e["system"], "kennung": "%s-%s" % (e["app"], e["teil"])} for e in geplant]
+                "system": e["system"], "format": "aab" if e["aab"] else "",
+                "kennung": "%s-%s" % (e["app"], e["teil"])} for e in geplant]
     apps = []
     pakete = []
     for e in geplant:
@@ -253,17 +298,25 @@ def baue(eintraege, godot, version, ausgabe):
         original = datei.read()
     with open("export_presets.cfg", encoding="utf-8") as datei:
         vorlagen_original = datei.read()
-    with open("export_presets.cfg", "w", encoding="utf-8") as datei:
-        datei.write(setze_android_version(vorlagen_original, version))
+    mit_version = setze_android_version(vorlagen_original, version)
     try:
         for eintrag in eintraege:
+            with open("export_presets.cfg", "w", encoding="utf-8") as datei:
+                datei.write(setze_aab(mit_version, eintrag["abschnitt"]) if eintrag["aab"] else mit_version)
+            projekt = setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"], eintrag["eigenes_repo"])
+            # Play-Store-Build: Updates nur über Google Play (Play-Richtlinie), eigener Updater aus
+            projekt = setze_einstellung(projekt, "config/update_aus", "true" if eintrag["aab"] else "")
             with open("project.godot", "w", encoding="utf-8") as datei:
-                datei.write(setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"], eintrag["eigenes_repo"]))
+                datei.write(projekt)
             ordner = os.path.join(ausgabe, eintrag["app"])
             os.makedirs(ordner, exist_ok=True)
             ziel = os.path.abspath(os.path.join(ordner, eintrag["stamm"] + eintrag["endung"]))
             print("::group::Export \"%s\"" % eintrag["vorlage"])
-            ergebnis = subprocess.run([godot, "--headless", "--export-release", eintrag["vorlage"], ziel])
+            befehl = [godot, "--headless", "--export-release", eintrag["vorlage"], ziel]
+            if eintrag["aab"]:
+                # Legt die Android-Build-Vorlage (res://android/build) an, die der Gradle-Build braucht
+                befehl.insert(2, "--install-android-build-template")
+            ergebnis = subprocess.run(befehl)
             print("::endgroup::")
             if ergebnis.returncode != 0 or not os.path.isfile(ziel):
                 sys.exit("::error::Export \"%s\" ist fehlgeschlagen." % eintrag["vorlage"])
@@ -296,7 +349,8 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
             "haupt": eintrag["haupt"], "links": {}, "repo": eintrag["eigenes_repo"],
             "seite": "https://github.com/%s/releases/tag/%s" % (e_repo, tag) if e_repo else "",
         })
-        r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
+        if not eintrag["aab"]:
+            r["links"]["%s-%s" % (eintrag["app"], eintrag["teil"])] = basis + eintrag["datei"]
     # Pakete dazu (wenn schon da): Schlüssel = Dateiname ohne "-v<Version>" und Endung,
     # z. B. gartenplaner-windows-x86_64-setup, gartenplaner-arch-pkgbuild, gartenplaner-x86_64 (AppImage)
     for r in releases.values():
@@ -354,7 +408,8 @@ def main():
         return
     if modus == "bauen":
         vorlage = os.environ.get("VORLAGE", "")
-        geplant = [e for e in geplant if e["vorlage"] == vorlage]
+        aab = os.environ.get("FORMAT", "") == "aab"
+        geplant = [e for e in geplant if e["vorlage"] == vorlage and e["aab"] == aab]
         if not geplant:
             sys.exit("::error::Vorlage \"%s\" gibt es nicht (oder sie wird nicht gebaut)." % vorlage)
     for eintrag in geplant:
