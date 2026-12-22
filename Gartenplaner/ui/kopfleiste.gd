@@ -10,6 +10,7 @@ extends PanelContainer
 ## Auf Handy/Tablet gibt es eine eigene kompakte Leiste (_baue_kompakt).
 
 signal zurueck_gedrueckt()
+signal einstellungen_gedrueckt()
 signal zoom_gedrueckt(faktor: float)
 signal einpassen_gedrueckt()
 signal fang_geaendert(cm: float)
@@ -29,6 +30,7 @@ const FANG_STANDARD_CM: int = 10
 const FEATURE_EIGENE_APP: String = "gartenplaner"
 const SYMBOL_RUECKGAENGIG: String = "res://Gartenplaner/assets/ui/rueckgaengig.svg"
 const SYMBOL_WIEDERHOLEN: String = "res://Gartenplaner/assets/ui/wiederholen.svg"
+const SYMBOL_EINSTELLUNGEN: String = "res://Gartenplaner/assets/ui/einstellungen.svg"
 ## Menü-IDs: Ansicht (1 Maße, 100 + cm = Fang) und Datei
 const ID_MASSE: int = 1
 const ID_FANG: int = 100
@@ -71,6 +73,8 @@ func _ready() -> void:
 	# Links: Zurück (bzw. Beenden in der eigenen App) + Name des Gartens
 	var zurueck_text: String = "✕ Beenden" if ist_eigene_app() else "← Menü"
 	_zeile.add_child(_knopf(zurueck_text, "ghost", zurueck_gedrueckt.emit))
+	# Sprache und Theme – als eigene App gibt es kein Hauptmenü, über das man sie erreicht
+	_zeile.add_child(_symbol_knopf(SYMBOL_EINSTELLUNGEN, "Einstellungen (Sprache, Theme)", einstellungen_gedrueckt.emit))
 	if TouchAnpassung.aktiv:
 		_baue_kompakt(_zeile)
 	else:

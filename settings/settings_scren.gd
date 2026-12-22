@@ -8,6 +8,10 @@ extends Control
 ##     Bildschirm passt, wird ausgegraut. Passt die Fenstergröße zu keinem Eintrag, ist keiner gewählt.
 ##   - Fenstergröße und Modus merkt sich FensterAnpassung für den nächsten Start.
 
+## true: über einer App geöffnet (z. B. Gartenplaner) statt als eigener Bildschirm aus dem Hauptmenü.
+## Dann deckt ein Hintergrund die App ab und "Zurück" schließt nur die Einstellungen.
+var als_fenster: bool = false
+
 ## IDs der Einträge von "Anzeigemodus" in der Szene
 enum Modus { FENSTER, MAXIMIERT, VOLLBILD }
 
@@ -24,6 +28,10 @@ var _seit_pruefung: float = 0.0
 
 
 func _ready() -> void:
+	if als_fenster:
+		($Hintergrund as ColorRect).visible = true
+		_faerbe_hintergrund()
+		ThemeManager.theme_changed.connect(_faerbe_hintergrund.unbind(1))
 	# Auf Handy/Tablet bestimmt das System die Fenstergröße
 	if TouchAnpassung.aktiv or OS.has_feature("mobile"):
 		_modus.disabled = true
@@ -33,6 +41,10 @@ func _ready() -> void:
 	_graue_zu_grosse_aus()
 	get_window().size_changed.connect(_zeige_fenster)
 	_zeige_fenster()
+
+
+func _faerbe_hintergrund() -> void:
+	($Hintergrund as ColorRect).color = ThemeManager.color_bg_dark
 
 
 func _process(delta: float) -> void:
@@ -112,4 +124,7 @@ func _on_anzeigemodus_item_selected(index: int) -> void:
 
 
 func _on_scenexit_button_pressed() -> void:
+	if als_fenster:
+		queue_free()
+		return
 	get_tree().change_scene_to_file("res://Hauptmenü/hauptmenü.tscn")

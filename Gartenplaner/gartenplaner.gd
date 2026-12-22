@@ -25,10 +25,13 @@ const TOAST_DAUER: float = 3.2
 const MERK_PAUSE: float = 0.6
 ## Balken "Neue Version verfügbar" unter der Kopfleiste
 const UPDATE_HINWEIS: PackedScene = preload("res://UI/update_hinweis/update_hinweis.tscn")
+const EINSTELLUNGEN_SZENE: PackedScene = preload("res://settings/settings_scren.tscn")
 
 # Daten
 var _plan: GartenPlan
 var _datenbank: PflanzenDatenbank
+## Offene Einstellungen (hängen am Fenster, nicht am Gartenplaner)
+var _einstellungen: Control = null
 
 # Oberfläche
 var _kopfleiste: GartenKopfleiste
@@ -285,6 +288,7 @@ func _mache_statuszeile() -> PanelContainer:
 
 func _verbinde_signale() -> void:
 	_kopfleiste.zurueck_gedrueckt.connect(_zurueck_zum_menue)
+	_kopfleiste.einstellungen_gedrueckt.connect(_oeffne_einstellungen)
 	_kopfleiste.zoom_gedrueckt.connect(_canvas.zoom_faktor)
 	_kopfleiste.einpassen_gedrueckt.connect(_einpassen)
 	_kopfleiste.fang_geaendert.connect(_on_fang_geaendert)
@@ -549,6 +553,16 @@ func _einpassen() -> void:
 		_canvas.zoome_auf_beet(_canvas.aktives_beet_id, true)
 	else:
 		_canvas.ansicht_einpassen(true)
+
+
+## Einstellungen (Sprache, Theme …) über dem Garten. Sie hängen am Fenster statt am Gartenplaner,
+## weil ein Theme-Wechsel den Gartenplaner komplett neu aufbaut.
+func _oeffne_einstellungen() -> void:
+	if _dialog_offen():
+		return
+	_einstellungen = (EINSTELLUNGEN_SZENE.instantiate() as Control)
+	_einstellungen.set("als_fenster", true)
+	get_tree().root.add_child(_einstellungen)
 
 
 func _zurueck_zum_menue() -> void:
@@ -1058,6 +1072,8 @@ func _on_kontextmenue(id: int) -> void:
 
 ## Solange ein Fenster über dem Garten liegt, gelten die Kürzel des Gartens nicht.
 func _dialog_offen() -> bool:
+	if is_instance_valid(_einstellungen) and _einstellungen.is_inside_tree():
+		return true
 	for kind: Node in get_children():
 		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog or kind is StandortDialog:
 			return true
