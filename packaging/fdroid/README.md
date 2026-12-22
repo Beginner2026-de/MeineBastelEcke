@@ -25,7 +25,6 @@ Texte, Icon und Screenshots liest F-Droid aus `fastlane/metadata/android/`.
 
 ## Vor dem Einreichen
 
-- [ ] `License:` eintragen (SPDX-Kennung, z. B. `GPL-3.0-or-later`) und eine `LICENSE`-Datei ins Repo
 - [ ] Version/Commit im `Builds`-Block auf die aktuelle Version setzen
 - [ ] Lokal testen (siehe unten), bis `fdroid build` durchläuft
 

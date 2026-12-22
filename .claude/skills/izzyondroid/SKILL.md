@@ -100,7 +100,7 @@ Seite nichts – beim Team nachfragen.
 
 ## Checkliste für dieses Projekt
 
-- [ ] Lizenzdatei (`LICENSE`) im Repo – **fehlt bisher**; Lizenzen von Schriften/Bildern/Addons prüfen
+- [x] Lizenz GPL-3.0-or-later (`LICENSE`); fremde Teile in der README (Schrift Coffee Soda ist nur Freeware)
 - [ ] Quellcode öffentlich (Repo MeineBastelEcke)
 - [ ] Android-Vorlage mit `gartenplaner,no_updater_manager,<variante>` → APK ohne Updater
 - [ ] APK ≤ 30 MB (siehe oben)

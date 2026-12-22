@@ -112,5 +112,7 @@ Nur Metadaten der neuesten Release zählen. Ohne Changelog/Grafiken erscheint di
   Changelog-Datei = versionCode (`12.txt` für 0.0.12). Gartenplaner-Oberfläche ist nur Deutsch → englische
   Beschreibung sagt das.
 - 6-Monats-Regel erfüllt (Repo seit 2025-08).
-- [ ] **Lizenz fehlt** (`LICENSE` + `License:` im Rezept); Lizenzen prüfen: `addons/loggie` (keine Lizenzdatei
-  im Ordner), Schriften `PatrickHandSC-Regular.ttf` (OFL), `coffee_soda.ttf` (unbekannt) – notfalls vom Export ausschließen.
+- **Lizenz**: GPL-3.0-or-later (`LICENSE` im Repo, Abschnitt „Lizenz“ in der README, `License:` im Rezept).
+  Fremde Teile: Godot (MIT), `addons/loggie` (MIT, `addons/loggie/LICENSE`), Schrift Patrick Hand SC (OFL),
+  Schrift Coffee Soda (Freeware „personal & commercial use“, keine echte freie Lizenz → evtl. Anti-Feature
+  `NonFreeAssets`; notfalls die Loggie-Schriften vom Export ausschließen).
