@@ -74,6 +74,10 @@ Die Apps bauen ihre Oberfläche überwiegend in `_ready()`/`_baue_ui()` statt in
 - Es skaliert das Fenster nach DPI (`content_scale_size`), setzt Knöpfen/Eingaben eine Mindestgröße von 48 dp
   (`TouchAnpassung.min_tipp()`), stellt Knöpfe/Karten in ScrollContainern auf `MOUSE_FILTER_PASS`, damit Wischen
   scrollt, und legt `TouchLangDruck` an (langes Antippen zeigt Tooltips). Schriftgrößen über `GartenTheme.schrift()`.
+- Nur bei Antippen, nicht beim Wischen: OptionButton/MenuButton öffnen beim Loslassen (`_nur_bei_tippen_oeffnen`);
+  LineEdit, TextEdit, SpinBox und TabBar (auch in TabContainer) betreut `TouchTippFilter`: Sie stehen auf
+  `MOUSE_FILTER_IGNORE`, solange sie nicht bearbeitet werden, und werden erst bei einem Tipp aktiviert.
+  `mouse_filter` dieser Felder darum nicht selbst setzen; Felder in eigenen `Window`s sind ausgenommen.
 - Am PC richtet `FensterAnpassung` das Fenster ein (Mindestgröße 1024 × 640, Größe merken, neu anordnen statt verkleinern).
 - Für kompakte Varianten auf Touch `if TouchAnpassung.aktiv:` verwenden (Beispiel: `GartenKopfleiste._baue_kompakt`).
 - Zeichenflächen: Godot macht aus dem ersten Finger eine linke Maustaste (Gerät `InputEvent.DEVICE_ID_EMULATION`).

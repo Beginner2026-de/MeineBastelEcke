@@ -6,6 +6,7 @@ extends RefCounted
 ##   - Knöpfe bekommen eine Mindesthöhe, die man mit dem Finger trifft.
 ##   - Listen lassen sich mit dem Finger scrollen, auch wenn man auf einem Knopf anfängt.
 ##   - Langes Antippen zeigt den Tooltip (TouchLangDruck).
+##   - Eingabefelder und Reiter reagieren erst auf Antippen, nicht beim Wischen (TouchTippFilter).
 ## Am PC ändert sich nichts. Zum Ausprobieren am PC:  godot -- --touch --touch-dpi=400
 
 ## Android rechnet in "dp": 160 dpi = Faktor 1
@@ -43,6 +44,8 @@ static func einrichten(baum: SceneTree) -> void:
 	baum.node_added.connect(_on_node_added)
 	# Langes Antippen zeigt Tooltips (es gibt kein Hover ohne Maus)
 	baum.root.add_child.call_deferred(TouchLangDruck.new())
+	# Eingabefelder und Reiter reagieren nur auf Antippen, nicht auf Wischen
+	baum.root.add_child.call_deferred(TouchTippFilter.new())
 	Loggie.info("Touch-Oberfläche aktiv, Vergrößerung ", snappedf(skalierung(), 0.01))
 
 
@@ -102,10 +105,17 @@ static func _on_node_added(node: Node) -> void:
 		var menue: PopupMenu = node as PopupMenu
 		(func() -> void: _passe_menue_an(menue)).call_deferred()
 		return
+	if node is LineEdit or node is TextEdit or node is SpinBox or node is TabBar:
+		_betreue_feld.call_deferred(node as Control)
 	if node is BaseButton or node is SpinBox or node is LineEdit or node is PanelContainer:
 		# Erst nach dem Aufbau anpassen, damit eigene Größen schon gesetzt sind
 		var ctrl: Control = node as Control
 		(func() -> void: _passe_an(ctrl)).call_deferred()
+
+
+static func _betreue_feld(feld: Control) -> void:
+	if is_instance_valid(feld) and feld.is_inside_tree():
+		TouchTippFilter.betreue(feld)
 
 
 static func _passe_an(ctrl: Control) -> void:
