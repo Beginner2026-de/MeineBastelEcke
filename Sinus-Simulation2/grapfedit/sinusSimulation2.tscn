@@ -47,13 +47,17 @@ theme_override_constants/margin_top = 5
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 5
 
-[node name="Back-Button" type="Button" parent="GraphEdit/MarginContainer" unique_id=978346258]
+[node name="HBoxContainer" type="HBoxContainer" parent="GraphEdit/MarginContainer" unique_id=1135143146]
+layout_mode = 2
+
+[node name="Back-Button" type="Button" parent="GraphEdit/MarginContainer/HBoxContainer" unique_id=978346258]
 layout_mode = 2
 text = "Back"
 script = ExtResource("2_8rmm2")
 
-[node name="Exit-Button" type="Button" parent="GraphEdit/MarginContainer" unique_id=123243349]
+[node name="Exit-Button" type="Button" parent="GraphEdit/MarginContainer/HBoxContainer" unique_id=123243349]
 layout_mode = 2
+text = "Exit"
 script = ExtResource("3_b50cb")
 
 [node name="SideBar" type="HBoxContainer" parent="GraphEdit" unique_id=728344562]
@@ -140,8 +144,8 @@ editable = false
 expand_to_text_length = true
 virtual_keyboard_enabled = false
 
-[connection signal="pressed" from="GraphEdit/MarginContainer/Back-Button" to="GraphEdit/MarginContainer/Back-Button" method="_on_pressed"]
-[connection signal="pressed" from="GraphEdit/MarginContainer/Exit-Button" to="GraphEdit/MarginContainer/Exit-Button" method="_on_pressed"]
+[connection signal="pressed" from="GraphEdit/MarginContainer/HBoxContainer/Back-Button" to="GraphEdit/MarginContainer/HBoxContainer/Back-Button" method="_on_pressed"]
+[connection signal="pressed" from="GraphEdit/MarginContainer/HBoxContainer/Exit-Button" to="GraphEdit/MarginContainer/HBoxContainer/Exit-Button" method="_on_pressed"]
 [connection signal="pressed" from="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle Erstellen" to="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle Erstellen" method="_on_pressed"]
 [connection signal="pressed" from="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle-zusammen-fügen" to="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle-zusammen-fügen" method="_on_pressed"]
 [connection signal="pressed" from="GraphEdit/SaveLoadButton/HBoxContainer/Speichern" to="GraphEdit" method="_on_speichern_pressed"]

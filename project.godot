@@ -27,8 +27,9 @@ config/version.gartenplaner="0.0.14"
 config/version_code.gartenplaner=14
 config/icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.svg"
 run/main_scene.gartenplaner="res://Gartenplaner/gartenplaner.tscn"
-config/version.sinus_wellen_simulation="0.0.15"
-config/version_code.sinus_wellen_simulation=15
+config/version.sinus_wellen_simulation="0.0.16"
+config/version_code.sinus_wellen_simulation=16
+run/main_scene.sinus_wellen_simulation="uid://bnhs5i3v1bf0w"
 
 [autoload]
 
