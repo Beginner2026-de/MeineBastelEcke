@@ -14,7 +14,7 @@ Repo: https://github.com/Beginner2026-de/MeineBastelEcke.git
 Builds:
   - versionName: 0.0.12
     versionCode: 12
-    commit: v0.0.12
+    commit: gartenplaner-v0.0.12
     timeout: 14400
     sudo:
       - apt-get update
@@ -53,7 +53,7 @@ Builds:
     ndk: 29.0.14206865
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags ^v[\d.]+$
-UpdateCheckData: project.godot|config/version_code=(\d+)|.|config/version="([\d.]+)"
+UpdateCheckMode: Tags ^gartenplaner-v[\d.]+$
+UpdateCheckData: project.godot|config/version_code\.gartenplaner=(\d+)|.|config/version\.gartenplaner="([\d.]+)"
 CurrentVersion: 0.0.12
 CurrentVersionCode: 12

@@ -17,8 +17,8 @@ extends Node
 ## Das Programm lädt selbst nichts herunter: der Download-Knopf öffnet die Datei im Browser.
 ## Welche Datei, hängt von der Installationsart ab (paket_art): portable .exe/ZIP, AppImage,
 ## Windows-Setup oder Arch-Paket – jeweils wieder dieselbe Art, dazu eine kurze Anleitung (anleitung()).
-## Die eigene Version steht in den Projekteinstellungen (application/config/version),
-## beim Bauen auf GitHub trägt der Workflow sie automatisch ein.
+## Die eigene Version steht in den Projekteinstellungen (application/config/version, für eine App mit
+## eigener Nummer application/config/version.<feature>, siehe packaging/versionen.cfg).
 
 ## Status oder Ergebnis haben sich geändert (Prüfung gestartet / fertig).
 signal status_geaendert()
@@ -92,8 +92,16 @@ func _ready() -> void:
 
 ## Die Version dieses Programms, z. B. "1.2.3" (beim Entwickeln im Editor "0.0.0").
 func installierte_version() -> String:
-	var version: String = String(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	var version: String = einstellung("application/config/version")
 	return version if not version.is_empty() else "0.0.0"
+
+
+## Projekteinstellung als Text, mit Feature-Overrides (z. B. config/version.gartenplaner im Gartenplaner).
+## ProjectSettings.get_setting() beachtet diese Overrides nicht, nur get_setting_with_override().
+static func einstellung(name: String) -> String:
+	if not ProjectSettings.has_setting(name):
+		return ""
+	return String(ProjectSettings.get_setting_with_override(name)).strip_edges()
 
 
 ## true, wenn kandidat neuer ist als aktuell.  "1.10.0" > "1.9.2",  "1.2.0" > "1.2.0-beta"
@@ -127,7 +135,7 @@ static func _ohne_v(version: String) -> String:
 ## STANDARD mit dem Release-Repo dieser App (falls sie ein eigenes hat).
 static func standard_werte() -> Dictionary:
 	var werte: Dictionary = STANDARD.duplicate()
-	var repo: String = String(ProjectSettings.get_setting(UPDATE_REPO_EINSTELLUNG, "")).strip_edges()
+	var repo: String = einstellung(UPDATE_REPO_EINSTELLUNG)
 	if ist_gueltiges_repo(repo):
 		werte["github_repo"] = repo
 	return werte
@@ -212,7 +220,7 @@ func _abfrage_url() -> String:
 
 
 func tag_anfang() -> String:
-	var anfang: String = String(ProjectSettings.get_setting(UPDATE_TAG_EINSTELLUNG, "")).strip_edges()
+	var anfang: String = einstellung(UPDATE_TAG_EINSTELLUNG)
 	return anfang if not anfang.is_empty() else "v"
 
 
@@ -333,7 +341,7 @@ func _system_schluessel() -> String:
 ## Reihenfolge: eigener Filter aus den Einstellungen > Muster vom Build > Standard-Filter.
 func _passt_zu_mir(datei_name: String) -> bool:
 	var filter: String = _datei_filter()
-	var muster: String = String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, ""))
+	var muster: String = einstellung(UPDATE_DATEI_EINSTELLUNG)
 	if filter == _standard_filter() and not muster.is_empty():
 		# Wieder dieselbe Art anbieten: AppImage, Setup oder Arch-Paket statt der portablen Datei
 		return datei_name.matchn(paket_muster(muster, paket_art))
@@ -384,7 +392,7 @@ static func _appimage_muster(muster: String) -> String:
 ## Für Builds ohne Muster (z. B. aus dem Editor): Wie gut passt der Dateiname zu diesem Programm?
 func _naehe(datei_name: String) -> int:
 	var klein: String = datei_name.to_lower()
-	var programm: String = String(ProjectSettings.get_setting("application/config/name", "")).to_lower()
+	var programm: String = einstellung("application/config/name").to_lower()
 	var punkte: int = 0
 	if not programm.is_empty() and klein.begins_with(programm + "-"):
 		punkte += 2
@@ -396,7 +404,7 @@ func _naehe(datei_name: String) -> int:
 ## Schlüssel in version.json = Dateiname ohne Version und Endung, z. B. "MeineBastelEcke-linux-x86_64",
 ## "gartenplaner-windows-x86_64-setup" oder "gartenplaner-arch-pkgbuild" (siehe alle_exporte.py).
 func _download_schluessel() -> String:
-	var muster: String = paket_muster(String(ProjectSettings.get_setting(UPDATE_DATEI_EINSTELLUNG, "")), paket_art)
+	var muster: String = paket_muster(einstellung(UPDATE_DATEI_EINSTELLUNG), paket_art)
 	var schluessel: String = muster.replace("-v*-", "-")
 	for endung: String in [".*", ".tar.gz", ".exe", ".AppImage"]:
 		schluessel = schluessel.trim_suffix(endung)

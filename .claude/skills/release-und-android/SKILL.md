@@ -7,12 +7,27 @@ description: Versionen, GitHub-Release-Workflow, Export-Vorlagen (Windows, Linux
 
 ## Ablauf eines Releases
 
-1. Version in `project.godot` erhöhen: `config/version="X.Y.Z"` (Editor: Projekteinstellungen → Application → Config).
-   Dazu `config/version_code` (= X·10000 + Y·100 + Z, z. B. 0.0.12 → 12) – F-Droid liest ihn per Regex aus
-   project.godot; der Workflow bricht mit genauer Meldung ab, wenn er nicht zur Version passt.
+1. **Jede App hat ihre eigene Versionsnummer** in `project.godot` – nur die Nummer der App erhöhen, an der
+   gearbeitet wurde (Erklärung und Einstellungen: `packaging/versionen.cfg`):
+   - `config/version="X.Y.Z"` – MeineBastelEcke und jede App ohne eigene Nummer
+   - `config/version.<feature>="X.Y.Z"` – App mit Feature-Tag, z. B. `config/version.gartenplaner`
+   - dazu jeweils `config/version_code[.<feature>]` (= X·10000 + Y·100 + Z, z. B. 0.0.12 → 12) – F-Droid liest
+     ihn per Regex; der Workflow bricht mit genauer Meldung ab, wenn er nicht zur Version passt.
+   MeineBastelEcke enthält alle Apps: Änderungen an einer App meist auch dort mit einer neuen Nummer ausliefern.
 2. Committen und auf `master` pushen. Der Nutzer committet und pusht **selbst** bzw. nur auf ausdrückliche Bitte.
-3. `.github/workflows/release.yml` baut nur, wenn es das Release `vX.Y.Z` noch nicht gibt; `-beta` o. Ä. = Vorabversion.
-   Die Commit-Nachricht wird zur Release-Beschreibung. Manuell: Actions → „Release bauen“ → Run workflow.
+3. `.github/workflows/release.yml` (Schritt 1, `alle_exporte.py plan`) baut **nur die Apps**, deren Tag es noch
+   nicht gibt (Haupt-App `vX.Y.Z` hier, Gartenplaner `vX.Y.Z` in seinem Release-Repo); `-beta` = Vorabversion.
+   Für die anderen: Warnung, wenn sich ihre Dateien seit dem letzten Release geändert haben (welche Dateien
+   zur App gehören, folgt aus ihren Export-Vorlagen: ausgeschlossene Dateien/Filter; Ausnahmen in
+   `packaging/versionen.cfg`). Die Commit-Nachricht wird zur Release-Beschreibung.
+   Manuell: Actions → „Release bauen“ → Run workflow (baut wie ein Push nur, was noch fehlt).
+4. Apps mit eigenem Release-Repo bekommen hier den Quell-Tag `<feature>-vX.Y.Z` (für F-Droid und als
+   Vergleichsbasis der Warnung).
+
+Im Code die Version **immer mit Override** lesen: `UpdateManager.einstellung("application/config/version")`
+(nutzt `ProjectSettings.get_setting_with_override`); `get_setting()` ignoriert `config/version.gartenplaner`.
+Im Editor offene `project.godot`: Wer sie von außen ändert, muss danach Projekt → Projekt neu laden, sonst
+überschreibt der Editor die Änderung beim nächsten Speichern der Projekteinstellungen.
 
 Godot-Version im Workflow: `env.GODOT_VERSION` (aktuell 4.7.2), Godot + Vorlagen werden gecacht.
 

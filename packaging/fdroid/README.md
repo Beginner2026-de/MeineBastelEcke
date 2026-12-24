@@ -18,8 +18,11 @@ das dort schon läuft (`metadata/org.seishingakuen.shougibu.yml`).
    - Features `gartenplaner,no_updater_manager,fdroid` → **kein eigener Updater** (F-Droid-Regel).
 3. Exportieren.
 
-Neue Versionen findet F-Droid über die Tags `v…` und liest `config/version_code` und `config/version`
-aus `project.godot`. Darum muss `config/version_code` bei jeder Version passen (der Release-Workflow prüft das).
+Der Gartenplaner hat eine eigene Versionsnummer (siehe `packaging/versionen.cfg`). Neue Versionen findet
+F-Droid über die Tags `gartenplaner-v…` in diesem Repository (legt der Release-Workflow an) und liest
+`config/version_code.gartenplaner` und `config/version.gartenplaner` aus `project.godot`. Darum muss
+`config/version_code.gartenplaner` bei jeder Version passen (der Release-Workflow prüft das).
+Im `Builds`-Block steht als `commit` ebenfalls der Tag `gartenplaner-v<Version>`.
 
 Texte, Icon und Screenshots liest F-Droid aus `fastlane/metadata/android/`.
 

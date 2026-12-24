@@ -5,10 +5,12 @@
 
 1. Im Godot-Editor unter Projekt → Projekteinstellungen → Application → Config → **Version**
    die Nummer erhöhen (steht in `project.godot` als `config/version="1.2.0"`).
+   Apps mit eigener Nummer (z. B. der Gartenplaner: `config/version.gartenplaner`) werden nur neu
+   veröffentlicht, wenn ihre eigene Nummer erhöht wurde – siehe `packaging/versionen.cfg`.
 2. Committen und auf `master` pushen – die Commit-Nachricht wird zur Beschreibung des Releases.
 
-GitHub baut dann die Programme für Windows und Linux und legt ein Release `v1.2.0` an
-(siehe `.github/workflows/release.yml`). Ein Push ohne neue Nummer baut nichts,
+GitHub baut dann die Programme mit neuer Nummer und legt je ein Release an (z. B. `v1.2.0`,
+siehe `.github/workflows/release.yml`). Ein Push ohne neue Nummer baut nichts,
 `1.3.0-beta` wird eine Vorabversion.
 
 Das Programm prüft beim Start, ob es ein neueres Release gibt, und zeigt im Hauptmenü einen Hinweis

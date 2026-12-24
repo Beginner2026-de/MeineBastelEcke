@@ -106,7 +106,9 @@ Nur Metadaten der neuesten Release zählen. Ohne Changelog/Grafiken erscheint di
   `custom_template/release="./android_release.apk"`, `package/signed=false`). Die Export-Vorlage wird im Rezept
   per `sed` angepasst (Features `gartenplaner,no_updater_manager,fdroid`, nur arm64) – keine eigene Vorlage nötig.
   Noch nie gebaut.
-- **versionCode**: `config/version_code` in project.godot; `UpdateCheckData` liest ihn dort. Release-Workflow prüft ihn.
+- **versionCode**: `config/version_code.gartenplaner` (eigene Nummer des Gartenplaners, `packaging/versionen.cfg`)
+  in project.godot; `UpdateCheckMode: Tags ^gartenplaner-v[\d.]+$` (Quell-Tags legt der Release-Workflow an),
+  `UpdateCheckData` liest `config/version_code.gartenplaner` / `config/version.gartenplaner`. Workflow prüft ihn.
 - **Fastlane**: `fastlane/metadata/android/{en-US,de}/` (Bilder nur in en-US = Rückfall), `.gdignore` darin,
   damit Godot die Bilder nicht importiert. Screenshots 2160×1080 aus dem Beispielgarten (Skill `godot-testen`).
   Changelog-Datei = versionCode (`12.txt` für 0.0.12). Gartenplaner-Oberfläche ist nur Deutsch → englische

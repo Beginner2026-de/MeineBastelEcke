@@ -9,13 +9,20 @@ Aufruf (im Projektordner):  python3 .github/scripts/alle_exporte.py [plan|bauen|
   infos        aus den Dateien in <AUSGABE>/ version.json (pro App) und releases.json schreiben;
                mit APP nur für diese App
 Umgebung:
-  VERSION      Versionsnummer, z. B. 0.0.3 (Pflicht)
+  VERSION      Versionsnummer für alle Apps erzwingen, z. B. 0.0.3 (sonst die Nummer jeder App aus project.godot)
   GODOT        Pfad zur Godot-Programmdatei (Standard: godot)
   AUSGABE      Zielordner (Standard: build)
   NUR_ANZEIGEN 1 = nur zeigen, was gebaut würde
   MIT_ANDROID  true = Android mit planen, auch wenn hier kein Schlüssel liegt (Workflow: Secret vorhanden)
 
 Eigenes Release-Repository für eine App: packaging/release_repos.cfg (dann Tag "v<Version>" dort).
+
+Versionsnummern: jede App hat ihre eigene (project.godot, Abschnitt [application]):
+  config/version="0.0.14"                 MeineBastelEcke und jede App ohne eigene Nummer
+  config/version.gartenplaner="0.0.13"    Gartenplaner (Feature-Tag + Godot-Override, gilt im Export)
+  config/version_code[.gartenplaner]=13   optional, für F-Droid (wird geprüft)
+"plan" baut nur Apps, deren Nummer es noch nicht als Release-Tag gibt, und warnt bei Apps, deren Dateien
+sich seit ihrem letzten Release geändert haben, ohne dass die Nummer erhöht wurde (packaging/versionen.cfg).
 
 Neue App: in den Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert, z. B.
 "neue_app"), optional config/name.neue_app in project.godot. Mehr braucht es nicht: der Workflow
@@ -58,6 +65,8 @@ import os
 import re
 import subprocess
 import sys
+from base64 import b64encode
+from fnmatch import fnmatch
 
 PLATTFORMEN = {
     # Godot-Plattform -> (system, Dateiendung des Exports)
@@ -70,18 +79,22 @@ ERLAUBTE_ZEICHEN = re.compile(r"[^A-Za-z0-9_.-]+")
 
 def lies_cfg(pfad):
     """Liest eine Godot-.cfg-Datei: {abschnitt: {schluessel: roher_wert}}."""
+    with open(pfad, encoding="utf-8") as datei:
+        return lies_cfg_text(datei.read())
+
+
+def lies_cfg_text(inhalt):
+    """Wie lies_cfg, aber aus einem Text (z. B. einer älteren Fassung aus git)."""
     daten = {}
     abschnitt = None
-    with open(pfad, encoding="utf-8") as datei:
-        for zeile in datei:
-            zeile = zeile.rstrip("\n")
-            treffer = re.match(r"^\[(.+)\]\s*$", zeile)
-            if treffer:
-                abschnitt = treffer.group(1)
-                daten.setdefault(abschnitt, {})
-            elif abschnitt is not None and "=" in zeile and not zeile.startswith(";"):
-                schluessel, wert = zeile.split("=", 1)
-                daten[abschnitt][schluessel.strip()] = wert.strip()
+    for zeile in inhalt.splitlines():
+        treffer = re.match(r"^\[(.+)\]\s*$", zeile)
+        if treffer:
+            abschnitt = treffer.group(1)
+            daten.setdefault(abschnitt, {})
+        elif abschnitt is not None and "=" in zeile and not zeile.startswith(";"):
+            schluessel, wert = zeile.split("=", 1)
+            daten[abschnitt][schluessel.strip()] = wert.strip()
     return daten
 
 
@@ -90,6 +103,30 @@ def text(wert):
     if wert is not None and len(wert) >= 2 and wert[0] == '"' and wert[-1] == '"':
         return wert[1:-1].replace('\\"', '"')
     return wert or ""
+
+
+def liste(wert):
+    """PackedStringArray("a", "b") oder ["a", "b"] -> ["a", "b"]."""
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', wert or "")
+
+
+GUELTIGE_VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+
+
+def app_version(projekt, feature):
+    """Versionsnummer einer App: VERSION aus der Umgebung, sonst config/version.<feature>, sonst config/version."""
+    erzwungen = os.environ.get("VERSION", "").strip()
+    if erzwungen:
+        return erzwungen.lstrip("vV")
+    eigene = text(projekt.get("config/version." + feature)) if feature else ""
+    return (eigene or text(projekt.get("config/version"))).strip().lstrip("vV")
+
+
+def version_schluessel(projekt, feature, art="version"):
+    """Projekteinstellung der Nummer einer App, z. B. "config/version.gartenplaner" (art "version_code" analog)."""
+    if feature and ("config/version." + feature) in projekt:
+        return "config/%s.%s" % (art, feature)
+    return "config/" + art
 
 
 def sicher(name):
@@ -164,7 +201,7 @@ OHNE_UPDATER = "no_updater_manager"
 SCHALTER_FEATURES = {OHNE_UPDATER}
 
 
-def plane(version, projekt, vorlagen):
+def plane(projekt, vorlagen):
     """Alle Exporte, die gebaut werden: eine Liste von Einträgen (siehe unten)."""
     app_name = text(projekt.get("config/name")) or "App"
     haupt_repo = os.environ.get("GITHUB_REPOSITORY", "")
@@ -193,6 +230,7 @@ def plane(version, projekt, vorlagen):
         app_features = [f for f in features if f not in SCHALTER_FEATURES]
         feature = app_features[0] if app_features else ""
         ohne_updater = OHNE_UPDATER in features
+        version = app_version(projekt, feature)
         # Varianten (weitere Features) und Schalter in den Dateinamen, damit Builds sich nicht überschreiben
         zusatz = "".join("-" + sicher(f).lower() for f in app_features[1:]) + ("-ohne-updater" if ohne_updater else "")
         app = app_name
@@ -219,6 +257,7 @@ def plane(version, projekt, vorlagen):
             eintrag = _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, version,
                                      tag_anfang, release_repo, eigenes_repo, feature, aab,
                                      ohne_updater, zusatz, optionen, projekt)
+            eintrag["vorlage_daten"] = (vorlage, optionen)
             geplant.append(eintrag)
     return _pruefe_plan(geplant)
 
@@ -241,6 +280,13 @@ def _plane_eintrag(name, abschnitt, system, endung, architektur, app, titel, ver
     muster = "%s-v*-%s%s" % (sicher(app), teil, ".apk" if system == "android" else ".*")
     return {
             "vorlage": name,
+            # Versionsnummer dieser App (eigene oder die von MeineBastelEcke)
+            "version": version,
+            "tag": tag_anfang + version,
+            # Tag im Haupt-Repository, an dem der Quellcode dieser Version steht (auch bei eigenem Release-Repo)
+            "quell_tag": ("%s-v" % sicher(feature).lower() if feature else "v") + version,
+            # Wo die Nummer in project.godot steht (für Hinweise)
+            "version_schluessel": version_schluessel(projekt, feature),
             # Abschnitt in export_presets.cfg, z. B. "preset.3" (für die Gradle-Optionen beim AAB)
             "abschnitt": abschnitt,
             "aab": aab,
@@ -291,47 +337,50 @@ def _pruefe_plan(geplant):
 def schreibe_plan(geplant):
     """Job-Listen für den Workflow (strategy.matrix)."""
     exporte = [{"vorlage": e["vorlage"], "app": e["app"], "titel": e["titel"], "art": e["art"],
-                "system": e["system"], "format": "aab" if e["aab"] else "",
+                "version": e["version"], "system": e["system"], "format": "aab" if e["aab"] else "",
                 "kennung": "%s-%s%s" % (e["app"], e["teil"], "-aab" if e["aab"] else "")} for e in geplant]
     apps = []
     pakete = []
     for e in geplant:
         if any(a["app"] == e["app"] for a in apps):
             continue
-        apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"],
-                     "tag": e["tag_anfang"] + os.environ.get("VERSION", "").strip(),
-                     "repo": e["eigenes_repo"], "feature": e["feature"]})
+        apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"], "version": e["version"],
+                     "tag": e["tag"], "repo": e["eigenes_repo"], "feature": e["feature"]})
         if any(x["app"] == e["app"] and x["system"] == "linux" and not x["zusatz"] for x in geplant):
-            pakete.append({"app": e["app"], "titel": e["titel"], "paket": "appimage", "art": "AppImage",
-                           "dateien": "*.AppImage"})
-            pakete.append({"app": e["app"], "titel": e["titel"], "paket": "arch", "art": "Arch-Paket (PKGBUILD)",
-                           "dateien": "*-arch-pkgbuild.tar.gz"})
+            pakete.append({"app": e["app"], "titel": e["titel"], "version": e["version"], "paket": "appimage",
+                           "art": "AppImage", "dateien": "*.AppImage"})
+            pakete.append({"app": e["app"], "titel": e["titel"], "version": e["version"], "paket": "arch",
+                           "art": "Arch-Paket (PKGBUILD)", "dateien": "*-arch-pkgbuild.tar.gz"})
     # Windows-Installer (Inno Setup) für jede App mit Windows-x86_64-Export
-    installer = [{"app": e["app"], "titel": e["titel"], "symbol": e["symbol"]}
+    installer = [{"app": e["app"], "titel": e["titel"], "version": e["version"], "symbol": e["symbol"]}
                  for e in geplant if e["system"] == "windows" and e["architektur"] == "x86_64"
                  and not e["zusatz"]]
-    ausgaben = {"exporte": exporte, "pakete": pakete, "installer": installer, "apps": apps}
+    ausgaben = {"exporte": exporte, "pakete": pakete, "installer": installer, "apps": apps,
+                "bauen": "true" if geplant else "false"}
     for schluessel, wert in ausgaben.items():
         print("%s: %s" % (schluessel, json.dumps(wert, indent=2, ensure_ascii=False)))
     ziel = os.environ.get("GITHUB_OUTPUT", "")
     if ziel:
         with open(ziel, "a", encoding="utf-8") as datei:
             for schluessel, wert in ausgaben.items():
-                datei.write("%s=%s\n" % (schluessel, json.dumps(wert, ensure_ascii=False)))
+                datei.write("%s=%s\n" % (schluessel, wert if isinstance(wert, str) else json.dumps(wert, ensure_ascii=False)))
 
 
-def baue(eintraege, godot, version, ausgabe):
+def baue(eintraege, godot, ausgabe):
     os.makedirs(ausgabe, exist_ok=True)
     with open("project.godot", encoding="utf-8") as datei:
         original = datei.read()
     with open("export_presets.cfg", encoding="utf-8") as datei:
         vorlagen_original = datei.read()
-    mit_version = setze_android_version(vorlagen_original, version)
     try:
         for eintrag in eintraege:
+            mit_version = setze_android_version(vorlagen_original, eintrag["version"])
             with open("export_presets.cfg", "w", encoding="utf-8") as datei:
                 datei.write(setze_aab(mit_version, eintrag["abschnitt"]) if eintrag["aab"] else mit_version)
             projekt = setze_update_datei(original, eintrag["muster"], eintrag["tag_anfang"], eintrag["eigenes_repo"])
+            # Die Nummer, die das Programm anzeigt und mit der der Updater vergleicht
+            projekt = setze_einstellung(projekt, "config/version", eintrag["version"]) if eintrag["haupt"] \
+                else setze_einstellung(projekt, "config/version." + eintrag["feature"], eintrag["version"])
             with open("project.godot", "w", encoding="utf-8") as datei:
                 datei.write(projekt)
             ordner = os.path.join(ausgabe, eintrag["app"])
@@ -359,7 +408,7 @@ def baue(eintraege, godot, version, ausgabe):
             datei.write(vorlagen_original)
 
 
-def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
+def schreibe_infos(geplant, ausgabe, app_name, repo, nur_app=""):
     """version.json pro App (Update-Quelle "eigene Adresse") und releases.json – aus den Dateien, die da sind."""
     releases = {}
     for eintrag in geplant:
@@ -367,12 +416,13 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
             continue
         if not os.path.isfile(os.path.join(ausgabe, eintrag["app"], eintrag["datei"])):
             continue
-        tag = eintrag["tag_anfang"] + version
+        version = eintrag["version"]
+        tag = eintrag["tag"]
         e_repo = eintrag["eigenes_repo"] or repo
         basis = "https://github.com/%s/releases/download/%s/" % (e_repo, tag) if e_repo else ""
         r = releases.setdefault(eintrag["app"], {
             "ordner": eintrag["app"], "tag": tag, "titel": "%s v%s" % (eintrag["titel"], version),
-            "haupt": eintrag["haupt"], "links": {}, "repo": eintrag["eigenes_repo"],
+            "haupt": eintrag["haupt"], "links": {}, "repo": eintrag["eigenes_repo"], "version": version,
             "seite": "https://github.com/%s/releases/tag/%s" % (e_repo, tag) if e_repo else "",
         })
         if not eintrag["aab"] and not eintrag["ohne_updater"]:
@@ -385,7 +435,7 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
         for datei_name in sorted(os.listdir(os.path.join(ausgabe, r["ordner"]))):
             for endung in ("-setup.exe", "-arch-pkgbuild.tar.gz", ".AppImage"):
                 if datei_name.endswith(endung):
-                    schluessel = datei_name.replace("-v%s-" % version, "-")
+                    schluessel = datei_name.replace("-v%s-" % r["version"], "-")
                     for teil in (".tar.gz", ".exe", ".AppImage"):
                         if schluessel.endswith(teil):
                             schluessel = schluessel[:-len(teil)]
@@ -400,7 +450,7 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
                 haupt = "%s-%s" % (sicher(app_name), teil)
                 if haupt in links:
                     links[system] = links[haupt]
-        info = {"version": version, "seite": r["seite"], "downloads": links}
+        info = {"version": r["version"], "seite": r["seite"], "downloads": links}
         with open(os.path.join(ausgabe, r["ordner"], "version.json"), "w", encoding="utf-8") as datei:
             json.dump(info, datei, indent=2, ensure_ascii=False)
         print(json.dumps(info, indent=2, ensure_ascii=False))
@@ -411,40 +461,189 @@ def schreibe_infos(geplant, version, ausgabe, app_name, repo, nur_app=""):
     print(json.dumps(liste, indent=2, ensure_ascii=False))
 
 
-def pruefe_versions_code(version, projekt):
-    """application/config/version_code (für F-Droid, das ihn per Regex aus project.godot liest) muss zur
-    Version passen. Fehlt er, rechnet der Export ihn wie bisher aus."""
-    code = text(projekt.get("config/version_code")).strip()
-    if not code or text(projekt.get("config/version")) != version:
+# --- Welche Apps werden gebaut? (Modus "plan") ---
+
+VERSIONEN_CFG = os.path.join("packaging", "versionen.cfg")
+# Zeilen in project.godot, die eine Versionsnummer sind (zählen nicht als Änderung an einer App)
+VERSIONS_ZEILE = re.compile(r"^[+-]\s*config/version(_code)?(\.[A-Za-z0-9_]+)?\s*=")
+
+
+def lies_versionen_cfg():
+    """packaging/versionen.cfg: ob gewarnt wird und welche Dateien zu keiner App gehören."""
+    cfg = lies_cfg(VERSIONEN_CFG).get("warnung", {}) if os.path.isfile(VERSIONEN_CFG) else {}
+    return {"aktiv": text(cfg.get("aktiv", "true")).strip().lower() != "false",
+            "ignorieren": liste(cfg.get("ignorieren"))}
+
+
+def git(*argumente):
+    return subprocess.run(["git", "-c", "core.quotepath=off"] + list(argumente), capture_output=True, text=True)
+
+
+def tag_existiert(repo, tag):
+    """Gibt es den Tag schon? repo leer = dieses Repository (origin), sonst das eigene Release-Repo der App."""
+    ziel = "https://github.com/%s.git" % repo if repo else "origin"
+    argumente = ["ls-remote", "--exit-code", "--tags", ziel, "refs/tags/" + tag]
+    ergebnis = git(*argumente)
+    token = os.environ.get("RELEASE_TOKEN", "")
+    if ergebnis.returncode not in (0, 2) and repo and token:
+        # Privates Release-Repo: mit Token fragen (der Token erscheint nicht im Log)
+        kopf = b64encode(("x-access-token:" + token).encode()).decode()
+        ergebnis = git("-c", "http.extraHeader=Authorization: Basic " + kopf, *argumente)
+    if ergebnis.returncode == 0:
+        return True
+    if ergebnis.returncode == 2:
+        return False
+    sys.exit("::error::Konnte nicht prüfen, ob es den Tag %s in %s gibt: %s"
+             % (tag, repo or "diesem Repository", ergebnis.stderr.strip()))
+
+
+def nur_neue_versionen(geplant, vorlagen):
+    """Nur die Apps, deren Versionsnummer es noch nicht als Release gibt. Für die anderen: Hinweis und
+    eine Warnung, wenn sich ihre Dateien seit dem letzten Release geändert haben."""
+    einstellungen = lies_versionen_cfg()
+    apps = {}
+    for eintrag in geplant:
+        apps.setdefault(eintrag["app"], []).append(eintrag)
+    bleiben = []
+    for eintraege in apps.values():
+        e = eintraege[0]
+        version = e["version"]
+        if not version or version == "0.0.0":
+            print("::notice::%s: keine Versionsnummer (oder 0.0.0) in %s – wird nicht gebaut."
+                  % (e["titel"], e["version_schluessel"]))
+            continue
+        if tag_existiert(e["eigenes_repo"], e["tag"]):
+            print("::notice::%s v%s ist schon veröffentlicht – wird nicht gebaut. Für ein neues Release "
+                  "%s in project.godot erhöhen." % (e["titel"], version, e["version_schluessel"]))
+            if einstellungen["aktiv"]:
+                warne_bei_aenderungen(eintraege, vorlagen, einstellungen["ignorieren"])
+            continue
+        print("%s: neue Version %s – wird gebaut und veröffentlicht (%s)"
+              % (e["titel"], version, e["eigenes_repo"] or "dieses Repository"))
+        bleiben.extend(eintraege)
+    if not bleiben:
+        print("::notice::Keine App hat eine neue Versionsnummer – es wird nichts gebaut.")
+    return bleiben
+
+
+def gehoert_zur_vorlage(pfad, vorlage):
+    """Kommt die Datei (Pfad im Repo) in einen Export dieser Vorlage? Nach den Einstellungen unter
+    Export → Ressourcen: alle / ausgewählte ausschließen / nur ausgewählte, dazu die Filter."""
+    pfad_ohne_import = pfad[:-len(".import")] if pfad.endswith(".import") else pfad
+    res = "res://" + pfad_ohne_import
+    name = os.path.basename(pfad_ohne_import)
+
+    def passt(filter_text):
+        muster = [m.strip() for m in text(filter_text).split(",") if m.strip()]
+        return any(fnmatch(pfad_ohne_import, m) or fnmatch(res, m) or fnmatch(name, m) for m in muster)
+
+    if passt(vorlage.get("exclude_filter")):
+        return False
+    art = text(vorlage.get("export_filter"))
+    dateien = set(liste(vorlage.get("export_files")))
+    if art == "exclude":
+        return res not in dateien
+    if art in ("resources", "scenes"):
+        # Nur ausgewählte: deren Abhängigkeiten kennt nur Godot, darum hier nur die Liste selbst
+        return res in dateien or passt(vorlage.get("include_filter"))
+    return True
+
+
+def _vorlagen_der_app(vorlagen, namen):
+    """{name: (vorlage ohne Versionsangaben, optionen ohne Versionsangaben)} – zum Vergleichen zweier Fassungen."""
+    ergebnis = {}
+    for abschnitt, werte in vorlagen.items():
+        if re.fullmatch(r"preset\.\d+", abschnitt) and text(werte.get("name")) in namen:
+            optionen = {k: v for k, v in vorlagen.get(abschnitt + ".options", {}).items()
+                        if k not in ("version/code", "version/name")}
+            ergebnis[text(werte.get("name"))] = (werte, optionen)
+    return ergebnis
+
+
+def warne_bei_aenderungen(eintraege, vorlagen, ignorieren):
+    """Warnung, wenn Dateien der App sich seit ihrem Release-Tag geändert haben (Version nicht erhöht)."""
+    e = eintraege[0]
+    basis = git("rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % e["quell_tag"]).stdout.strip()
+    if not basis:
+        print("::notice::%s: Tag %s fehlt hier, Änderungen seit dem letzten Release werden nicht geprüft."
+              % (e["titel"], e["quell_tag"]))
         return
-    erwartet = versions_code(version)
-    if not code.isdigit() or int(code) != erwartet:
-        sys.exit("::error::Projekteinstellung application/config/version_code ist %s, zu Version %s gehört %d. "
-                 "Bitte in project.godot config/version_code=%d eintragen (F-Droid liest ihn dort)."
-                 % (code, version, erwartet, erwartet))
+    geaendert = git("diff", "--name-only", "--no-renames", "-z", basis, "HEAD")
+    if geaendert.returncode != 0:
+        print("::notice::%s: Vergleich mit %s nicht möglich: %s" % (e["titel"], e["quell_tag"], geaendert.stderr.strip()))
+        return
+    namen = {x["vorlage"] for x in eintraege}
+    vorlagen_daten = [x["vorlage_daten"][0] for x in eintraege]
+    treffer = []
+    for pfad in [p for p in geaendert.stdout.split("\0") if p]:
+        if any(fnmatch(pfad, m) for m in ignorieren):
+            continue
+        if pfad == "project.godot":
+            unterschied = git("diff", "-U0", basis, "HEAD", "--", "project.godot").stdout.splitlines()
+            zeilen = [z for z in unterschied if z[:1] in "+-" and not z.startswith(("+++", "---"))
+                      and z[1:].strip() and not VERSIONS_ZEILE.match(z)]
+            if zeilen:
+                treffer.append(pfad)
+        elif pfad == "export_presets.cfg":
+            alt = git("show", "%s:export_presets.cfg" % basis)
+            if alt.returncode != 0 or _vorlagen_der_app(lies_cfg_text(alt.stdout), namen) != _vorlagen_der_app(vorlagen, namen):
+                treffer.append(pfad + " (Vorlagen dieser App)")
+        elif any(gehoert_zur_vorlage(pfad, v) for v in vorlagen_daten):
+            treffer.append(pfad)
+    if treffer:
+        beispiele = ", ".join(treffer[:5]) + (" … (%d Dateien)" % len(treffer) if len(treffer) > 5 else "")
+        print("::warning title=%s: Version nicht erhöht::Seit %s geändert: %s. Diese Änderungen erreichen die "
+              "Nutzer erst, wenn %s in project.godot erhöht wird." % (e["titel"], e["quell_tag"], beispiele,
+                                                                      e["version_schluessel"]))
+    else:
+        print("%s: seit %s nichts an der App geändert" % (e["titel"], e["quell_tag"]))
+
+
+def pruefe_versionen(projekt, apps):
+    """Jede Versionsnummer muss gültig sein. config/version_code (für F-Droid, das ihn per Regex aus
+    project.godot liest) muss zur Version der App passen: config/version_code.<feature> zu
+    config/version.<feature>, sonst config/version_code zu config/version. Fehlt er, rechnet der Export
+    ihn wie bisher aus."""
+    for feature in apps:
+        version = app_version(projekt, feature)
+        if not version or version == "0.0.0":
+            continue
+        if not GUELTIGE_VERSION.match(version):
+            sys.exit("::error::Ungültige Versionsnummer '%s' in %s (erwartet z. B. 1.2.0 oder 1.3.0-beta)"
+                     % (version, "VERSION" if os.environ.get("VERSION", "").strip()
+                        else version_schluessel(projekt, feature)))
+        if os.environ.get("VERSION", "").strip():
+            continue
+        code_schluessel = version_schluessel(projekt, feature, "version_code")
+        code = text(projekt.get(code_schluessel)).strip()
+        if not code:
+            continue
+        erwartet = versions_code(version)
+        if not code.isdigit() or int(code) != erwartet:
+            sys.exit("::error::Projekteinstellung application/%s ist %s, zu Version %s gehört %d. "
+                     "Bitte in project.godot %s=%d eintragen (F-Droid liest ihn dort)."
+                     % (code_schluessel, code, version, erwartet, code_schluessel, erwartet))
 
 
 def main():
     modus = sys.argv[1] if len(sys.argv) > 1 else "alles"
     if modus not in ("alles", "plan", "bauen", "infos"):
         sys.exit("Aufruf: alle_exporte.py [plan|bauen|infos]")
-    version = os.environ.get("VERSION", "").strip()
-    if not version:
-        sys.exit("::error::VERSION fehlt")
     godot = os.path.expanduser(os.environ.get("GODOT", "godot"))
     ausgabe = os.environ.get("AUSGABE", "build")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
 
     projekt = lies_cfg("project.godot").get("application", {})
     app_name = text(projekt.get("config/name")) or "App"
-    pruefe_versions_code(version, projekt)
-    geplant = plane(version, projekt, lies_cfg("export_presets.cfg"))
+    vorlagen = lies_cfg("export_presets.cfg")
+    geplant = plane(projekt, vorlagen)
+    pruefe_versionen(projekt, sorted({e["feature"] for e in geplant}))
 
     if modus == "plan":
-        schreibe_plan(geplant)
+        schreibe_plan(nur_neue_versionen(geplant, vorlagen))
         return
     if modus == "infos":
-        schreibe_infos(geplant, version, ausgabe, app_name, repo, os.environ.get("APP", ""))
+        schreibe_infos(geplant, ausgabe, app_name, repo, os.environ.get("APP", ""))
         return
     if modus == "bauen":
         vorlage = os.environ.get("VORLAGE", "")
@@ -456,9 +655,9 @@ def main():
         print("Geplant: \"%s\" -> %s" % (eintrag["vorlage"], eintrag["datei"]))
     if os.environ.get("NUR_ANZEIGEN") == "1":
         return
-    baue(geplant, godot, version, ausgabe)
+    baue(geplant, godot, ausgabe)
     if modus == "alles":
-        schreibe_infos(geplant, version, ausgabe, app_name, repo)
+        schreibe_infos(geplant, ausgabe, app_name, repo)
 
 
 if __name__ == "__main__":

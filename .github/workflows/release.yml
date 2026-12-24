@@ -7,7 +7,7 @@
 # hier keine Änderung. macOS wird übersprungen.
 #
 # Ablauf (unter "Actions" als einzelne Schritte mit Pfeilen zu sehen):
-#   1. Version prüfen        Versionsnummer lesen, Export-Vorlagen lesen und die Jobs planen
+#   1. Version prüfen        Versionsnummer jeder App lesen, nur Apps mit neuer Nummer einplanen
 #   2. Godot bereitstellen   Godot + Export-Vorlagen in den Cache (nur beim ersten Mal herunterladen)
 #   3. Bauen                 ein Job pro App und Vorlage, z. B. "Gartenplaner · Windows (.exe)";
 #                            jede Android-Vorlage zweimal: APK und "Android (.aab)" für Google Play
@@ -29,15 +29,19 @@
 #   ANDROID_KEYSTORE_PASSWORD  Passwort des Schlüssels
 # Ohne sie werden die Android-Vorlagen übersprungen (keine Android-Jobs), der Rest wird trotzdem gebaut.
 #
-# Die Versionsnummer kommt aus project.godot (Projekteinstellungen → Application → Config → Version):
-#   config/version="1.2.0"
+# Jede App hat ihre eigene Versionsnummer in project.godot (Projekteinstellungen → Application → Config):
+#   config/version="1.2.0"                MeineBastelEcke (und jede App ohne eigene Nummer)
+#   config/version.gartenplaner="1.1.0"   Gartenplaner (Feature-Tag + ".": gilt nur in seinen Exporten)
+# Erklärung und Einstellungen: packaging/versionen.cfg
 #
-# Gebaut wird nur, wenn es diese Version noch nicht als Release gibt. Ein Push ohne
-# neue Nummer baut also nichts. Mit Zusatz (z. B. 1.3.0-beta) wird es eine Vorabversion.
+# Gebaut und veröffentlicht wird nur jede App, deren Nummer es noch nicht als Release gibt. Wer nur
+# an einer App arbeitet, erhöht nur deren Nummer; die anderen bekommen kein neues Release (und ihre
+# Nutzer keinen Update-Hinweis). Hat sich an einer App etwas geändert, ihre Nummer aber nicht, zeigt
+# Schritt 1 eine Warnung. Mit Zusatz (z. B. 1.3.0-beta) wird es eine Vorabversion.
 # Die Commit-Nachricht wird zur Beschreibung des Releases.
 #
-# Alternativ: auf GitHub unter "Actions" → "Release bauen" → "Run workflow" (ohne Eingabe
-# nimmt er die Nummer aus project.godot, mit Eingabe die eingetippte).
+# Alternativ: auf GitHub unter "Actions" → "Release bauen" → "Run workflow" (z. B. um einen
+# fehlgeschlagenen Lauf zu wiederholen; gebaut wird wie beim Push nur, was noch nicht veröffentlicht ist).
 
 name: Release bauen
 
@@ -45,10 +49,6 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Versionsnummer, z. B. 1.2.0 (leer = aus project.godot)"
-        required: false
 
 permissions:
   contents: write
@@ -65,59 +65,30 @@ jobs:
     name: 1 · Version prüfen
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.lesen.outputs.version }}
+      bauen: ${{ steps.plan.outputs.bauen }}
       exporte: ${{ steps.plan.outputs.exporte }}
       pakete: ${{ steps.plan.outputs.pakete }}
       installer: ${{ steps.plan.outputs.installer }}
       apps: ${{ steps.plan.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Ganze Geschichte und alle Tags: für die Warnung "geändert, aber Version nicht erhöht"
+          fetch-depth: 0
 
-      - id: lesen
-        env:
-          # Über env statt direkt im Skript, damit eine Eingabe keinen Code ausführen kann
-          EINGABE: ${{ github.event.inputs.version }}
-        run: |
-          if [ -n "$EINGABE" ]; then
-            quelle="Eingabe"
-            roh="$EINGABE"
-          else
-            quelle="project.godot"
-            roh=$(sed -nE 's/^config\/version="([^"]*)".*/\1/p' project.godot | head -n1)
-          fi
-          version="${roh#[vV]}"
-
-          if [ -z "$version" ] || [ "$version" = "0.0.0" ]; then
-            echo "::notice::Keine Versionsnummer in project.godot (oder 0.0.0) – es wird nichts gebaut."
-            version=""
-          elif ! printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "::error::Ungültige Versionsnummer aus $quelle: '$roh' (erwartet z. B. 1.2.0 oder 1.3.0-beta)"
-            exit 1
-          elif git ls-remote --exit-code --tags origin "refs/tags/v${version}" > /dev/null; then
-            if [ "$quelle" = "Eingabe" ]; then
-              echo "::error::Version v${version} gibt es schon. Bitte eine höhere Nummer verwenden."
-              exit 1
-            fi
-            echo "::notice::Version v${version} ist schon veröffentlicht – es wird nichts gebaut. Für ein neues Release die Version in project.godot erhöhen."
-            version=""
-          else
-            echo "Neue Version aus $quelle: $version"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Jobs planen (Apps und Export-Vorlagen)
+      - name: Versionen prüfen und Jobs planen (Apps und Export-Vorlagen)
         id: plan
-        if: steps.lesen.outputs.version != ''
         env:
-          VERSION: ${{ steps.lesen.outputs.version }}
           # Nur ob das Secret da ist ("true"/"false"), nie sein Inhalt
           MIT_ANDROID: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          # Nur falls ein eigenes Release-Repo privat ist (zum Nachsehen, ob es die Version schon gibt)
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: python3 .github/scripts/alle_exporte.py plan
 
   godot:
     name: 2 · Godot bereitstellen
     needs: version
-    if: needs.version.outputs.version != ''
+    if: needs.version.outputs.bauen == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Godot & Export-Vorlagen im Cache?
@@ -156,7 +127,6 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.version.outputs.exporte) }}
     env:
-      VERSION: ${{ needs.version.outputs.version }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
@@ -222,16 +192,6 @@ jobs:
           cat ~/.config/godot/editor_settings-${kurz}.tres
           ls "$sdk/build-tools"
 
-      - name: Versionsnummer ins Projekt schreiben
-        run: |
-          if grep -q '^config/version=' project.godot; then
-            sed -i "s|^config/version=.*|config/version=\"${VERSION}\"|" project.godot
-          else
-            sed -i "/^config\/name=/a config/version=\"${VERSION}\"" project.godot
-          fi
-          # Symbol und Dateiinfos der Windows-.exe schreibt Godot (ab 4.3) selbst, rcedit ist nicht nötig
-          grep '^config/version=' project.godot
-
       - name: Projekt importieren
         run: ~/godot/godot --headless --import
 
@@ -273,7 +233,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.version.outputs.pakete) }}
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -322,7 +282,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.version.outputs.installer) }}
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ matrix.version }}
     defaults:
       run:
         shell: bash
@@ -374,7 +334,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.version.outputs.apps) }}
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -407,12 +367,12 @@ jobs:
           HAUPT: ${{ matrix.haupt }}
         run: |
           printf '%s\n' "${NACHRICHT:-Version $VERSION}" > "$RUNNER_TEMP/notizen.md"
-          # Haupt-Release: Links zu den anderen Apps derselben Version (im Haupt- oder im eigenen Repo).
-          # GitHub sortiert die Release-Liste nach eigenem Schema, so findet man sie trotzdem gleich.
-          andere=$(jq -r --arg haupt "$GITHUB_REPOSITORY" --arg v "$VERSION" \
-            '.[] | select(.haupt | not) | "- [\(.titel) v\($v)](https://github.com/\(if .repo != "" then .repo else $haupt end)/releases/tag/\(.tag))"' <<<"$APPS")
+          # Haupt-Release: Links zu den anderen Apps, die im selben Lauf veröffentlicht werden (im Haupt- oder
+          # im eigenen Repo). GitHub sortiert die Release-Liste nach eigenem Schema, so findet man sie trotzdem.
+          andere=$(jq -r --arg haupt "$GITHUB_REPOSITORY" \
+            '.[] | select(.haupt | not) | "- [\(.titel) v\(.version)](https://github.com/\(if .repo != "" then .repo else $haupt end)/releases/tag/\(.tag))"' <<<"$APPS")
           if [ "$HAUPT" = "true" ] && [ -n "$andere" ]; then
-            printf '\n### Weitere Apps dieser Version\n%s\n' "$andere" >> "$RUNNER_TEMP/notizen.md"
+            printf '\n### Ebenfalls neu\n%s\n' "$andere" >> "$RUNNER_TEMP/notizen.md"
           fi
           cat "$RUNNER_TEMP/notizen.md"
 
@@ -473,6 +433,22 @@ jobs:
           else
             echo "Neues Release $tag in $repo ($titel)"
             gh release create "$tag" "${optionen[@]}" "${dateien[@]}"
+          fi
+
+      - name: Quell-Tag im Haupt-Repository
+        # Apps mit eigenem Release-Repo: Tag "<feature>-v<Version>" an diesem Commit, damit man (und F-Droid)
+        # den Quellcode jeder Version findet und Schritt 1 Änderungen seit dem letzten Release erkennt.
+        if: matrix.repo != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEATURE: ${{ matrix.feature }}
+        run: |
+          tag="${FEATURE}-v${VERSION}"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
+            echo "Tag $tag gibt es schon"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" > /dev/null
+            echo "Tag $tag angelegt ($GITHUB_SHA)"
           fi
 
       - name: Umzugs-Hinweis im Haupt-Repository
