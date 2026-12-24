@@ -16,6 +16,7 @@
 #
 # Eigenes Release-Repository für eine App (eigene Release-Seite, eigenes "Latest"):
 # packaging/release_repos.cfg + Secret RELEASE_TOKEN (siehe Schritt "Zugang zum Release-Repository").
+# Hinweis-Releases "… (umgezogen)" hier nur für Apps mit umzugs_hinweis=true (ebenfalls dort).
 #
 # Neue App: in ihren Export-Vorlagen ein eigenes Feature eintragen (Features → Benutzerdefiniert,
 # z. B. "neue_app"). Sie bekommt automatisch eigene Jobs und ein eigenes Release
@@ -57,8 +58,6 @@ env:
   GODOT_VERSION: "4.7.2"
   GODOT_STATUS: "stable"
   SPIEL_NAME: "MeineBastelEcke"
-  # Apps mit eigenem Release-Repo: zusätzlich ein Hinweis-Release hier für ältere Programmversionen
-  UMZUGS_HINWEIS: "true"
 
 jobs:
   version:
@@ -454,8 +453,8 @@ jobs:
       - name: Umzugs-Hinweis im Haupt-Repository
         # Programme von vor dem Umzug suchen noch hier nach "<feature>-v…". Sie finden dieses Release
         # ohne Dateien; "Herunterladen" öffnet dann diese Seite mit dem Link zum neuen Repo.
-        # Abschalten (UMZUGS_HINWEIS: "false"), sobald alle Nutzer eine neuere Version haben.
-        if: matrix.repo != '' && env.UMZUGS_HINWEIS == 'true'
+        # Nur für Apps mit umzugs_hinweis=true in packaging/release_repos.cfg (früher hier veröffentlicht).
+        if: matrix.repo != '' && matrix.umzugs_hinweis
         env:
           GH_TOKEN: ${{ github.token }}
           ZIEL_REPO: ${{ matrix.repo }}

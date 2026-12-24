@@ -61,8 +61,10 @@ Eigenes Release-Repo pro App: `packaging/release_repos.cfg` (`[feature]` + `repo
 Gartenplaner → `Beginner2026-de/Gartenplaner`). Dort Tag `v<Version>` mit eigenem "Latest"; Secret
 `RELEASE_TOKEN` (fine-grained, Contents read/write auf das Ziel-Repo) nötig, das Ziel-Repo braucht einen
 ersten Commit. Beim Export landet `config/update_repo` in project.godot, `UpdateManager.standard_werte()`
-nimmt es als Standard-Repo. `UMZUGS_HINWEIS` im Workflow legt im Haupt-Repo zusätzlich ein leeres
-`<feature>-v<Version>`-Release mit Link an, damit Programme von vor dem Umzug das Update finden.
+nimmt es als Standard-Repo. `umzugs_hinweis=true` im Abschnitt der App legt im Haupt-Repo
+zusätzlich ein leeres `<feature>-v<Version>`-Release mit Link an, damit Programme von vor dem Umzug das
+Update finden – **nur** für Apps, die früher im Haupt-Repo veröffentlicht wurden (Gartenplaner), nicht für
+neue Apps mit eigenem Repo von Anfang an (Sinus). Den Quell-Tag `<feature>-v<Version>` gibt es immer.
 Dateien wandern als Artifacts `export-<App>-<teil>` und `paket-<App>-<art>` zwischen den Jobs.
 "Latest" wird ausdrücklich gesetzt (`--latest` / `--latest=false`), die Reihenfolge der Jobs ist egal.
 **Neue App** = neues Feature in den Export-Vorlagen; Jobs und Release `<feature>-v<Version>` entstehen

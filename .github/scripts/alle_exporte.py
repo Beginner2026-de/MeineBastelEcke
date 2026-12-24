@@ -185,6 +185,15 @@ def setze_update_datei(projekt_text, muster, tag_anfang, update_repo=""):
     return setze_einstellung(projekt_text, "config/update_repo", update_repo)
 
 
+def lies_umzugs_hinweise():
+    """Features mit umzugs_hinweis=true in packaging/release_repos.cfg (früher im Haupt-Repo veröffentlicht)."""
+    pfad = os.path.join("packaging", "release_repos.cfg")
+    if not os.path.isfile(pfad):
+        return set()
+    return {feature for feature, werte in lies_cfg(pfad).items()
+            if text(werte.get("umzugs_hinweis", "false")).strip().lower() == "true"}
+
+
 def lies_release_repos():
     """packaging/release_repos.cfg: {feature: "besitzer/repo"} für Apps mit eigenem Release-Repo."""
     pfad = os.path.join("packaging", "release_repos.cfg")
@@ -341,11 +350,14 @@ def schreibe_plan(geplant):
                 "kennung": "%s-%s%s" % (e["app"], e["teil"], "-aab" if e["aab"] else "")} for e in geplant]
     apps = []
     pakete = []
+    umzugs_hinweise = lies_umzugs_hinweise()
     for e in geplant:
         if any(a["app"] == e["app"] for a in apps):
             continue
         apps.append({"app": e["app"], "titel": e["titel"], "haupt": e["haupt"], "version": e["version"],
-                     "tag": e["tag"], "repo": e["eigenes_repo"], "feature": e["feature"]})
+                     "tag": e["tag"], "repo": e["eigenes_repo"], "feature": e["feature"],
+                     # Hinweis-Release im Haupt-Repo für alte Programmversionen (nur mit eigenem Repo)
+                     "umzugs_hinweis": bool(e["eigenes_repo"]) and e["feature"] in umzugs_hinweise})
         if any(x["app"] == e["app"] and x["system"] == "linux" and not x["zusatz"] for x in geplant):
             pakete.append({"app": e["app"], "titel": e["titel"], "version": e["version"], "paket": "appimage",
                            "art": "AppImage", "dateien": "*.AppImage"})
