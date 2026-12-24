@@ -109,6 +109,16 @@ Eingetragen in den „(gartenplaner)“-Vorlagen (Windows `application/icon`, An
 `package/name="Gartenplaner"`) und als `config/icon.gartenplaner` (Fenstersymbol). `config/name` **nicht**
 überschreiben: davon hängt der user://-Ordner ab (gespeicherte Gärten wären weg).
 
+## Symbole je App
+
+Alle Symbole einer eigenen App liegen in `<App-Ordner>/assets/icon/` (z. B. `Gartenplaner/assets/icon/`,
+`Sinus-Simulation2/assets/icon/`): SVG als Quelle, daraus erzeugt `sh <ordner>/erzeuge.sh` die `.ico` (Windows),
+`.icns` (macOS), Android-PNGs und `packaging/linux/<app>.png` (Linux-Pakete). Eingetragen in `project.godot`
+als `config/icon.<feature>`, `config/windows_native_icon.<feature>`, `config/macos_native_icon.<feature>` und
+in der Windows-Vorlage unter `application/icon`. Die Vorlagen jeder App schließen die Ordner der anderen Apps
+per `exclude_filter` aus (z. B. `Gartenplaner/*, packaging/*`), damit neue Dateien automatisch richtig zugeordnet sind.
+Die Haupt-App nutzt `UI/icon_bastelecke.*`.
+
 ## Linux arm64
 
 Eigene Vorlage mit `binary_format/architecture="arm64"`. Auf dem Ziel: ZIP entpacken, `chmod +x`, starten.

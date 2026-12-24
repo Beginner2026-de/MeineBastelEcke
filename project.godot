@@ -26,11 +26,11 @@ run/main_scene.gartenplaner="res://Gartenplaner/gartenplaner.tscn"
 config/version.sinus_wellen_simulation="0.0.16"
 config/version_code.sinus_wellen_simulation=16
 run/main_scene.sinus_wellen_simulation="uid://bnhs5i3v1bf0w"
-config/macos_native_icon.gartenplaner=""
-config/macos_native_icon.sinus_wellen_simulation=""
-config/icon.sinus_wellen_simulation=""
-config/windows_native_icon.gartenplaner=""
-config/windows_native_icon.sinus_wellen_simulation=""
+config/macos_native_icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.icns"
+config/macos_native_icon.sinus_wellen_simulation="res://Sinus-Simulation2/assets/icon/sinus_wellen_simulation.icns"
+config/icon.sinus_wellen_simulation="res://Sinus-Simulation2/assets/icon/sinus_wellen_simulation.svg"
+config/windows_native_icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.ico"
+config/windows_native_icon.sinus_wellen_simulation="res://Sinus-Simulation2/assets/icon/sinus_wellen_simulation.ico"
 
 [autoload]
 

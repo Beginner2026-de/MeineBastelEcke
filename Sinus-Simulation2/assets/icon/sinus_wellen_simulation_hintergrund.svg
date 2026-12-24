@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Android-Hintergrund (adaptiv). Bearbeitbar; PNG/ICO/ICNS erzeugt Sinus-Simulation2/assets/icon/erzeuge.sh -->
+  <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a4e"/><stop offset="1" stop-color="#0e1530"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#hg)"/>
+  <path d="M16 16V496M56 16V496M96 16V496M136 16V496M176 16V496M216 16V496M256 16V496M296 16V496M336 16V496M376 16V496M416 16V496M456 16V496M496 16V496M16 16H496M16 56H496M16 96H496M16 136H496M16 176H496M16 216H496M16 256H496M16 296H496M16 336H496M16 376H496M16 416H496M16 456H496M16 496H496" stroke="#ffffff" stroke-opacity="0.07" stroke-width="3"/>
+</svg>

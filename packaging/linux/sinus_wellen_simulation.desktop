@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sinus-Wellen-Simulation
+Name[en]=Sine Wave Simulation
+Comment=Sinuswellen erstellen, verändern und überlagern
+Comment[en]=Create, change and superpose sine waves
+Exec=sinus_wellen_simulation
+Icon=sinus_wellen_simulation
+Terminal=false
+Categories=Education;Science;Physics;
+Keywords=Sinus;Welle;Schwingung;Physik;Überlagerung;Sine;Wave;Physics;
