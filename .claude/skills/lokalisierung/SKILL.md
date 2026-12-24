@@ -1,6 +1,6 @@
 ---
 name: lokalisierung
-description: Übersetzen/Lokalisieren von MeineBastelEcke (Godot 4.7) - Sprachwahl in den Einstellungen, Klasse Sprache, locale/texte.csv (deutscher Text als Schlüssel, Spalten de/en), automatische Übersetzung von Label/Button/Tabs, tr()/tr_n() mit benannten Platzhaltern, Kontext, Mehrzahl, Zahlen, Schriften, Textlänge, Pseudolokalisierung und Testen. Laden, wenn Texte übersetzt, eine Sprache ergänzt, eine App (Gartenplaner, Sinus) übersetzbar gemacht oder neue sichtbare Texte geschrieben werden, die übersetzt werden sollen, und bei Fragen wie "warum ist das nicht übersetzt".
+description: Übersetzen/Lokalisieren von MeineBastelEcke (Godot 4.8) - Sprachwahl in den Einstellungen, Klasse Sprache, locale/texte.csv (deutscher Text als Schlüssel, Spalten de/en), automatische Übersetzung von Label/Button/Tabs, tr()/tr_n() mit benannten Platzhaltern, Kontext, Mehrzahl, Zahlen, Schriften, Textlänge, Pseudolokalisierung und Testen. Laden, wenn Texte übersetzt, eine Sprache ergänzt, eine App (Gartenplaner, Sinus) übersetzbar gemacht oder neue sichtbare Texte geschrieben werden, die übersetzt werden sollen, und bei Fragen wie "warum ist das nicht übersetzt".
 ---
 
 # Lokalisierung in MeineBastelEcke

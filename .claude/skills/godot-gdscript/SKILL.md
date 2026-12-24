@@ -1,11 +1,11 @@
 ---
 name: godot-gdscript
-description: Code-Regeln und Stolperfallen für GDScript in MeineBastelEcke (Godot 4.7). Immer laden, bevor .gd-Dateien in diesem Projekt geschrieben oder geändert werden, auch bei kleinen Änderungen, neuen Klassen, UI im Code, Autoloads, Touch/Handy-Anpassung oder Fehlern wie "Identifier not found" / "Nonexistent function in base Nil".
+description: Code-Regeln und Stolperfallen für GDScript in MeineBastelEcke (Godot 4.8). Immer laden, bevor .gd-Dateien in diesem Projekt geschrieben oder geändert werden, auch bei kleinen Änderungen, neuen Klassen, UI im Code, Autoloads, Touch/Handy-Anpassung oder Fehlern wie "Identifier not found" / "Nonexistent function in base Nil".
 ---
 
 # GDScript in MeineBastelEcke
 
-Projekt: Godot **4.7.2** (`/usr/bin/godot`), Projektwurzel `/home/mili/Projects/MeineBastelEcke`.
+Projekt: Godot **4.8** (`/usr/bin/godot`), Projektwurzel `/home/mili/Projects/MeineBastelEcke`.
 Mehrere Apps unter einem Hauptmenü (`Hauptmenü/`, `Sinus-Simulation2/`, `Gartenplaner/`), gemeinsamer Code in `utils/` und `UI/`.
 Der Nutzer spricht Deutsch und programmiert als Hobby: Bezeichner, Kommentare, UI-Texte und Log-Meldungen auf **Deutsch**.
 

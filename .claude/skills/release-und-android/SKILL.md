@@ -29,7 +29,9 @@ Im Code die Version **immer mit Override** lesen: `UpdateManager.einstellung("ap
 Im Editor offene `project.godot`: Wer sie von außen ändert, muss danach Projekt → Projekt neu laden, sonst
 überschreibt der Editor die Änderung beim nächsten Speichern der Projekteinstellungen.
 
-Godot-Version im Workflow: `env.GODOT_VERSION` (aktuell 4.7.2), Godot + Vorlagen werden gecacht.
+Godot-Version im Workflow: automatisch aus `project.godot` (`config/features`, z. B. "4.8") → neueste stabile
+Version dieser Reihe (4.8, 4.8.1 …), bestimmt im Job „Version prüfen“. Festhalten: `env.GODOT_VERSION: "4.8.1"`.
+Godot + Vorlagen werden je Version gecacht.
 
 ## Ein Release pro App (keine Ordner bei GitHub)
 

@@ -55,7 +55,10 @@ permissions:
   contents: write
 
 env:
-  GODOT_VERSION: "4.7.2"
+  # Leer = automatisch: die Reihe aus project.godot (config/features, z. B. "4.8") und davon die neueste
+  # stabile Godot-Version (4.8, 4.8.1, …). Nach einem Engine-Update im Editor ist hier nichts zu ändern.
+  # Nur zum Festhalten einer bestimmten Version eintragen, z. B. "4.8.1".
+  GODOT_VERSION: ""
   GODOT_STATUS: "stable"
   SPIEL_NAME: "MeineBastelEcke"
 
@@ -69,6 +72,7 @@ jobs:
       pakete: ${{ steps.plan.outputs.pakete }}
       installer: ${{ steps.plan.outputs.installer }}
       apps: ${{ steps.plan.outputs.apps }}
+      godot: ${{ steps.godot.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,11 +88,37 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: python3 .github/scripts/alle_exporte.py plan
 
+      - name: Godot-Version bestimmen (aus project.godot)
+        id: godot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$GODOT_VERSION" ]; then
+            version="$GODOT_VERSION"
+            echo "Fest eingestellt (GODOT_VERSION im Workflow): $version"
+          else
+            reihe="$(grep -m1 '^config/features=' project.godot | grep -oE '"[0-9]+\.[0-9]+"' | head -1 | tr -d '"')"
+            if [ -z "$reihe" ]; then
+              echo "::error::Keine Godot-Version in project.godot (config/features) gefunden – GODOT_VERSION im Workflow eintragen"
+              exit 1
+            fi
+            version="$(gh api "repos/godotengine/godot/releases?per_page=100" --jq '.[].tag_name' \
+              | grep -E "^${reihe//./\\.}(\.[0-9]+)*-${GODOT_STATUS}\$" | sed "s/-${GODOT_STATUS}\$//" | sort -V | tail -1)"
+            if [ -z "$version" ]; then
+              echo "::error::Godot ${reihe}-${GODOT_STATUS} gibt es (noch) nicht auf github.com/godotengine/godot/releases"
+              exit 1
+            fi
+            echo "project.godot nutzt Godot $reihe → baue mit Godot $version-$GODOT_STATUS"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   godot:
     name: 2 · Godot bereitstellen
     needs: version
     if: needs.version.outputs.bauen == 'true'
     runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: ${{ needs.version.outputs.godot }}
     steps:
       - name: Godot & Export-Vorlagen im Cache?
         id: cache
@@ -126,6 +156,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.version.outputs.exporte) }}
     env:
+      GODOT_VERSION: ${{ needs.version.outputs.godot }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
