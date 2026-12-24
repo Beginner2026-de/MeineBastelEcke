@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://pla0w14kyeln" path="res://Sinus-Simulation2/grapfedit/back_button.gd" id="2_8rmm2"]
 [ext_resource type="Script" uid="uid://bqertj7gcmryp" path="res://Sinus-Simulation2/grapfedit/welle_zusammen_fügen.gd" id="4_oh2rd"]
 [ext_resource type="Script" uid="uid://uklmnleqqrnp" path="res://Sinus-Simulation2/grapfedit/button.gd" id="5_757h7"]
+[ext_resource type="Script" uid="uid://dudb72303btja" path="res://Sinus-Simulation2/grapfedit/einstellungen-button.gd" id="5_lr262"]
 
 [node name="SinusSimulation2" type="Control" unique_id=303640558]
 auto_translate_mode = 2
@@ -105,6 +106,11 @@ text = "Speichern"
 layout_mode = 2
 text = "Laden"
 
+[node name="Einstellungen" type="Button" parent="GraphEdit/SaveLoadButton/HBoxContainer" unique_id=2080907460]
+layout_mode = 2
+text = "Einstellungen"
+script = ExtResource("5_lr262")
+
 [node name="MarginContainer2" type="MarginContainer" parent="GraphEdit" unique_id=582302726]
 layout_mode = 1
 anchors_preset = 7
@@ -134,3 +140,4 @@ virtual_keyboard_enabled = false
 [connection signal="pressed" from="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle-zusammen-fügen" to="GraphEdit/SideBar/MarginContainer/FoldableContainer/Node Button container/Welle-zusammen-fügen" method="_on_pressed"]
 [connection signal="pressed" from="GraphEdit/SaveLoadButton/HBoxContainer/Speichern" to="GraphEdit" method="_on_speichern_pressed"]
 [connection signal="pressed" from="GraphEdit/SaveLoadButton/HBoxContainer/Laden" to="GraphEdit" method="_on_laden_pressed"]
+[connection signal="pressed" from="GraphEdit/SaveLoadButton/HBoxContainer/Einstellungen" to="GraphEdit/SaveLoadButton/HBoxContainer/Einstellungen" method="_on_pressed"]
