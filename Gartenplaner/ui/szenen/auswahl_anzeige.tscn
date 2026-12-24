@@ -1,10 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://clbk6m1ute7gh"]
 
-[ext_resource type="Script" path="res://Gartenplaner/ui/auswahl_anzeige.gd" id="1_aa"]
+[ext_resource type="Script" uid="uid://dke8wn4babx38" path="res://Gartenplaner/ui/auswahl_anzeige.gd" id="1_aa"]
 
-[node name="AuswahlAnzeige" type="PanelContainer"]
+[node name="AuswahlAnzeige" type="PanelContainer" unique_id=627168419]
 custom_minimum_size = Vector2(260, 0)
-layout_mode = 3
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
@@ -19,34 +18,34 @@ grow_vertical = 0
 tooltip_text = "Was gerade ausgewählt ist bzw. welches Werkzeug aktiv ist"
 script = ExtResource("1_aa")
 
-[node name="Zeile" type="HBoxContainer" parent="."]
+[node name="Zeile" type="HBoxContainer" parent="." unique_id=644550287]
 layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
 
-[node name="Symbol" type="ColorRect" parent="Zeile"]
+[node name="Symbol" type="ColorRect" parent="Zeile" unique_id=272278387]
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
 size_flags_vertical = 4
 
-[node name="Texte" type="VBoxContainer" parent="Zeile"]
+[node name="Texte" type="VBoxContainer" parent="Zeile" unique_id=1864916461]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_constants/separation = 0
 
-[node name="Art" type="Label" parent="Zeile/Texte"]
+[node name="Art" type="Label" parent="Zeile/Texte" unique_id=121195321]
 layout_mode = 2
 text = "Ausgewählt"
 
-[node name="Name" type="Label" parent="Zeile/Texte"]
+[node name="Name" type="Label" parent="Zeile/Texte" unique_id=523433434]
+auto_translate_mode = 2
 layout_mode = 2
 text = "Name"
-text_overrun_behavior = 3
 clip_text = true
-auto_translate_mode = 2
+text_overrun_behavior = 3
 
-[node name="Abwaehlen" type="Button" parent="Zeile"]
+[node name="Abwaehlen" type="Button" parent="Zeile" unique_id=919421690]
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Werkzeug beenden und Auswahl aufheben (Esc)"

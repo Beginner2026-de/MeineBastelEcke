@@ -1,6 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://dr1habmgj3juj"]
 
-[ext_resource type="Script" path="res://UI/update_hinweis/update_hinweis.gd" id="1_hinweis"]
+[ext_resource type="Script" uid="uid://d2ot5mu6q2ehg" path="res://UI/update_hinweis/update_hinweis.gd" id="1_hinweis"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rahmen"]
 content_margin_left = 12.0
@@ -18,7 +18,7 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[node name="UpdateHinweis" type="MarginContainer"]
+[node name="UpdateHinweis" type="MarginContainer" unique_id=1691261620]
 offset_right = 900.0
 offset_bottom = 60.0
 theme_override_constants/margin_left = 10
@@ -27,46 +27,46 @@ theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 6
 script = ExtResource("1_hinweis")
 
-[node name="Rahmen" type="PanelContainer" parent="."]
+[node name="Rahmen" type="PanelContainer" parent="." unique_id=1842489446]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_rahmen")
 
-[node name="Zeile" type="HBoxContainer" parent="Rahmen"]
+[node name="Zeile" type="HBoxContainer" parent="Rahmen" unique_id=499474160]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Texte" type="VBoxContainer" parent="Rahmen/Zeile"]
+[node name="Texte" type="VBoxContainer" parent="Rahmen/Zeile" unique_id=1352345604]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 1
 
-[node name="Text" type="Label" parent="Rahmen/Zeile/Texte"]
+[node name="Text" type="Label" parent="Rahmen/Zeile/Texte" unique_id=2075441734]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Neue Version 1.2.3 ist verfügbar  (installiert: 1.2.2)"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="Anleitung" type="Label" parent="Rahmen/Zeile/Texte"]
+[node name="Anleitung" type="Label" parent="Rahmen/Zeile/Texte" unique_id=2063738356]
 unique_name_in_owner = true
 layout_mode = 2
 text = "So aktualisieren: …"
 autowrap_mode = 3
 
-[node name="Herunterladen" type="Button" parent="Rahmen/Zeile"]
+[node name="Herunterladen" type="Button" parent="Rahmen/Zeile" unique_id=1164308098]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 text = "Herunterladen"
 
-[node name="Spaeter" type="Button" parent="Rahmen/Zeile"]
+[node name="Spaeter" type="Button" parent="Rahmen/Zeile" unique_id=1838913614]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Beim nächsten Start wieder erinnern"
 text = "Später"
 
-[node name="Ueberspringen" type="Button" parent="Rahmen/Zeile"]
+[node name="Ueberspringen" type="Button" parent="Rahmen/Zeile" unique_id=381287864]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
