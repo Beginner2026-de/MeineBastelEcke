@@ -38,6 +38,7 @@ text = "Menü"
 horizontal_alignment = 1
 
 [node name="UpdateHinweis" parent="VBoxContainer" unique_id=611113396 instance=ExtResource("3_hinweis")]
+visible = false
 layout_mode = 2
 
 [node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer" unique_id=1705456635]
