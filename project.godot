@@ -11,20 +11,20 @@ config_version=5
 [application]
 
 config/name="MeineBastelEcke"
-config/version="0.0.15"
+config/version="0.0.16"
 run/main_scene="uid://cai3brn5qfu2v"
 config/features=PackedStringArray("4.8", "Forward Plus")
 run/max_fps=60
 config/icon="uid://dgr6srjx8708v"
 config/macos_native_icon="res://UI/icon_bastelecke.icns"
 config/windows_native_icon="res://UI/icon_bastelecke.ico"
-config/version_code=15
-config/version.gartenplaner="0.0.15"
-config/version_code.gartenplaner=15
+config/version_code=16
+config/version.gartenplaner="0.0.16"
+config/version_code.gartenplaner=16
 config/icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.svg"
 run/main_scene.gartenplaner="res://Gartenplaner/gartenplaner.tscn"
-config/version.sinus_wellen_simulation="0.0.17"
-config/version_code.sinus_wellen_simulation=17
+config/version.sinus_wellen_simulation="0.0.18"
+config/version_code.sinus_wellen_simulation=18
 run/main_scene.sinus_wellen_simulation="uid://bnhs5i3v1bf0w"
 config/macos_native_icon.gartenplaner="res://Gartenplaner/assets/icon/gartenplaner.icns"
 config/macos_native_icon.sinus_wellen_simulation="res://Sinus-Simulation2/assets/icon/sinus_wellen_simulation.icns"
