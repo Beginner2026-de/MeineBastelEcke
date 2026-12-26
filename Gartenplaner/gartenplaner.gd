@@ -53,6 +53,10 @@ var _toast_rest: float = 0.0
 ## Dateiname des geöffneten Speicherstands ("" = noch nie gespeichert, z. B. neuer Garten oder Beispiel).
 ## Ist einer offen, speichert "Speichern" ohne Nachfrage direkt dorthin.
 var _speicher_datei: String = ""
+## Nur am PC: Pfad der geöffneten .garten-Datei auf dem Rechner ("" = keine). Ist sie gesetzt, speichert
+## "Speichern" dorthin statt in einen Speicherstand der App. Höchstens eins von beiden ist gesetzt.
+var _externe_datei: String = ""
+const DATEI_DIALOG: PackedScene = preload("res://Gartenplaner/ui/szenen/garten_datei_dialog.tscn")
 ## Positionen vor dem letzten automatischen Sortieren: {"beet_id": String, "positionen": {instanz_id: Vector2}}
 var _sortier_backup: Dictionary = {}
 var _verlauf: GartenVerlauf = GartenVerlauf.new()
@@ -69,7 +73,9 @@ func _ready() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_datenbank = GartenDatenbankService.lade_datenbank()
-	_plan = _lade_ersten_speicherstand()
+	_plan = _lade_zuletzt_bearbeiteten()
+	if _plan == null:
+		_plan = _lade_ersten_speicherstand()
 	if _plan == null:
 		_plan = GartenObjektFactory.erstelle_beispiel_plan()
 	_verlauf.zuruecksetzen(_plan)
@@ -77,8 +83,32 @@ func _ready() -> void:
 	ThemeManager.theme_changed.connect(_on_theme_gewechselt)
 	DateiBus.speicherstand_laden_gedrückt.connect(_on_speicherstand_laden)
 	Loggie.info("Gartenplaner gestartet (", _datenbank.eintraege.size(), " Pflanzenarten)")
-	if _speicher_datei != "":
+	if _speicher_datei != "" or _externe_datei != "":
 		_zeige_toast("Gartenplan geladen: " + _plan.plan_name)
+
+
+## Start: den Garten öffnen, der zuletzt gespeichert oder geöffnet wurde (Speicherstand oder Datei).
+## null, wenn nichts gemerkt ist oder die Datei fehlt – dann gilt die alte Reihenfolge.
+func _lade_zuletzt_bearbeiteten() -> GartenPlan:
+	var zuletzt: Dictionary = GartenDatei.zuletzt()
+	var pfad: String = String(zuletzt.get("pfad", ""))
+	match String(zuletzt.get("art", "")):
+		GartenDatei.ART_DATEI:
+			if not GartenDatei.verfuegbar():
+				return null
+			var plan: GartenPlan = GartenDatei.lade(pfad)
+			if plan != null:
+				_externe_datei = pfad
+			return plan
+		GartenDatei.ART_INTERN:
+			var voll: String = SaveManager.pfad_von(SPEICHER_APP, pfad)
+			if not FileAccess.file_exists(voll):
+				return null
+			var plan: GartenPlan = SaveManager.laden(voll) as GartenPlan
+			if plan != null:
+				_speicher_datei = pfad
+			return plan
+	return null
 
 
 ## Start: gibt es eigene Gärten, wird direkt der erste der Speicherliste geöffnet (gleiche Reihenfolge
@@ -285,6 +315,8 @@ func _verbinde_signale() -> void:
 	_kopfleiste.laden_gedrueckt.connect(_oeffne_laden)
 	_kopfleiste.speichern_gedrueckt.connect(_oeffne_speichern)
 	_kopfleiste.speichern_unter_gedrueckt.connect(_oeffne_speichern_unter)
+	_kopfleiste.datei_speichern_gedrueckt.connect(_oeffne_datei_dialog.bind(true))
+	_kopfleiste.datei_oeffnen_gedrueckt.connect(_oeffne_datei_dialog.bind(false))
 	_kopfleiste.rueckgaengig_gedrueckt.connect(_rueckgaengig)
 	_kopfleiste.wiederholen_gedrueckt.connect(_wiederholen)
 
@@ -811,12 +843,16 @@ func _lege_neuen_garten_an(plan_name: String, breite_cm: float, laenge_cm: float
 	_setze_plan(plan)
 	# Neuer Garten: beim ersten Speichern nach dem Namen fragen
 	_speicher_datei = ""
+	_externe_datei = ""
 	Loggie.info("Neuer Garten angelegt: %s (%d × %d cm)" % [plan_name, int(breite_cm), int(laenge_cm)])
 	_zeige_toast("Neue Gartenfläche (%d × %d cm) angelegt" % [int(roundf(breite_cm)), int(roundf(laenge_cm))])
 
 
-## Ist ein Speicherstand offen, direkt dorthin speichern; sonst nach dem Namen fragen.
+## Ist ein Speicherstand (oder am PC eine Datei) offen, direkt dorthin speichern; sonst nach dem Namen fragen.
 func _oeffne_speichern() -> void:
+	if not _externe_datei.is_empty():
+		_schreibe_datei(_externe_datei)
+		return
 	if not _speicher_datei.is_empty():
 		_schreibe_plan(_speicher_datei)
 		return
@@ -840,6 +876,8 @@ func _schreibe_plan(datei_name: String) -> void:
 	var fehler: Error = SaveManager.speichern(_plan, SPEICHER_APP, datei_name)
 	if fehler == OK:
 		_speicher_datei = datei_name
+		_externe_datei = ""
+		GartenDatei.merke(GartenDatei.ART_INTERN, datei_name)
 	_kopfleiste.zeige_plan(_plan)
 	_aktualisiere_rechte_leiste()
 	_zeige_toast(SaveManager.meldung(fehler))
@@ -859,7 +897,61 @@ func _on_speicherstand_laden(pfad: String) -> void:
 		return
 	_setze_plan(plan)
 	_speicher_datei = SaveManager.name_aus_pfad(pfad)
+	_externe_datei = ""
+	GartenDatei.merke(GartenDatei.ART_INTERN, _speicher_datei)
 	_zeige_toast("Gartenplan geladen: " + plan.plan_name)
+
+
+## Nur am PC: Dateidialog zum Speichern (speichern = true) oder Öffnen einer .garten-Datei.
+func _oeffne_datei_dialog(speichern: bool) -> void:
+	if not GartenDatei.verfuegbar() or _dialog_offen():
+		return
+	var dialog: FileDialog = DATEI_DIALOG.instantiate() as FileDialog
+	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if speichern else FileDialog.FILE_MODE_OPEN_FILE
+	dialog.title = "Garten als Datei speichern" if speichern else "Gartendatei öffnen"
+	dialog.ok_button_text = "Speichern" if speichern else "Öffnen"
+	if not _externe_datei.is_empty():
+		dialog.current_dir = _externe_datei.get_base_dir()
+	else:
+		dialog.current_dir = GartenDatei.letzter_ordner()
+	if speichern:
+		var vorschlag: String = _externe_datei.get_file() if not _externe_datei.is_empty() else _plan.plan_name.validate_filename()
+		dialog.current_file = vorschlag if vorschlag.ends_with("." + GartenDatei.ENDUNG) else vorschlag + "." + GartenDatei.ENDUNG
+	add_child(dialog)
+	# Nach Auswahl oder Abbrechen wieder entfernen (auch beim Dialog des Betriebssystems)
+	dialog.file_selected.connect(func(pfad: String) -> void:
+		dialog.queue_free()
+		if speichern:
+			_schreibe_datei(pfad)
+		else:
+			_lade_datei(pfad))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+
+## Speichert den Plan in eine .garten-Datei; danach ist sie die geöffnete (Speichern schreibt dorthin).
+func _schreibe_datei(pfad: String) -> void:
+	var ziel: String = pfad if pfad.get_extension() == GartenDatei.ENDUNG else pfad + "." + GartenDatei.ENDUNG
+	var fehler: Error = GartenDatei.speichere(_plan, ziel)
+	if fehler == OK:
+		_externe_datei = ziel
+		_speicher_datei = ""
+		GartenDatei.merke(GartenDatei.ART_DATEI, ziel)
+		_zeige_toast("Gespeichert: " + ziel.get_file())
+	else:
+		_zeige_toast("Fehler beim Speichern (" + error_string(fehler) + ")")
+
+
+func _lade_datei(pfad: String) -> void:
+	var plan: GartenPlan = GartenDatei.lade(pfad)
+	if plan == null:
+		_zeige_toast("Fehler: Das ist keine lesbare Gartenplan-Datei")
+		return
+	_setze_plan(plan)
+	_externe_datei = pfad
+	_speicher_datei = ""
+	GartenDatei.merke(GartenDatei.ART_DATEI, pfad)
+	_zeige_toast("Gartenplan geladen: " + pfad.get_file())
 
 
 func _zeige_toast(text: String) -> void:
@@ -1056,6 +1148,7 @@ func _dialog_offen() -> bool:
 	if is_instance_valid(_einstellungen) and _einstellungen.is_inside_tree():
 		return true
 	for kind: Node in get_children():
-		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog or kind is StandortDialog:
+		if kind is PflanzenDbDialog or kind is AnbauUebersichtDialog or kind is GartenNeuDialog or kind is BeetBepflanzenDialog or kind is StandortDialog \
+				or kind is FileDialog:
 			return true
 	return false

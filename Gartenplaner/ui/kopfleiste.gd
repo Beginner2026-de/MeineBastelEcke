@@ -21,6 +21,9 @@ signal neu_gedrueckt()
 signal laden_gedrueckt()
 signal speichern_gedrueckt()
 signal speichern_unter_gedrueckt()
+## Nur am PC: Garten als Datei irgendwo auf dem Rechner speichern bzw. von dort öffnen
+signal datei_speichern_gedrueckt()
+signal datei_oeffnen_gedrueckt()
 signal rueckgaengig_gedrueckt()
 signal wiederholen_gedrueckt()
 
@@ -37,6 +40,8 @@ const ID_FANG: int = 100
 const ID_NEU: int = 0
 const ID_LADEN: int = 1
 const ID_SPEICHERN_UNTER: int = 2
+const ID_DATEI_SPEICHERN: int = 3
+const ID_DATEI_OEFFNEN: int = 4
 
 var _zeile: HBoxContainer
 var _titel_lbl: Label
@@ -202,6 +207,12 @@ func _mache_datei_menue(gross: bool) -> MenuButton:
 		# Die Kürzel stehen nur zur Anzeige im Menü – ausgeführt werden sie im Controller
 		# (der sie z. B. bei offenen Dialogen sperrt). Darum reagiert das Menü nur bei Fokus in der Leiste.
 		datei.shortcut_context = self
+	# Am PC: Gartenpläne auch als Datei irgendwo auf dem Rechner (z. B. zum Weitergeben oder Sichern)
+	if GartenDatei.verfuegbar():
+		popup.add_separator()
+		popup.add_item("Als Datei speichern…", ID_DATEI_SPEICHERN)
+		popup.add_item("Datei öffnen…", ID_DATEI_OEFFNEN)
+		datei.tooltip_text = "Neu, Laden, Speichern unter, als Datei speichern oder öffnen"
 	popup.id_pressed.connect(_on_datei_menue)
 	return datei
 
@@ -234,6 +245,10 @@ func _on_datei_menue(id: int) -> void:
 			laden_gedrueckt.emit()
 		ID_SPEICHERN_UNTER:
 			speichern_unter_gedrueckt.emit()
+		ID_DATEI_SPEICHERN:
+			datei_speichern_gedrueckt.emit()
+		ID_DATEI_OEFFNEN:
+			datei_oeffnen_gedrueckt.emit()
 
 
 # --- Ansicht-Zustand: eine Quelle, zwei Darstellungen (Knöpfe und Menü) ---

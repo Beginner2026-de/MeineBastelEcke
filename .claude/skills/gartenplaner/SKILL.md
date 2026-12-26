@@ -45,6 +45,17 @@ Deko-Objekte speichern eine Kopie von Größe/Farbe/Stil, damit alte Pläne glei
 Der Controller merkt sich `_speicher_datei`: ist ein Speicherstand offen, speichert „Speichern“ direkt dorthin,
 sonst (neuer Garten, Beispiel) fragt er nach dem Namen.
 
+### Als Datei auf dem PC, zuletzt bearbeiteter Garten (`data/garten_datei.gd`, `GartenDatei`)
+
+- Nur am PC (`GartenDatei.verfuegbar()`): Datei-Menü „Als Datei speichern…“ / „Datei öffnen…“, Dialog aus
+  `ui/szenen/garten_datei_dialog.tscn` (nativer Dialog des Systems, sonst Godots FileDialog).
+- Format `.garten` = lesbares JSON (`format`, `version`, `plan`), Vector2 als `[x, y]`, Farben `"#rrggbbaa"`.
+  **Nie .tres für fremde Dateien** – Ressourcen können Skripte ausführen. Beim Laden prüft `_objekt_aus` jedes Feld
+  (unbekannter Typ/keine Position = Objekt verworfen, falsche Werte = Standard); Format erweitern → `VERSION` erhöhen.
+- Ist eine Datei offen (`_externe_datei`), speichert „Speichern“/Strg+S dorthin; sonst in den Speicherstand.
+- Merker `user://garten_zuletzt.cfg` (art `intern`/`datei`, pfad, letzter Ordner): wird bei jedem Speichern/Öffnen
+  gesetzt; beim Start öffnet `_lade_zuletzt_bearbeiteten()` diesen Garten, fehlt er, den ersten Speicherstand.
+
 ## Pflanzen-Datenbank
 
 Eine Ressource `PflanzenDatenbank` in `user://garten_datenbank/pflanzen.tres` mit `eintraege`
