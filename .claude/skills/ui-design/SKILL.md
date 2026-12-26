@@ -112,9 +112,9 @@ Beispiele im Projekt (Handy/Tablet, `TouchAnpassung.aktiv`) – so wird verdicht
   `GartenWerkzeuge._baue_werkzeuge_kompakt`).
 - **Seitenleisten einklappbar** (`GartenSeitenleiste`, `ui/szenen/seitenleiste.tscn`): höchstens 1/3 der
   Fensterbreite, mindestens so breit wie der Inhalt; Griff an der Innenkante – antippen = zum Rand einklappen,
-  ziehen = Breite. Dazu oben auf der Zeichenfläche (PC und Handy) die Knöpfe „Werkzeuge“/„Pflanzen“ (links) und
-  „Details“ (rechts), `LeistenKnoepfe` in `ui/szenen/leisten_knoepfe.tscn`. Die rechte Leiste öffnet sich nie von
-  selbst (Nutzerwunsch), nur über Griff oder „Details“ (`gartenplaner.gd` `_zeige_details`). Lange Texte in Leisten umbrechen (`autowrap_mode`, `HFlowContainer`),
+  ziehen = Breite. Auf dem Griff steht senkrecht der Name (`titel`: „Werkzeuge“/„Pflanzen“, „Details“), auch
+  eingeklappt sichtbar – eigene Knöpfe dafür hat der Nutzer ausdrücklich nicht gewollt. Die rechte Leiste öffnet
+  sich nie von selbst (Nutzerwunsch), nur über ihren Griff (`gartenplaner.gd` `_zeige_details`). Lange Texte in Leisten umbrechen (`autowrap_mode`, `HFlowContainer`),
   sonst braucht die Leiste mehr als 1/3 und der Inhalt wird abgeschnitten.
 - PopupPanel-Höhe erst nach einem Frame setzen (umbrechende `HFlowContainer` kennen ihre Höhe sonst noch nicht);
   keine `schatten_box` im Popup (Schatten wird am Fensterrand abgeschnitten).

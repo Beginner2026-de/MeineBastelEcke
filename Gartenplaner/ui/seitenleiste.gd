@@ -17,10 +17,17 @@ signal umgeschaltet(offen: bool)
 @export var min_breite: float = 190.0
 ## Höchstens dieser Anteil der Fensterbreite (1/3).
 @export_range(0.1, 0.9, 0.01) var max_anteil: float = 1.0 / 3.0
+## Name der Leiste, senkrecht auf dem Griff (auch eingeklappt sichtbar), z. B. "Werkzeuge" oder "Details".
+@export var titel: String = "":
+	set(wert):
+		titel = wert
+		if is_node_ready():
+			_griff.tooltip_text = _griff_tooltip()
+			_griff.queue_redraw()
 ## Zustand beim allerersten Anzeigen (danach gilt, was der Nutzer eingestellt hat).
 @export var start_offen: bool = true
 ## Griffbreite am PC (logische Pixel); auf Handy/Tablet die Hälfte des Mindest-Tippziels.
-@export var griff_breite_pc: float = 14.0
+@export var griff_breite_pc: float = 20.0
 
 ## Eingestellte Breite und Zustand je Seite – bleiben erhalten, wenn die Oberfläche neu gebaut wird.
 static var _breiten: Dictionary = {}
@@ -48,6 +55,7 @@ func _ready() -> void:
 	_griff.gui_input.connect(_griff_eingabe)
 	_griff.draw.connect(_zeichne_griff)
 	_griff.mouse_exited.connect(_griff.queue_redraw)
+	_griff.tooltip_text = _griff_tooltip()
 	_rahmen.visible = offen
 	get_viewport().size_changed.connect(update_minimum_size)
 	faerbe()
@@ -167,6 +175,11 @@ func _loslassen() -> void:
 	update_minimum_size()
 
 
+func _griff_tooltip() -> String:
+	var aktion: String = "Antippen: ein- oder ausklappen · Ziehen: Breite ändern"
+	return aktion if titel.is_empty() else "%s – %s" % [titel, aktion]
+
+
 func _zieh_schwelle() -> float:
 	return 10.0 * TouchAnpassung.px_pro_dp() if TouchAnpassung.aktiv else 4.0
 
@@ -178,15 +191,24 @@ func _zeichne_griff() -> void:
 	var kante_x: float = r.size.x - 0.5 if seite == "links" else 0.5
 	_griff.draw_line(Vector2(kante_x, 0.0), Vector2(kante_x, r.size.y), GartenTheme.rand_farbe(), 1.0)
 	var farbe: Color = GartenTheme.akzent() if _gedrueckt else GartenTheme.text_sekundaer()
-	var mitte: Vector2 = r.get_center()
-	# Griffleiste (senkrechte Pille) …
-	var hoehe: float = minf(48.0, r.size.y * 0.25)
-	var dicke: float = maxf(4.0, r.size.x * 0.14)
-	_griff.draw_line(mitte + Vector2(0.0, 18.0), mitte + Vector2(0.0, 18.0 + hoehe), farbe, dicke, true)
-	# … und darüber ein Pfeil in die Richtung, in die ein Tipp die Leiste bewegt
+	var mitte_x: float = r.size.x * 0.5
+	# Oben ein Pfeil in die Richtung, in die ein Tipp die Leiste bewegt
 	var nach_links: bool = (seite == "links") == offen
 	var w: float = clampf(r.size.x * 0.22, 4.0, 8.0)
 	var spitze: float = -w if nach_links else w
-	var pfeil: PackedVector2Array = PackedVector2Array([
-		mitte + Vector2(-spitze * 0.5, -2.0 * w), mitte + Vector2(spitze * 0.5, -w), mitte + Vector2(-spitze * 0.5, 0.0)])
-	_griff.draw_polyline(pfeil, farbe, maxf(2.0, dicke * 0.6), true)
+	var oben: Vector2 = Vector2(mitte_x, 14.0 + w)
+	var dicke: float = maxf(2.0, r.size.x * 0.08)
+	_griff.draw_polyline(PackedVector2Array([oben + Vector2(-spitze * 0.5, -w), oben + Vector2(spitze * 0.5, 0.0),
+		oben + Vector2(-spitze * 0.5, w)]), farbe, dicke, true)
+	if titel.is_empty():
+		return
+	# Name senkrecht (von unten nach oben lesbar), mittig im Griff
+	var schrift: Font = _griff.get_theme_default_font()
+	var groesse: int = GartenTheme.schrift(12)
+	var breite: float = schrift.get_string_size(titel, HORIZONTAL_ALIGNMENT_LEFT, -1.0, groesse).x
+	var hoehe: float = schrift.get_height(groesse)
+	var mitte_y: float = maxf(r.size.y * 0.5, oben.y + w + 12.0 + breite * 0.5)
+	_griff.draw_set_transform(Vector2(mitte_x, mitte_y), -PI * 0.5)
+	_griff.draw_string(schrift, Vector2(-breite * 0.5, schrift.get_ascent(groesse) - hoehe * 0.5), titel,
+		HORIZONTAL_ALIGNMENT_LEFT, -1.0, groesse, farbe)
+	_griff.draw_set_transform(Vector2.ZERO)

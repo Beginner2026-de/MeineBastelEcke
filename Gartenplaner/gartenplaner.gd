@@ -40,12 +40,10 @@ var _links: VBoxContainer
 var _rechts: VBoxContainer
 ## Die gerade gezeigte rechte Ansicht – für das Live-Nachführen beim Ziehen.
 var _rechte_ansicht: Control = null
-## Seitenleisten (Griff an der Innenkante: antippen = einklappen, ziehen = Breite). Die rechte Leiste
-## öffnet sich nie von selbst, nur über ihren Griff oder den Knopf "Details".
+## Seitenleisten (Griff an der Innenkante mit Namen: antippen = einklappen, ziehen = Breite).
+## Die rechte Leiste öffnet sich nie von selbst, nur über ihren Griff.
 var _links_leiste: GartenSeitenleiste = null
 var _rechts_leiste: GartenSeitenleiste = null
-## Knöpfe oben auf der Zeichenfläche: linke Leiste ein/aus, "Details" (rechte Leiste) ein/aus
-var _leisten_knoepfe: LeistenKnoepfe = null
 var _status_lbl: Label
 var _cursor_lbl: Label
 var _toast: PanelContainer
@@ -147,8 +145,7 @@ func _baue_oberflaeche() -> void:
 	# Handy/Tablet: Details anfangs zu, damit die Zeichenfläche Platz hat
 	_rechts_leiste = _mache_seitenleiste(mitte, "rechts", 340.0 if TouchAnpassung.aktiv else 356.0, not TouchAnpassung.aktiv)
 	_rechts = _rechts_leiste.inhalt
-	_links_leiste.umgeschaltet.connect(_zeige_leisten_knoepfe.unbind(1))
-	_rechts_leiste.umgeschaltet.connect(_zeige_leisten_knoepfe.unbind(1))
+	_rechts_leiste.titel = "Details"
 
 	spalte.add_child(_mache_statuszeile())
 
@@ -190,9 +187,6 @@ func _mache_canvas_bereich() -> Control:
 	oben.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	oben.offset_top = 14.0
 	oben.offset_bottom = 54.0
-	# Seitlich Platz lassen: oben links und rechts liegen die Knöpfe für die Leisten
-	oben.offset_left = 190.0
-	oben.offset_right = -190.0
 	oben.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bereich.add_child(oben)
 
@@ -204,11 +198,6 @@ func _mache_canvas_bereich() -> Control:
 	_toast.add_child(_toast_lbl)
 	oben.add_child(_toast)
 
-	# Oben links/rechts: Leisten auf- und zuklappen (wie ihr Griff)
-	_leisten_knoepfe = LEISTEN_KNOEPFE.instantiate() as LeistenKnoepfe
-	_leisten_knoepfe.links_gedrueckt.connect(func() -> void: _links_leiste.offen = not _links_leiste.offen)
-	_leisten_knoepfe.rechts_gedrueckt.connect(func() -> void: _zeige_details(not _rechts_leiste.offen))
-	bereich.add_child(_leisten_knoepfe)
 	if TouchAnpassung.aktiv:
 		bereich.add_child(_mache_zoom_knoepfe())
 
@@ -242,15 +231,10 @@ func _zeige_details(an: bool) -> void:
 	_rechts_leiste.offen = an
 
 
-const LEISTEN_KNOEPFE: PackedScene = preload("res://Gartenplaner/ui/szenen/leisten_knoepfe.tscn")
-
-
-## Die Knöpfe oben zeigen, ob die Leisten offen sind (auch wenn per Griff umgeschaltet) und wie die linke heißt.
-func _zeige_leisten_knoepfe() -> void:
-	if _leisten_knoepfe == null or _links_leiste == null or _rechts_leiste == null:
-		return
-	var links_name: String = "Pflanzen" if _canvas.ist_beet_modus() else "Werkzeuge"
-	_leisten_knoepfe.zeige(_links_leiste.offen, links_name, _rechts_leiste.offen)
+## Name auf dem Griff der linken Leiste: zeigt, was gerade darin ist.
+func _setze_leisten_titel() -> void:
+	if _links_leiste != null:
+		_links_leiste.titel = "Pflanzen" if _canvas.ist_beet_modus() else "Werkzeuge"
 
 
 ## Update-Hinweis aus der gemeinsamen Szene, Knöpfe und Text im Stil des Gartenplaners.
@@ -321,7 +305,7 @@ func _verbinde_signale() -> void:
 # =====================================================================
 
 func _aktualisiere_leisten() -> void:
-	_zeige_leisten_knoepfe()
+	_setze_leisten_titel()
 	_aktualisiere_linke_leiste()
 	_aktualisiere_rechte_leiste()
 	_aktualisiere_statuszeile()
