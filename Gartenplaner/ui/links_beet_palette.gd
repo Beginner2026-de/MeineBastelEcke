@@ -51,6 +51,8 @@ func zeige(beet: Dictionary, datenbank: PflanzenDatenbank, canvas: GartenCanvas,
 	var auswahl: Button = GartenTheme.mache_button("Auswahl / Verschieben", "werkzeug_aktiv" if auswahl_aktiv else "neutral", 12)
 	auswahl.pressed.connect(werkzeug_gewaehlt.emit.bind(GartenObjektFactory.WERKZEUG_AUSWAHL, ""))
 	_treffer_lbl = GartenTheme.mache_label("", 11, true)
+	# Lange Zeile ("… wegen Standort ausgeblendet") umbrechen statt die Leiste breiter zu machen
+	_treffer_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if TouchAnpassung.aktiv:
 		# Trefferzahl und Verschieben-Knopf teilen sich eine Zeile
 		auswahl.text = "Verschieben"

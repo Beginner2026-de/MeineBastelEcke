@@ -58,9 +58,12 @@ func _kopf(eintrag: PflanzeEintrag) -> Container:
 	zeile.add_child(GartenTheme.mache_vorschaubild(58.0, eintrag.bild_pfad))
 	var texte: VBoxContainer = VBoxContainer.new()
 	texte.alignment = BoxContainer.ALIGNMENT_CENTER
+	texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texte.add_child(GartenTheme.mache_label(eintrag.pflanzen_name, 17))
-	var badges: HBoxContainer = HBoxContainer.new()
-	badges.add_theme_constant_override("separation", 4)
+	# Plaketten brechen in eine neue Zeile um, wenn die Leiste schmal ist
+	var badges: HFlowContainer = HFlowContainer.new()
+	badges.add_theme_constant_override("h_separation", 4)
+	badges.add_theme_constant_override("v_separation", 4)
 	badges.add_child(GartenTheme.mache_badge(eintrag.art_text(), PflanzenMerkmale.art_farbe(eintrag.art)))
 	badges.add_child(GartenTheme.mache_badge("Abstand: " + PflanzeEintrag.laenge_text(eintrag.pflanzabstand_cm()), eintrag.farbe))
 	# Warnung gleich oben, wenn die Pflanze in der Natur Probleme macht

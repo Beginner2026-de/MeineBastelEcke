@@ -110,8 +110,11 @@ Beispiele im Projekt (Handy/Tablet, `TouchAnpassung.aktiv`) – so wird verdicht
 - **Selten Gebrauchtes auf Tipp**: Legende der Beet-Leiste hinter „?“ (`BeetPalette._baue_kopf_kompakt`).
 - **Mehrere Aktionen in eine Zeile**, kurze Beschriftung + Tooltip mit dem langen Text (Werkzeug-Raster in
   `GartenWerkzeuge._baue_werkzeuge_kompakt`).
-- **Nebenbereich einblendbar**: rechte Leiste öffnet sich nur bei Auswahl, sonst über „Details“
-  (`gartenplaner.gd` `_zeige_details`).
+- **Seitenleisten einklappbar** (`GartenSeitenleiste`, `ui/szenen/seitenleiste.tscn`): höchstens 1/3 der
+  Fensterbreite, mindestens so breit wie der Inhalt; Griff an der Innenkante – antippen = zum Rand einklappen,
+  ziehen = Breite. Die rechte Leiste öffnet sich nie von selbst (Nutzerwunsch), nur über Griff oder „Details“
+  (`gartenplaner.gd` `_zeige_details`). Lange Texte in Leisten umbrechen (`autowrap_mode`, `HFlowContainer`),
+  sonst braucht die Leiste mehr als 1/3 und der Inhalt wird abgeschnitten.
 - PopupPanel-Höhe erst nach einem Frame setzen (umbrechende `HFlowContainer` kennen ihre Höhe sonst noch nicht);
   keine `schatten_box` im Popup (Schatten wird am Fensterrand abgeschnitten).
 

@@ -18,6 +18,7 @@ ui/objekt_zeichner.gd      zeichnet Plan-Objekte nach typ/stil; Deko über ui/de
 ui/links_werkzeuge.gd      Übersicht: Werkzeuge, Deko-Katalog nach Kategorie
 ui/links_beet_palette.gd   Beet/Rasen offen: Pflanzenliste mit PflanzenFilterLeiste, Sortieren
 ui/rechts_*.gd             Garten-Einstellungen | Objekt-Inspector | Pflanzen-Steckbrief
+ui/seitenleiste.gd         GartenSeitenleiste (Szene ui/szenen/seitenleiste.tscn): Rahmen links/rechts, ≤ 1/3 breit, Griff zum Einklappen/Ziehen
 ui/dialoge/                Pflanzen-DB (+ DekoKatalogAnsicht), Anbau-Übersicht, Neuer Garten
 ui/garten_theme.gd         GartenTheme: alle Farben und UI-Bausteine
 ui/szenen/*.tscn           neue UI-Teile als Szenen (Aufbau im Editor änderbar), Skript daneben in ui/

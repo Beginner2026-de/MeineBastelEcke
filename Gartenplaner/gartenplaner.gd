@@ -40,10 +40,11 @@ var _links: VBoxContainer
 var _rechts: VBoxContainer
 ## Die gerade gezeigte rechte Ansicht – für das Live-Nachführen beim Ziehen.
 var _rechte_ansicht: Control = null
-## Nur Handy/Tablet: Rahmen der rechten Leiste (ein-/ausblendbar), Knopf dafür und was zuletzt gezeigt wurde.
-var _rechts_rahmen: Control = null
+## Seitenleisten (Griff an der Innenkante: antippen = einklappen, ziehen = Breite). Die rechte Leiste
+## öffnet sich nie von selbst, nur über ihren Griff oder (Handy/Tablet) den Knopf "Details".
+var _links_leiste: GartenSeitenleiste = null
+var _rechts_leiste: GartenSeitenleiste = null
 var _details_knopf: Button = null
-var _rechts_schluessel: String = ""
 var _status_lbl: Label
 var _cursor_lbl: Label
 var _toast: PanelContainer
@@ -139,11 +140,14 @@ func _baue_oberflaeche() -> void:
 	mitte.add_theme_constant_override("separation", 0)
 	spalte.add_child(mitte)
 	# Auf Handy/Tablet etwas schmalere Seitenleisten, damit die Zeichenfläche Platz behält
-	_links = _mache_seitenleiste(mitte, 270.0 if TouchAnpassung.aktiv else 262.0)
+	_links_leiste = _mache_seitenleiste(mitte, "links", 270.0 if TouchAnpassung.aktiv else 262.0)
+	_links = _links_leiste.inhalt
 	mitte.add_child(_mache_canvas_bereich())
-	_rechts = _mache_seitenleiste(mitte, 300.0 if TouchAnpassung.aktiv else 356.0)
-	_rechts_rahmen = _rechts.get_parent().get_parent() as Control
-	_rechts_schluessel = ""
+	# Handy/Tablet: Details anfangs zu, damit die Zeichenfläche Platz hat
+	_rechts_leiste = _mache_seitenleiste(mitte, "rechts", 300.0 if TouchAnpassung.aktiv else 356.0, not TouchAnpassung.aktiv)
+	_rechts = _rechts_leiste.inhalt
+	_rechts_leiste.umgeschaltet.connect(_zeige_details_knopf)
+	_zeige_details_knopf(_rechts_leiste.offen)
 
 	spalte.add_child(_mache_statuszeile())
 
@@ -155,20 +159,17 @@ func _baue_oberflaeche() -> void:
 	_canvas.ansicht_einpassen.call_deferred(false)
 
 
-func _mache_seitenleiste(eltern: Control, breite: float) -> VBoxContainer:
-	var rahmen: PanelContainer = PanelContainer.new()
-	rahmen.custom_minimum_size = Vector2(breite, 0.0)
-	rahmen.add_theme_stylebox_override("panel", GartenTheme.box(GartenTheme.panel_farbe(), GartenTheme.rand_farbe(), 0, 1, 12, 12))
-	eltern.add_child(rahmen)
+const SEITENLEISTE: PackedScene = preload("res://Gartenplaner/ui/szenen/seitenleiste.tscn")
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rahmen.add_child(scroll)
 
-	var inhalt: VBoxContainer = VBoxContainer.new()
-	inhalt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(inhalt)
-	return inhalt
+## Seitenleiste aus szenen/seitenleiste.tscn: höchstens 1/3 der Fensterbreite, per Griff ein-/ausklappbar.
+func _mache_seitenleiste(eltern: Control, seite: String, breite: float, start_offen: bool = true) -> GartenSeitenleiste:
+	var leiste: GartenSeitenleiste = SEITENLEISTE.instantiate() as GartenSeitenleiste
+	leiste.seite = seite
+	leiste.breite_standard = breite
+	leiste.start_offen = start_offen
+	eltern.add_child(leiste)
+	return leiste
 
 
 func _mache_canvas_bereich() -> Control:
@@ -202,14 +203,14 @@ func _mache_canvas_bereich() -> Control:
 	_toast.add_child(_toast_lbl)
 	oben.add_child(_toast)
 
-	# Handy/Tablet: Die rechte Leiste lässt sich ausblenden, damit mehr Platz zum Zeichnen bleibt
+	# Handy/Tablet: "Details" klappt die rechte Leiste auf und zu (wie ihr Griff)
 	if TouchAnpassung.aktiv:
 		_details_knopf = GartenTheme.mache_button("Details", "neutral", 13)
 		_details_knopf.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		_details_knopf.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_details_knopf.offset_top = 10.0
 		_details_knopf.offset_right = -10.0
-		_details_knopf.pressed.connect(_schalte_details)
+		_details_knopf.pressed.connect(func() -> void: _zeige_details(not _rechts_leiste.offen))
 		bereich.add_child(_details_knopf)
 		bereich.add_child(_mache_zoom_knoepfe())
 
@@ -238,15 +239,15 @@ func _mache_zoom_knoepfe() -> VBoxContainer:
 	return spalte
 
 
-## Rechte Leiste ein- oder ausblenden (nur Handy/Tablet).
-func _schalte_details() -> void:
-	_zeige_details(not _rechts_rahmen.visible)
-
-
+## Rechte Leiste auf- oder einklappen (wie ein Tipp auf ihren Griff).
 func _zeige_details(an: bool) -> void:
+	_rechts_leiste.offen = an
+
+
+## Knopf "Details" zeigt, ob die rechte Leiste offen ist (auch wenn sie per Griff umgeschaltet wurde).
+func _zeige_details_knopf(an: bool) -> void:
 	if _details_knopf == null:
 		return
-	_rechts_rahmen.visible = an
 	_details_knopf.text = "Details ausblenden" if an else "Details"
 	GartenTheme.style_button(_details_knopf, "werkzeug_aktiv" if an else "neutral", 6, 12, 7, 13)
 
@@ -395,13 +396,7 @@ func _aktualisiere_rechte_leiste() -> void:
 	var auswahl: Dictionary = _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id)
 	var pflanze: Dictionary = GartenCanvas.finde_pflanze_im_beet(beet, _canvas.ausgewaehlte_pflanze_instanz_id)
 
-	# Handy/Tablet: Sobald sich die Auswahl ändert, die Leiste nur zeigen, wenn sie etwas Wichtiges zeigt
-	# (Pflanzen-Steckbrief oder ein gewähltes Objekt). Sonst bleibt sie zu, bis man "Details" antippt.
-	var schluessel: String = "%s|%s|%s" % [beet.get("id", ""), auswahl.get("id", ""), pflanze.get("instanz_id", "")]
-	if _details_knopf != null and schluessel != _rechts_schluessel:
-		_rechts_schluessel = schluessel
-		_zeige_details(not pflanze.is_empty() or (beet.is_empty() and not auswahl.is_empty()))
-
+	# Die Leiste bleibt offen oder zu, wie der Nutzer sie eingestellt hat – eine neue Auswahl ändert das nicht.
 	if not pflanze.is_empty():
 		_rechte_ansicht = _zeige_steckbrief(beet)
 	elif not beet.is_empty():

@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Gartenplaner/ui/seitenleiste.gd" id="1_sl"]
+
+[node name="Seitenleiste" type="Container"]
+clip_contents = true
+size_flags_vertical = 3
+script = ExtResource("1_sl")
+
+[node name="Rahmen" type="PanelContainer" parent="."]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Rahmen"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Inhalt" type="VBoxContainer" parent="Rahmen/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Griff" type="Control" parent="."]
+layout_mode = 2
+tooltip_text = "Antippen: Leiste ein- oder ausklappen · Ziehen: Breite ändern"
+mouse_default_cursor_shape = 10
