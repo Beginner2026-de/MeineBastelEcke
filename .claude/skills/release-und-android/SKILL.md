@@ -149,6 +149,11 @@ Erste Version in der Play Console von Hand hochladen; der Keystore ist dort der 
 Varianten und Builds ohne Updater bekommen kein Setup/AppImage/PKGBUILD. Neue Schalter in
 `SCHALTER_FEATURES` eintragen; neue Varianten brauchen keine Änderung.
 
+## Android-Berechtigungen
+
+`permissions/internet=true` in jeder Android-Vorlage – Godot setzt sie standardmäßig auf false. Ohne sie
+meldet die Update-Prüfung „Server nicht gefunden (Fehler 3)“ (`RESULT_CANT_RESOLVE`), obwohl das Handy online ist.
+
 ## Android-Signierung
 
 Secrets (Repository secrets, nicht Environment): `ANDROID_KEYSTORE_BASE64` (`base64 -w0 datei.keystore`),

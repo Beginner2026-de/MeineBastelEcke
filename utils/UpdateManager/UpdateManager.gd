@@ -252,7 +252,7 @@ static func _tag_version(tag: String, anfang: String) -> String:
 
 func _on_antwort(ergebnis: int, code: int, _kopfzeilen: PackedStringArray, inhalt: PackedByteArray) -> void:
 	if ergebnis != HTTPRequest.RESULT_SUCCESS:
-		_fertig(Status.FEHLER, "Keine Verbindung zum Server (Fehler %d)" % ergebnis)
+		_fertig(Status.FEHLER, _verbindungs_fehler(ergebnis))
 		return
 	if code == 404:
 		_fertig(Status.FEHLER, "Nichts gefunden (404) – stimmt die Quelle und gibt es schon ein Release?")
@@ -419,6 +419,22 @@ func _standard_filter() -> String:
 func _datei_filter() -> String:
 	var schluessel: String = "datei_" + _system_schluessel()
 	return String(einstellungen.get(schluessel, "")).strip_edges()
+
+
+## Verständlicher Text zu einem HTTPRequest-Fehler, mit der Nummer zum Nachschlagen.
+static func _verbindungs_fehler(ergebnis: int) -> String:
+	var grund: String = "Keine Verbindung zum Server"
+	match ergebnis:
+		HTTPRequest.RESULT_CANT_RESOLVE:
+			# Auf Android auch, wenn der App die Internet-Berechtigung fehlt (Export-Vorlage: permissions/internet)
+			grund = "Server nicht gefunden – ist das Internet an?"
+		HTTPRequest.RESULT_CANT_CONNECT, HTTPRequest.RESULT_CONNECTION_ERROR:
+			grund = "Keine Verbindung zum Server – ist das Internet an?"
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
+			grund = "Sichere Verbindung fehlgeschlagen – stimmen Datum und Uhrzeit?"
+		HTTPRequest.RESULT_TIMEOUT:
+			grund = "Der Server antwortet nicht – bitte später nochmal versuchen"
+	return "%s (Fehler %d)" % [grund, ergebnis]
 
 
 func _fertig(neuer_status: Status, text: String = "") -> void:
