@@ -843,7 +843,7 @@ func _lege_neuen_garten_an(plan_name: String, breite_cm: float, laenge_cm: float
 	_setze_plan(plan)
 	# Neuer Garten: beim ersten Speichern nach dem Namen fragen
 	_speicher_datei = ""
-	_externe_datei = ""
+	_schliesse_externe_datei()
 	Loggie.info("Neuer Garten angelegt: %s (%d × %d cm)" % [plan_name, int(breite_cm), int(laenge_cm)])
 	_zeige_toast("Neue Gartenfläche (%d × %d cm) angelegt" % [int(roundf(breite_cm)), int(roundf(laenge_cm))])
 
@@ -876,7 +876,7 @@ func _schreibe_plan(datei_name: String) -> void:
 	var fehler: Error = SaveManager.speichern(_plan, SPEICHER_APP, datei_name)
 	if fehler == OK:
 		_speicher_datei = datei_name
-		_externe_datei = ""
+		_schliesse_externe_datei()
 		GartenDatei.merke(GartenDatei.ART_INTERN, datei_name)
 	_kopfleiste.zeige_plan(_plan)
 	_aktualisiere_rechte_leiste()
@@ -897,12 +897,12 @@ func _on_speicherstand_laden(pfad: String) -> void:
 		return
 	_setze_plan(plan)
 	_speicher_datei = SaveManager.name_aus_pfad(pfad)
-	_externe_datei = ""
+	_schliesse_externe_datei()
 	GartenDatei.merke(GartenDatei.ART_INTERN, _speicher_datei)
 	_zeige_toast("Gartenplan geladen: " + plan.plan_name)
 
 
-## Nur am PC: Dateidialog zum Speichern (speichern = true) oder Öffnen einer .garten-Datei.
+## PC und Android: Dateidialog zum Speichern (speichern = true) oder Öffnen einer .garten-Datei.
 func _oeffne_datei_dialog(speichern: bool) -> void:
 	if not GartenDatei.verfuegbar() or _dialog_offen():
 		return
@@ -910,12 +910,16 @@ func _oeffne_datei_dialog(speichern: bool) -> void:
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE if speichern else FileDialog.FILE_MODE_OPEN_FILE
 	dialog.title = "Garten als Datei speichern" if speichern else "Gartendatei öffnen"
 	dialog.ok_button_text = "Speichern" if speichern else "Öffnen"
-	if not _externe_datei.is_empty():
+	if OS.has_feature("android"):
+		# Android kennt die Endung .garten nicht (kein Dateityp) – mit Filter wäre nichts auswählbar.
+		# Was keine Gartendatei ist, lehnt das Laden ab. Den Ordner merkt sich die Dateiauswahl selbst.
+		dialog.filters = PackedStringArray()
+	elif not _externe_datei.is_empty():
 		dialog.current_dir = _externe_datei.get_base_dir()
 	else:
 		dialog.current_dir = GartenDatei.letzter_ordner()
 	if speichern:
-		var vorschlag: String = _externe_datei.get_file() if not _externe_datei.is_empty() else _plan.plan_name.validate_filename()
+		var vorschlag: String = GartenDatei.anzeige_name(_externe_datei) if not _externe_datei.is_empty() else _plan.plan_name.validate_filename()
 		dialog.current_file = vorschlag if vorschlag.ends_with("." + GartenDatei.ENDUNG) else vorschlag + "." + GartenDatei.ENDUNG
 	add_child(dialog)
 	# Nach Auswahl oder Abbrechen wieder entfernen (auch beim Dialog des Betriebssystems)
@@ -931,13 +935,12 @@ func _oeffne_datei_dialog(speichern: bool) -> void:
 
 ## Speichert den Plan in eine .garten-Datei; danach ist sie die geöffnete (Speichern schreibt dorthin).
 func _schreibe_datei(pfad: String) -> void:
-	var ziel: String = pfad if pfad.get_extension() == GartenDatei.ENDUNG else pfad + "." + GartenDatei.ENDUNG
+	var ziel: String = GartenDatei.mit_endung(pfad)
 	var fehler: Error = GartenDatei.speichere(_plan, ziel)
 	if fehler == OK:
-		_externe_datei = ziel
-		_speicher_datei = ""
+		_wechsle_externe_datei(ziel)
 		GartenDatei.merke(GartenDatei.ART_DATEI, ziel)
-		_zeige_toast("Gespeichert: " + ziel.get_file())
+		_zeige_toast("Gespeichert: " + GartenDatei.anzeige_name(ziel))
 	else:
 		_zeige_toast("Fehler beim Speichern (" + error_string(fehler) + ")")
 
@@ -948,10 +951,24 @@ func _lade_datei(pfad: String) -> void:
 		_zeige_toast("Fehler: Das ist keine lesbare Gartenplan-Datei")
 		return
 	_setze_plan(plan)
+	_wechsle_externe_datei(pfad)
+	GartenDatei.merke(GartenDatei.ART_DATEI, pfad)
+	_zeige_toast("Gartenplan geladen: " + GartenDatei.anzeige_name(pfad))
+
+
+## Keine Datei mehr offen (neuer Garten oder Speicherstand der App): Android-Zugriff freigeben.
+func _schliesse_externe_datei() -> void:
+	GartenDatei.behalte_zugriff(_externe_datei, false)
+	_externe_datei = ""
+
+
+## Neue geöffnete Datei: auf Android den Zugriff dauerhaft behalten und den der alten Datei freigeben.
+func _wechsle_externe_datei(pfad: String) -> void:
+	if _externe_datei != pfad:
+		GartenDatei.behalte_zugriff(_externe_datei, false)
+		GartenDatei.behalte_zugriff(pfad, true)
 	_externe_datei = pfad
 	_speicher_datei = ""
-	GartenDatei.merke(GartenDatei.ART_DATEI, pfad)
-	_zeige_toast("Gartenplan geladen: " + pfad.get_file())
 
 
 func _zeige_toast(text: String) -> void:

@@ -47,8 +47,12 @@ sonst (neuer Garten, Beispiel) fragt er nach dem Namen.
 
 ### Als Datei auf dem PC, zuletzt bearbeiteter Garten (`data/garten_datei.gd`, `GartenDatei`)
 
-- Nur am PC (`GartenDatei.verfuegbar()`): Datei-Menü „Als Datei speichern…“ / „Datei öffnen…“, Dialog aus
+- PC und Android (`GartenDatei.verfuegbar()`): Datei-Menü „Als Datei speichern…“ / „Datei öffnen…“, Dialog aus
   `ui/szenen/garten_datei_dialog.tscn` (nativer Dialog des Systems, sonst Godots FileDialog).
+- Android (ab Godot 4.6, SAF): Die Dateiauswahl liefert `content://…`-Adressen statt Pfaden; FileAccess kann sie
+  direkt lesen/schreiben. Keine Endung anhängen (`mit_endung`), Namen über `anzeige_name` zeigen, Filter leer lassen
+  (Android kennt `.garten` nicht), Zugriff mit `behalte_zugriff()` (AndroidRuntime.updatePersistableUriPermission)
+  dauerhaft halten, sonst klappt das Öffnen beim nächsten Start nicht. Braucht Android 10 (API 29) oder neuer.
 - Format `.garten` = lesbares JSON (`format`, `version`, `plan`), Vector2 als `[x, y]`, Farben `"#rrggbbaa"`.
   **Nie .tres für fremde Dateien** – Ressourcen können Skripte ausführen. Beim Laden prüft `_objekt_aus` jedes Feld
   (unbekannter Typ/keine Position = Objekt verworfen, falsche Werte = Standard); Format erweitern → `VERSION` erhöhen.

@@ -188,7 +188,7 @@ static func merke(art: String, pfad: String) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.set_value("zuletzt", "art", art)
 	cfg.set_value("zuletzt", "pfad", pfad)
-	if art == ART_DATEI:
+	if art == ART_DATEI and not ist_uri(pfad):
 		cfg.set_value("zuletzt", "ordner", pfad.get_base_dir())
 	else:
 		var alt: ConfigFile = ConfigFile.new()
@@ -221,6 +221,37 @@ static func letzter_ordner() -> String:
 	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 
 
-## Gibt es Dateidialoge auf diesem Gerät? (PC ja; Handy/Tablet: Gärten bleiben in der App.)
+## Gibt es Dateidialoge auf diesem Gerät? PC ja, Android ja (Dateiauswahl des Systems, ab Godot 4.6 mit
+## content://-Adressen), iOS und Web nicht.
 static func verfuegbar() -> bool:
-	return not OS.has_feature("mobile") and not OS.has_feature("web")
+	if OS.has_feature("web"):
+		return false
+	return OS.has_feature("android") or not OS.has_feature("mobile")
+
+
+## Android liefert statt eines Pfads eine Adresse wie content://…/document/primary%3ADownload%2FGarten.garten
+static func ist_uri(pfad: String) -> bool:
+	return pfad.begins_with("content://")
+
+
+## Pfad mit Endung .garten. Android-Adressen bleiben, wie sie sind (dort legt die Dateiauswahl den Namen fest).
+static func mit_endung(pfad: String) -> String:
+	if ist_uri(pfad) or pfad.get_extension() == ENDUNG:
+		return pfad
+	return pfad + "." + ENDUNG
+
+
+## Dateiname zum Anzeigen, auch für Android-Adressen ("Garten.garten" statt "primary%3A…").
+static func anzeige_name(pfad: String) -> String:
+	if not ist_uri(pfad):
+		return pfad.get_file()
+	var name: String = pfad.uri_decode().get_file()
+	return name.get_slice(":", name.get_slice_count(":") - 1)
+
+
+## Android: Zugriff auf die gewählte Datei über einen Neustart hinaus behalten (an = false gibt ihn frei).
+## Ohne das dürfte die App die gemerkte Datei beim nächsten Start nicht mehr öffnen.
+static func behalte_zugriff(uri: String, an: bool = true) -> void:
+	if not ist_uri(uri) or not Engine.has_singleton("AndroidRuntime"):
+		return
+	Engine.get_singleton("AndroidRuntime").call("updatePersistableUriPermission", uri, an)
