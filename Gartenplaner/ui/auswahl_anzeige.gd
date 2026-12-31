@@ -6,7 +6,7 @@ extends PanelContainer
 ## Aussehen (Aufbau, Größen, Texte) steht in szenen/auswahl_anzeige.tscn; hier nur Farben und Inhalt.
 
 signal abwaehlen_gedrueckt()
-## Nur bei Beet, Rasen und Hütte: Form-Modus starten, Ecke löschen, zurück zum Rechteck
+## Nur bei Beet, Rasen, Hütte und Terrasse: Form-Modus starten, Ecke löschen, zurück zum Rechteck
 signal form_gedrueckt()
 signal ecke_loeschen_gedrueckt()
 signal rechteck_gedrueckt()

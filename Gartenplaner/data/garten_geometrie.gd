@@ -7,7 +7,7 @@ extends RefCounted
 ## Objekts – so sind auch die Pflanzenpositionen im Beet gespeichert. Dadurch drehen Pflanzen
 ## automatisch mit, wenn man ein Beet oder einen Rasen dreht.
 ##
-## Freie Form (Beet, Rasen, Hütte): "form" = Ecken lokal (mind. 3). "groesse" ist dann immer das Rechteck
+## Freie Form (Beet, Rasen, Hütte, Terrasse): "form" = Ecken lokal (mind. 3). "groesse" ist dann immer das Rechteck
 ## um alle Ecken, und die kleinste Ecke liegt bei (0, 0). Ohne "form" ist das Objekt ein Rechteck.
 
 const MIN_ECKEN: int = 3

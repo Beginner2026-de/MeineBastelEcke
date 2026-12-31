@@ -34,7 +34,7 @@ static func zeichne(ci: CanvasItem, obj: Dictionary, r: Rect2, farbe: Color, alp
 
 
 # =====================================================================
-#  Freie Formen (Vieleck statt Rechteck): Beet, Rasen, Hütte
+#  Freie Formen (Vieleck statt Rechteck): Beet, Rasen, Hütte, Terrasse
 #  Muster (Streifen, Furchen, Dachlatten) werden auf das Vieleck zugeschnitten.
 # =====================================================================
 
@@ -44,6 +44,8 @@ static func _zeichne_form(ci: CanvasItem, obj: Dictionary, form: PackedVector2Ar
 			_zeichne_gruenflaeche_form(ci, form, r, farbe, alpha)
 		GartenObjektFactory.TYP_HUETTE:
 			_zeichne_huette_form(ci, form, r, farbe, alpha)
+		GartenObjektFactory.TYP_TERRASSE:
+			_zeichne_terrasse_form(ci, form, r, farbe, alpha)
 		GartenObjektFactory.TYP_PFLANZBEET:
 			_zeichne_pflanzbeet_form(ci, obj, form, r, farbe, alpha)
 		_:
@@ -107,6 +109,31 @@ static func _zeichne_gruenflaeche_form(ci: CanvasItem, form: PackedVector2Array,
 			gy += 55.0
 		gx += 55.0
 	_umrandung(ci, form, farbe.darkened(0.22), 2.0)
+
+
+## Holzdielen wie bei der rechteckigen Terrasse, auf die Form zugeschnitten.
+static func _zeichne_terrasse_form(ci: CanvasItem, form: PackedVector2Array, r: Rect2, farbe: Color, alpha: float) -> void:
+	_fuelle(ci, _verschoben(form, Vector2(4.0, 4.0)), Color(0.0, 0.0, 0.0, 0.22 * alpha))
+	_fuelle(ci, form, farbe)
+	var fuge_col: Color = farbe.darkened(0.32)
+	fuge_col.a = 0.72 * alpha
+	var glanz_col: Color = farbe.lightened(0.12)
+	glanz_col.a = 0.28 * alpha
+	var y: float = r.position.y
+	var row: int = 0
+	while y < r.end.y:
+		var h: float = minf(14.0, r.end.y - y)
+		if row % 2 == 1:
+			_rechteck_in(ci, form, Rect2(r.position.x, y, r.size.x, h), glanz_col)
+		_linie_in(ci, form, Vector2(r.position.x, y), Vector2(r.end.x, y), fuge_col, 1.2)
+		# Stoßfugen versetzt
+		var sx: float = r.position.x + (95.0 if row % 2 == 0 else 45.0)
+		while sx < r.end.x - 10.0:
+			_linie_in(ci, form, Vector2(sx, y), Vector2(sx, y + h), fuge_col, 1.0)
+			sx += 135.0
+		y += 14.0
+		row += 1
+	_umrandung(ci, form, farbe.darkened(0.38), 2.2)
 
 
 static func _zeichne_huette_form(ci: CanvasItem, form: PackedVector2Array, r: Rect2, farbe: Color, alpha: float) -> void:

@@ -35,7 +35,7 @@ static func ist_gesperrt(obj: Dictionary) -> bool:
 
 ## Objekte, deren Form man frei ändern kann (Ecken ziehen, siehe GartenGeometrie "form").
 static func kann_form(typ: String) -> bool:
-	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE or typ == TYP_HUETTE
+	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE or typ == TYP_HUETTE or typ == TYP_TERRASSE
 
 
 ## Flächen, die man öffnen und bepflanzen kann (Beete und Rasen).
