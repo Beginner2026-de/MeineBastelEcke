@@ -8,9 +8,8 @@ signal objekt_gewaehlt(objekt_id: String)
 signal beet_oeffnen(beet_id: String)
 signal deko_katalog_gedrueckt()
 
-## Deko-Filter (Suche, Kategorie, Merkmale) bleibt beim Neuaufbau der Leiste erhalten.
-## Start mit der ersten Kategorie, damit die Liste in der Leiste kurz bleibt.
-static var _deko_filter: DekoFilter = _start_filter()
+## Deko-Filter (Suche, Kategorie, Merkmale) bleibt beim Neuaufbau der Leiste erhalten. Start: alle Kategorien.
+static var _deko_filter: DekoFilter = DekoFilter.new()
 
 ## Nur die Deko-Liste – wird beim Filtern neu gefüllt, ohne das Suchfeld neu zu bauen.
 var _deko_liste: VBoxContainer
@@ -91,12 +90,6 @@ func _werkzeug_knopf(werkzeug: String, text: String, canvas: GartenCanvas) -> Bu
 	var btn: Button = GartenTheme.mache_listen_button(symbol, text, "", canvas.werkzeug == werkzeug)
 	btn.pressed.connect(werkzeug_gewaehlt.emit.bind(werkzeug, ""))
 	return btn
-
-
-static func _start_filter() -> DekoFilter:
-	var f: DekoFilter = DekoFilter.new()
-	f.kategorie = 0
-	return f
 
 
 ## Deko-Katalog: suchen/filtern wie bei den Pflanzen, dann ein Objekt anklicken und auf der Fläche
