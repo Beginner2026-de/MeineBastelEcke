@@ -57,8 +57,7 @@ func zeige(obj: Dictionary, datenbank: PflanzenDatenbank, im_beet_modus: bool) -
 	_baue_sperre(typ)
 	if ist_beet:
 		_baue_beet_stil()
-	elif not bepflanzbar:
-		_baue_drehung()
+	_baue_drehung()
 	_baue_farbe(ist_beet)
 
 	if bepflanzbar:
@@ -159,7 +158,7 @@ func _baue_drehung() -> void:
 	_drehung = SpinBox.new()
 	_drehung.min_value = -180.0
 	_drehung.max_value = 180.0
-	_drehung.step = 5.0
+	_drehung.step = 1.0
 	_drehung.value = float(_obj.get("rotation_deg", 0.0))
 	_drehung.suffix = " °"
 	_drehung.custom_minimum_size = Vector2(120.0, 32.0)

@@ -4,7 +4,7 @@ extends Control
 ##
 ## Aufgaben:
 ##   - Kamera: Zoomen & Verschieben (1 Welt-Einheit = 1 cm)
-##   - Maus & Tastatur: Auswählen, Ziehen, Größe ändern, Zeichnen, Pflanzen setzen
+##   - Maus & Tastatur: Auswählen, Ziehen, Größe ändern, Drehen, Zeichnen, Pflanzen setzen
 ##   - Alles zeichnen (die Objekte selbst zeichnet ObjektZeichner)
 ##
 ## Der Canvas hält den Editor-Zustand (Werkzeug, Auswahl, offenes Beet).
@@ -13,7 +13,7 @@ extends Control
 
 ## Werkzeug, Auswahl oder Beet-Modus haben sich geändert.
 signal zustand_geaendert()
-## Ein Objekt oder eine Pflanze wurde verschoben/skaliert. fertig = Maus losgelassen.
+## Ein Objekt oder eine Pflanze wurde verschoben/skaliert/gedreht. fertig = Maus losgelassen.
 signal geometrie_geaendert(fertig: bool)
 ## Der Nutzer hat ein neues Objekt aufgezogen (wird vom Controller in den Plan übernommen).
 signal objekt_erstellt(objekt: Dictionary)
@@ -30,7 +30,7 @@ signal per_taste_verschoben()
 signal bepflanzung_angefordert(beet_id: String)
 
 ## GESTE = zwei Finger auf dem Touchscreen (zoomen und verschieben)
-enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
+enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_DREHEN, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
 
 const MIN_ZOOM: float = 0.25
 const MAX_ZOOM: float = 8.0
@@ -42,6 +42,13 @@ const GRIFF_RADIUS_TOUCH_PX: float = 24.0
 const ZIEH_SCHWELLE_TOUCH_PX: float = 14.0
 ## So lange muss ein Finger ruhig auf einem Beet liegen, bis sich "Bepflanzung planen" öffnet
 const LANG_DRUCK_SEK: float = 0.5
+## Dreh-Griff: Punkt über der oberen Kante des ausgewählten Objekts (Abstand in Pixeln)
+const GRIFF_DREHEN: String = "drehen"
+const DREH_ABSTAND_PX: float = 30.0
+const DREH_ABSTAND_TOUCH_PX: float = 52.0
+## Beim Drehen rastet der Winkel in der Nähe von 15°-Schritten ein (Umschalt = frei drehen)
+const DREH_RASTER_GRAD: float = 15.0
+const DREH_MAGNET_GRAD: float = 4.0
 
 # Daten (vom Controller gesetzt)
 var plan: GartenPlan = null
@@ -85,6 +92,9 @@ var _zieh_start_bildschirm: Vector2 = Vector2.ZERO
 var _zieh_start_welt: Vector2 = Vector2.ZERO
 var _zieh_start_pos: Vector2 = Vector2.ZERO
 var _zieh_start_groesse: Vector2 = Vector2.ZERO
+var _zieh_start_drehung: float = 0.0
+## Umschalt beim Drehen: ohne Einrasten
+var _drehen_frei: bool = false
 var _zieh_start_kamera: Vector2 = Vector2.ZERO
 var _zieh_griff: String = ""
 var _hat_bewegt: bool = false
@@ -108,6 +118,8 @@ var _touch_modus: bool = false
 var _geste_start_abstand: float = 1.0
 var _geste_start_zoom: float = 1.0
 var _geste_start_welt: Vector2 = Vector2.ZERO
+## Pixel-Rahmen für Maßketten (gedrehte Beete); sonst Einheitsmatrix
+var _masskette_basis: Transform2D = Transform2D.IDENTITY
 
 
 func _ready() -> void:
@@ -180,7 +192,7 @@ func zoome_auf_beet(beet_id: String, animiert: bool = true) -> void:
 	ausgewaehlte_pflanze_instanz_id = ""
 	werkzeug = GartenObjektFactory.WERKZEUG_AUSWAHL
 	aktive_deko_id = ""
-	_zoome_auf_rechteck(_objekt_rect(beet), 110.0, MIN_ZOOM, 5.2, animiert)
+	_zoome_auf_rechteck(GartenGeometrie.umschliessendes_rect(beet), 110.0, MIN_ZOOM, 5.2, animiert)
 	_melde_zustand()
 
 
@@ -289,8 +301,17 @@ func _objekt_rect(obj: Dictionary) -> Rect2:
 	return Rect2(obj.get("pos", Vector2.ZERO) as Vector2, obj.get("groesse", Vector2(50.0, 50.0)) as Vector2)
 
 
-func _beet_boden_rect(beet: Dictionary) -> Rect2:
-	return _objekt_rect(beet).grow(-GartenObjektFactory.beet_rahmen_cm(beet))
+## Erdfläche des Beets in lokalen Koordinaten (ohne Rahmen).
+func _beet_boden_lokal(beet: Dictionary) -> Rect2:
+	return Rect2(Vector2.ZERO, GartenGeometrie.groesse(beet)).grow(-GartenObjektFactory.beet_rahmen_cm(beet))
+
+
+func _auf_beet_boden(beet: Dictionary, welt: Vector2) -> bool:
+	return _beet_boden_lokal(beet).has_point(GartenGeometrie.zu_lokal(beet, welt))
+
+
+func _pflanze_welt(beet: Dictionary, pflanze: Dictionary) -> Vector2:
+	return GartenGeometrie.zu_welt(beet, pflanze.get("pos", Vector2.ZERO) as Vector2)
 
 
 ## Klemmt eine Pflanzenposition (lokal im Beet) auf die Erdfläche.
@@ -325,9 +346,7 @@ func _treffer_objekt(p_welt: Vector2) -> String:
 	# Oberstes Objekt (zuletzt gezeichnet) zuerst
 	for i: int in range(plan.objekte.size() - 1, -1, -1):
 		var obj: Dictionary = plan.objekte[i]
-		var r: Rect2 = _objekt_rect(obj)
-		var lokal: Vector2 = (p_welt - r.get_center()).rotated(-_rotation_rad(obj))
-		if absf(lokal.x) <= r.size.x * 0.5 and absf(lokal.y) <= r.size.y * 0.5:
+		if GartenGeometrie.enthaelt(obj, p_welt):
 			return String(obj.get("id", ""))
 	return ""
 
@@ -347,34 +366,42 @@ func _griff_punkte_welt(obj: Dictionary) -> Dictionary:
 	return welt
 
 
+## Dreh-Griff: über der Mitte der oberen Kante, mit festem Abstand in Pixeln (dreht mit dem Objekt).
+func _dreh_griff_bildschirm(obj: Dictionary) -> Vector2:
+	var oben: Vector2 = welt_zu_bildschirm(GartenGeometrie.zu_welt(obj, Vector2(GartenGeometrie.groesse(obj).x * 0.5, 0.0)))
+	var abstand: float = DREH_ABSTAND_TOUCH_PX if _touch_modus or TouchAnpassung.aktiv else DREH_ABSTAND_PX
+	return oben + Vector2(0.0, -abstand).rotated(_rotation_rad(obj))
+
+
+## Getroffener Griff: GRIFF_DREHEN, eine Ecke/Kante ("tl", "t", …) oder "".
 func _treffer_griff(obj: Dictionary, pos_bildschirm: Vector2) -> String:
 	if GartenObjektFactory.ist_gesperrt(obj):
 		return ""
+	var radius: float = GRIFF_RADIUS_TOUCH_PX if _touch_modus else GRIFF_RADIUS_PX
+	if pos_bildschirm.distance_to(_dreh_griff_bildschirm(obj)) <= radius:
+		return GRIFF_DREHEN
 	var griffe: Dictionary = _griff_punkte_welt(obj)
 	for key: String in griffe.keys():
-		if pos_bildschirm.distance_to(welt_zu_bildschirm(griffe[key] as Vector2)) <= (GRIFF_RADIUS_TOUCH_PX if _touch_modus else GRIFF_RADIUS_PX):
+		if pos_bildschirm.distance_to(welt_zu_bildschirm(griffe[key] as Vector2)) <= radius:
 			return key
 	return ""
 
 
 func _treffer_pflanze(beet: Dictionary, p_welt: Vector2) -> String:
-	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 	var liste: Array = beet.get("pflanzen", [])
 	var mindest_px: float = maxf(24.0, clampf(14.0 * _cam_zoom, 10.0, 34.0) + 6.0)
 	for i: int in range(liste.size() - 1, -1, -1):
 		var p: Dictionary = liste[i] as Dictionary
-		var p_welt_pos: Vector2 = beet_pos + (p.get("pos", Vector2.ZERO) as Vector2)
+		var p_welt_pos: Vector2 = _pflanze_welt(beet, p)
 		var treffer_px: float = maxf(mindest_px, _symbol_radius_cm(_pflanze_eintrag(p)) * _cam_zoom)
 		if (p_welt_pos - p_welt).length() * _cam_zoom <= treffer_px:
 			return String(p.get("instanz_id", ""))
 	return ""
 
 
-## Bepflanzbare Flächen werden nie gedreht, sonst passen die Pflanzenpositionen nicht mehr.
+## Alle Objekte lassen sich drehen; Pflanzen in Beeten/Rasen drehen mit (lokale Koordinaten).
 func _rotation_rad(obj: Dictionary) -> float:
-	if GartenObjektFactory.ist_bepflanzbar(String(obj.get("typ", ""))):
-		return 0.0
-	return deg_to_rad(float(obj.get("rotation_deg", 0.0)))
+	return GartenGeometrie.rotation_rad(obj)
 
 
 # =====================================================================
@@ -454,11 +481,12 @@ func _starte_geste() -> void:
 
 func _brich_ziehen_ab() -> void:
 	match _ziehen:
-		Ziehen.OBJEKT_BEWEGEN, Ziehen.OBJEKT_GROESSE:
+		Ziehen.OBJEKT_BEWEGEN, Ziehen.OBJEKT_GROESSE, Ziehen.OBJEKT_DREHEN:
 			var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
 			if not obj.is_empty():
 				obj["pos"] = _zieh_start_pos
 				obj["groesse"] = _zieh_start_groesse
+				obj["rotation_deg"] = _zieh_start_drehung
 				geometrie_geaendert.emit(false)
 		Ziehen.PFLANZE_BEWEGEN:
 			var pflanze: Dictionary = finde_pflanze_im_beet(finde_objekt(aktives_beet_id), _zieh_pflanze_id)
@@ -515,7 +543,9 @@ func _verschiebe_per_taste(richtung: Vector2, fein: bool) -> bool:
 		var pflanze: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
 		if pflanze.is_empty():
 			return false
-		pflanze["pos"] = _klemme_ins_beet(beet, (pflanze.get("pos", Vector2.ZERO) as Vector2) + richtung * schritt)
+		# Pfeil nach oben = auf dem Bildschirm nach oben, auch im gedrehten Beet
+		var lokal_richtung: Vector2 = GartenGeometrie.richtung_zu_lokal(beet, richtung)
+		pflanze["pos"] = _klemme_ins_beet(beet, (pflanze.get("pos", Vector2.ZERO) as Vector2) + lokal_richtung * schritt)
 	else:
 		var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
 		if obj.is_empty() or GartenObjektFactory.ist_gesperrt(obj):
@@ -604,7 +634,7 @@ func _pruefe_lang_druck(nummer: int) -> void:
 func beet_unter(pos_welt: Vector2) -> String:
 	if ist_beet_modus():
 		var beet: Dictionary = finde_objekt(aktives_beet_id)
-		if _objekt_rect(beet).has_point(pos_welt) and _treffer_pflanze(beet, pos_welt).is_empty():
+		if GartenGeometrie.enthaelt(beet, pos_welt) and _treffer_pflanze(beet, pos_welt).is_empty():
 			return aktives_beet_id
 		return ""
 	var treffer_id: String = _treffer_objekt(pos_welt)
@@ -646,6 +676,7 @@ func _starte_ansicht_ziehen(pos_bildschirm: Vector2) -> void:
 
 
 func _linksklick(pos_bildschirm: Vector2, shift: bool) -> void:
+	_drehen_frei = shift
 	_zieh_start_bildschirm = pos_bildschirm
 	_zieh_start_welt = bildschirm_zu_welt(pos_bildschirm)
 	_hat_bewegt = false
@@ -667,9 +698,9 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 	#    mit Ziehen die Ansicht verschieben
 	if werkzeug == GartenObjektFactory.WERKZEUG_PFLANZEN and not aktive_pflanze_id.is_empty():
 		_starte_tipp_oder_verschieben("")
-		if _beet_boden_rect(beet).has_point(pos_welt):
+		if _auf_beet_boden(beet, pos_welt):
 			_tipp_aktion = "pflanzen"
-			_tipp_lokal = _klemme_ins_beet(beet, _fang_vec(pos_welt - _objekt_rect(beet).position))
+			_tipp_lokal = _klemme_ins_beet(beet, _fang_vec(GartenGeometrie.zu_lokal(beet, pos_welt)))
 		return
 
 	# 2. Auf eine Pflanze geklickt: Ziehen vorbereiten. Maus: sofort auswählen; Finger: erst beim
@@ -686,7 +717,7 @@ func _linksklick_im_beet(pos_welt: Vector2, shift: bool) -> void:
 		return
 
 	# 3. Leere Stelle im Beet: Tipp hebt die Pflanzenauswahl auf, Ziehen verschiebt die Ansicht
-	if _objekt_rect(beet).has_point(pos_welt):
+	if GartenGeometrie.enthaelt(beet, pos_welt):
 		_starte_tipp_oder_verschieben("abwaehlen")
 		return
 
@@ -709,10 +740,14 @@ func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> vo
 		queue_redraw()
 		return
 
-	# 2. Griff des ausgewählten Objekts: Größe ändern
+	# 2. Griff des ausgewählten Objekts: drehen oder Größe ändern
 	var auswahl: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
 	if not auswahl.is_empty():
 		_zieh_griff = _treffer_griff(auswahl, pos_bildschirm)
+		if _zieh_griff == GRIFF_DREHEN:
+			_ziehen = Ziehen.OBJEKT_DREHEN
+			_merke_startgeometrie(auswahl)
+			return
 		if not _zieh_griff.is_empty():
 			_ziehen = Ziehen.OBJEKT_GROESSE
 			_merke_startgeometrie(auswahl)
@@ -741,6 +776,7 @@ func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> vo
 func _merke_startgeometrie(obj: Dictionary) -> void:
 	_zieh_start_pos = obj.get("pos", Vector2.ZERO) as Vector2
 	_zieh_start_groesse = obj.get("groesse", Vector2(50.0, 50.0)) as Vector2
+	_zieh_start_drehung = float(obj.get("rotation_deg", 0.0))
 
 
 func _mausbewegung(pos_bildschirm: Vector2) -> void:
@@ -758,6 +794,8 @@ func _mausbewegung(pos_bildschirm: Vector2) -> void:
 			_ziehe_objekt()
 		Ziehen.OBJEKT_GROESSE:
 			_ziehe_griff()
+		Ziehen.OBJEKT_DREHEN:
+			_ziehe_drehung()
 		Ziehen.OBJEKT_ZEICHNEN:
 			var a: Vector2 = _fang_vec(_zieh_start_welt)
 			var b: Vector2 = _fang_vec(_maus_welt)
@@ -801,8 +839,31 @@ func _ziehe_griff() -> void:
 	elif _zieh_griff.contains("b"):
 		gr_neu.y = maxf(_fang(_zieh_start_groesse.y + weg.y), MIN_OBJEKT_CM)
 
-	obj["pos"] = pos_neu
+	# Gedrehte Objekte: die gegenüberliegende Kante bleibt in der Welt stehen. Dazu die neue Mitte
+	# aus dem ungedrehten Rahmen zurück in die Welt drehen.
+	var mitte_lokal: Vector2 = (pos_neu - _zieh_start_pos) + gr_neu * 0.5 - _zieh_start_groesse * 0.5
+	var mitte_welt: Vector2 = _zieh_start_pos + _zieh_start_groesse * 0.5 + mitte_lokal.rotated(_rotation_rad(obj))
+	obj["pos"] = mitte_welt - gr_neu * 0.5
 	obj["groesse"] = gr_neu
+	geometrie_geaendert.emit(false)
+
+
+## Dreh-Griff ziehen: Winkel von der Objektmitte zur Maus, rastet nahe 15°-Schritten ein.
+func _ziehe_drehung() -> void:
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	if obj.is_empty():
+		return
+	_hat_bewegt = true
+	var richtung: Vector2 = _maus_welt - GartenGeometrie.mitte(obj)
+	if richtung.length() < 0.5:
+		return
+	# Der Griff sitzt oben (−90°), deshalb +90°
+	var grad: float = roundf(rad_to_deg(richtung.angle()) + 90.0)
+	if not _drehen_frei:
+		var raster: float = roundf(grad / DREH_RASTER_GRAD) * DREH_RASTER_GRAD
+		if absf(grad - raster) <= DREH_MAGNET_GRAD:
+			grad = raster
+	obj["rotation_deg"] = GartenGeometrie.normiere_grad(grad)
 	geometrie_geaendert.emit(false)
 
 
@@ -811,7 +872,8 @@ func _ziehe_pflanze() -> void:
 	var pflanze: Dictionary = finde_pflanze_im_beet(beet, _zieh_pflanze_id)
 	if pflanze.is_empty() or not _hat_bewegt:
 		return
-	pflanze["pos"] = _klemme_ins_beet(beet, _fang_vec(_zieh_start_pos + _maus_welt - _zieh_start_welt))
+	var weg: Vector2 = GartenGeometrie.richtung_zu_lokal(beet, _maus_welt - _zieh_start_welt)
+	pflanze["pos"] = _klemme_ins_beet(beet, _fang_vec(_zieh_start_pos + weg))
 	geometrie_geaendert.emit(false)
 
 
@@ -832,7 +894,7 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 			elif not shift and String(finde_objekt(ausgewaehltes_objekt_id).get("typ", "")) == GartenObjektFactory.TYP_PFLANZBEET:
 				# Kurzer Klick auf ein Beet öffnet es
 				zoome_auf_beet(ausgewaehltes_objekt_id, true)
-		Ziehen.OBJEKT_GROESSE:
+		Ziehen.OBJEKT_GROESSE, Ziehen.OBJEKT_DREHEN:
 			if _hat_bewegt:
 				geometrie_geaendert.emit(true)
 		Ziehen.PFLANZE_BEWEGEN:
@@ -917,6 +979,8 @@ func _passender_cursor() -> CursorShape:
 	if werkzeug != GartenObjektFactory.WERKZEUG_AUSWAHL:
 		return Control.CURSOR_CROSS
 	match _hover_griff:
+		GRIFF_DREHEN:
+			return Control.CURSOR_DRAG
 		"tl", "br":
 			return Control.CURSOR_FDIAGSIZE
 		"tr", "bl":
@@ -978,6 +1042,14 @@ func _draw() -> void:
 
 func _setze_welt_transform() -> void:
 	draw_set_transform(size * 0.5 - _cam_center * _cam_zoom, 0.0, Vector2(_cam_zoom, _cam_zoom))
+
+
+## Zeichnen in lokalen Koordinaten eines Objekts (0,0 = linke obere Ecke, gedreht wie das Objekt).
+func _setze_objekt_transform(obj: Dictionary) -> void:
+	var xf: Transform2D = Transform2D(_rotation_rad(obj), GartenGeometrie.mitte(obj))
+	xf = xf * Transform2D(0.0, -GartenGeometrie.groesse(obj) * 0.5)
+	var welt: Transform2D = Transform2D(0.0, Vector2(_cam_zoom, _cam_zoom), 0.0, size * 0.5 - _cam_center * _cam_zoom)
+	draw_set_transform_matrix(welt * xf)
 
 
 ## Linienbreite in Welt-Einheiten, die unabhängig vom Zoom etwa so viele Pixel breit ist.
@@ -1088,12 +1160,13 @@ func _zeichne_hindernisse(flaeche: Dictionary) -> void:
 		var obj: Dictionary = plan.objekte[i]
 		if String(obj.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE:
 			continue
-		if _objekt_rect(obj).intersects(_objekt_rect(flaeche)):
+		if GartenGeometrie.umschliessendes_rect(obj).intersects(GartenGeometrie.umschliessendes_rect(flaeche)):
 			_zeichne_objekt(obj, 0.75, false)
-	var pos: Vector2 = flaeche.get("pos", Vector2.ZERO) as Vector2
+	# Die Hindernis-Rechtecke liegen in den lokalen Koordinaten der Fläche
 	for h: Rect2 in _hindernisse:
-		var welt: Rect2 = Rect2(h.position + pos, h.size)
-		var ecken: Array[Vector2] = [welt.position, Vector2(welt.end.x, welt.position.y), welt.end, Vector2(welt.position.x, welt.end.y)]
+		var ecken: Array[Vector2] = []
+		for lokal: Vector2 in [h.position, Vector2(h.end.x, h.position.y), h.end, Vector2(h.position.x, h.end.y)]:
+			ecken.append(GartenGeometrie.zu_welt(flaeche, lokal))
 		for k: int in range(4):
 			draw_dashed_line(ecken[k], ecken[(k + 1) % 4], Color(1.0, 1.0, 1.0, 0.55), _px(1.4), _px(6.0))
 
@@ -1104,26 +1177,26 @@ func _zeichne_beet_fokus(beet: Dictionary) -> void:
 	draw_rect(ueberall, Color(0.92, 0.95, 0.93, 0.48) if GartenTheme.ist_hell() else Color(0.03, 0.06, 0.04, 0.46), true)
 	_zeichne_objekt(beet, 1.0, false)
 
-	# Feines 10-cm-Raster auf der Erde, alle 50 cm etwas kräftiger
-	var boden: Rect2 = _beet_boden_rect(beet)
-	var r: Rect2 = _objekt_rect(beet)
-	var x: float = r.position.x + 10.0
+	# Feines 10-cm-Raster auf der Erde, alle 50 cm etwas kräftiger – in der Ausrichtung des Beets
+	_setze_objekt_transform(beet)
+	var boden: Rect2 = _beet_boden_lokal(beet)
+	var x: float = 10.0
 	while x < boden.end.x:
 		if x > boden.position.x:
-			var major: bool = int(roundf(x - r.position.x)) % 50 == 0
+			var major: bool = int(roundf(x)) % 50 == 0
 			draw_line(Vector2(x, boden.position.y), Vector2(x, boden.end.y), Color(1.0, 1.0, 1.0, 0.22 if major else 0.11), _px(1.2 if major else 0.8))
 		x += 10.0
-	var y: float = r.position.y + 10.0
+	var y: float = 10.0
 	while y < boden.end.y:
 		if y > boden.position.y:
-			var major: bool = int(roundf(y - r.position.y)) % 50 == 0
+			var major: bool = int(roundf(y)) % 50 == 0
 			draw_line(Vector2(boden.position.x, y), Vector2(boden.end.x, y), Color(1.0, 1.0, 1.0, 0.22 if major else 0.11), _px(1.2 if major else 0.8))
 		y += 10.0
-	draw_rect(r, GartenTheme.akzent(), false, _px(2.8))
+	draw_rect(Rect2(Vector2.ZERO, GartenGeometrie.groesse(beet)), GartenTheme.akzent(), false, _px(2.8))
+	_setze_welt_transform()
 
 
 func _zeichne_beet_pflanzen(beet: Dictionary, analyse: Dictionary) -> void:
-	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 	var liste: Array = beet.get("pflanzen", [])
 
 	# 1. Blattkreise (ausgewachsen) und Hauptwurzelbereiche
@@ -1134,15 +1207,15 @@ func _zeichne_beet_pflanzen(beet: Dictionary, analyse: Dictionary) -> void:
 			if eintrag == null:
 				continue
 			var inst_id: String = String(pflanze.get("instanz_id", ""))
-			var mitte: Vector2 = beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2)
+			var mitte: Vector2 = _pflanze_welt(beet, pflanze)
 			_zeichne_wuchs_kreise(eintrag, mitte, inst_id == ausgewaehlte_pflanze_instanz_id, _konflikte.has(inst_id))
 
 	# 2. Mischkultur-Linien von der ausgewählten Pflanze zu guten/schlechten Nachbarn
 	var ziel: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
 	if not ziel.is_empty():
-		var von: Vector2 = beet_pos + (ziel.get("pos", Vector2.ZERO) as Vector2)
+		var von: Vector2 = _pflanze_welt(beet, ziel)
 		for nb: Dictionary in _wichtige_nachbarn(analyse):
-			var nach: Vector2 = beet_pos + (nb.get("pos", Vector2.ZERO) as Vector2)
+			var nach: Vector2 = _pflanze_welt(beet, nb)
 			var farbe: Color = GartenTheme.status_farbe(String(nb.get("status", "")))
 			if String(nb.get("status", "")) == MischkulturService.STATUS_GUT:
 				draw_line(von, nach, Color(farbe, 0.78), _px(2.4))
@@ -1152,7 +1225,7 @@ func _zeichne_beet_pflanzen(beet: Dictionary, analyse: Dictionary) -> void:
 	# 3. Pflanzen-Symbole
 	for item: Variant in liste:
 		var pflanze: Dictionary = item as Dictionary
-		_zeichne_pflanzen_symbol(pflanze, beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2), 1.0, true)
+		_zeichne_pflanzen_symbol(pflanze, _pflanze_welt(beet, pflanze), 1.0, true)
 
 
 ## Nur Nachbarn, die eine Linie bekommen: gut, schlecht oder zu eng.
@@ -1220,10 +1293,9 @@ func _zeichne_pflanz_vorschau(beet: Dictionary) -> void:
 	if werkzeug != GartenObjektFactory.WERKZEUG_PFLANZEN or not _maus_im_canvas:
 		return
 	var eintrag: PflanzeEintrag = datenbank.finde_nach_id(aktive_pflanze_id) if datenbank != null else null
-	if eintrag == null or not _beet_boden_rect(beet).has_point(_maus_welt):
+	if eintrag == null or not _auf_beet_boden(beet, _maus_welt):
 		return
-	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
-	var mitte: Vector2 = beet_pos + _klemme_ins_beet(beet, _fang_vec(_maus_welt - beet_pos))
+	var mitte: Vector2 = GartenGeometrie.zu_welt(beet, _klemme_ins_beet(beet, _fang_vec(GartenGeometrie.zu_lokal(beet, _maus_welt))))
 	var radius: float = _symbol_radius_cm(eintrag)
 	_zeichne_wuchs_kreise(eintrag, mitte, true, false)
 	var bild: Texture2D = GartenDatenbankService.lade_runde_textur(eintrag.bild_pfad)
@@ -1275,7 +1347,8 @@ func _zeichne_info_pille(text: String, mitte: Vector2, schrift: int = 11, rand: 
 func _zeichne_objekt_namen() -> void:
 	for obj: Dictionary in plan.objekte:
 		var name_txt: String = String(obj.get("name", ""))
-		var r: Rect2 = _objekt_rect(obj)
+		# Gedrehte Objekte: Beschriftung am umschließenden Rechteck ausrichten
+		var r: Rect2 = GartenGeometrie.umschliessendes_rect(obj)
 		var gr_px: Vector2 = r.size * _cam_zoom
 		var ist_deko: bool = String(obj.get("typ", "")) == GartenObjektFactory.TYP_DEKO
 		if name_txt.is_empty() or (not ist_deko and (gr_px.x <= 42.0 or gr_px.y <= 24.0)):
@@ -1285,7 +1358,10 @@ func _zeichne_objekt_namen() -> void:
 			GartenObjektFactory.TYP_PFLANZBEET:
 				_zeichne_info_pille(name_txt, mitte - Vector2(0.0, gr_px.y * 0.5 + 12.0), 12)
 			GartenObjektFactory.TYP_GRUENFLAECHE:
-				draw_string(ThemeDB.fallback_font, mitte + Vector2(-gr_px.x * 0.5 + 10.0, gr_px.y * 0.5 - 10.0), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 1.0, 0.95, 0.75))
+				# Linke untere Ecke der Fläche, 10 px nach innen
+				var innen: Vector2 = Vector2(10.0, GartenGeometrie.groesse(obj).y * _cam_zoom - 10.0) / _cam_zoom
+				var ecke: Vector2 = welt_zu_bildschirm(GartenGeometrie.zu_welt(obj, innen))
+				draw_string(ThemeDB.fallback_font, ecke, name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 1.0, 0.95, 0.75))
 			GartenObjektFactory.TYP_STEIN, GartenObjektFactory.TYP_STEINPLATTE:
 				pass
 			GartenObjektFactory.TYP_DEKO:
@@ -1297,15 +1373,14 @@ func _zeichne_objekt_namen() -> void:
 
 
 func _zeichne_pflanzen_beschriftung(beet: Dictionary, analyse: Dictionary) -> void:
-	var beet_pos: Vector2 = beet.get("pos", Vector2.ZERO) as Vector2
 
 	# + / ! in der Mitte jeder Mischkultur-Linie
 	var ziel: Dictionary = finde_pflanze_im_beet(beet, ausgewaehlte_pflanze_instanz_id)
 	if not ziel.is_empty():
-		var von: Vector2 = beet_pos + (ziel.get("pos", Vector2.ZERO) as Vector2)
+		var von: Vector2 = _pflanze_welt(beet, ziel)
 		for nb: Dictionary in _wichtige_nachbarn(analyse):
 			var gut: bool = String(nb.get("status", "")) == MischkulturService.STATUS_GUT
-			var nach: Vector2 = beet_pos + (nb.get("pos", Vector2.ZERO) as Vector2)
+			var nach: Vector2 = _pflanze_welt(beet, nb)
 			var farbe: Color = GartenTheme.status_farbe(String(nb.get("status", "")))
 			_zeichne_pille("+" if gut else "!", welt_zu_bildschirm((von + nach) * 0.5), 13, farbe, Color(0.05, 0.08, 0.06, 0.75), Color("#0b140d") if gut else Color.WHITE)
 
@@ -1315,7 +1390,7 @@ func _zeichne_pflanzen_beschriftung(beet: Dictionary, analyse: Dictionary) -> vo
 		var eintrag: PflanzeEintrag = _pflanze_eintrag(pflanze)
 		if eintrag == null:
 			continue
-		var mitte: Vector2 = welt_zu_bildschirm(beet_pos + (pflanze.get("pos", Vector2.ZERO) as Vector2))
+		var mitte: Vector2 = welt_zu_bildschirm(_pflanze_welt(beet, pflanze))
 		var radius_px: float = _symbol_radius_cm(eintrag) * _cam_zoom
 		var inst_id: String = String(pflanze.get("instanz_id", ""))
 		var hervorgehoben: bool = inst_id == ausgewaehlte_pflanze_instanz_id or inst_id == _hover_pflanze_id \
@@ -1337,13 +1412,18 @@ func _zeichne_garten_massketten() -> void:
 	_zeichne_masskette_vertikal(oben_links.y, unten_links.y, oben_links.x - 28.0, oben_links.x - 6.0, _formatiere_cm(plan.laenge_cm))
 
 
+## Maßketten entlang der oberen und linken Kante; bei gedrehten Beeten in deren Ausrichtung (Pixel-Rahmen
+## um die Bildschirmposition der linken oberen Ecke, damit Texte scharf bleiben).
 func _zeichne_beet_massketten(beet: Dictionary) -> void:
-	var r: Rect2 = _objekt_rect(beet)
-	var oben_links: Vector2 = welt_zu_bildschirm(r.position)
-	var oben_rechts: Vector2 = welt_zu_bildschirm(Vector2(r.end.x, r.position.y))
-	var unten_links: Vector2 = welt_zu_bildschirm(Vector2(r.position.x, r.end.y))
-	_zeichne_masskette_horizontal(oben_links.x, oben_rechts.x, oben_links.y - 30.0, oben_links.y - 6.0, "%s  ·  %d cm" % [String(beet.get("name", "Beet")), int(roundf(r.size.x))])
-	_zeichne_masskette_vertikal(oben_links.y, unten_links.y, oben_links.x - 32.0, oben_links.x - 6.0, "%d cm" % int(roundf(r.size.y)))
+	var gr: Vector2 = GartenGeometrie.groesse(beet)
+	var px: Vector2 = gr * _cam_zoom
+	var ecke: Vector2 = welt_zu_bildschirm(GartenGeometrie.zu_welt(beet, Vector2.ZERO))
+	_masskette_basis = Transform2D(_rotation_rad(beet), ecke)
+	draw_set_transform_matrix(_masskette_basis)
+	_zeichne_masskette_horizontal(0.0, px.x, -30.0, -6.0, "%s  ·  %d cm" % [String(beet.get("name", "Beet")), int(roundf(gr.x))])
+	_zeichne_masskette_vertikal(0.0, px.y, -32.0, -6.0, "%d cm" % int(roundf(gr.y)))
+	_masskette_basis = Transform2D.IDENTITY
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _zeichne_masskette_horizontal(x0: float, x1: float, y_linie: float, y_basis: float, text: String) -> void:
@@ -1362,9 +1442,9 @@ func _zeichne_masskette_vertikal(y0: float, y1: float, x_linie: float, x_basis: 
 		draw_line(Vector2(x_linie - 4.0, y + 4.0), Vector2(x_linie + 4.0, y - 4.0), farbe, 2.0)
 	draw_line(Vector2(x_linie, y0), Vector2(x_linie, y1), farbe, 1.6)
 	# Beschriftung um 90° gedreht
-	draw_set_transform(Vector2(x_linie, (y0 + y1) * 0.5), -PI * 0.5, Vector2.ONE)
+	draw_set_transform_matrix(_masskette_basis * Transform2D(-PI * 0.5, Vector2(x_linie, (y0 + y1) * 0.5)))
 	_zeichne_info_pille(text, Vector2.ZERO, 13)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_set_transform_matrix(_masskette_basis)
 
 
 func _zeichne_auswahl(obj: Dictionary) -> void:
@@ -1381,6 +1461,7 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 		# Keine Griffe: zeigt, dass Ziehen hier die Ansicht bewegt
 		_zeichne_info_pille("Fixiert  ·  %d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))], welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
 		return
+	_zeichne_dreh_griff(obj, welt_zu_bildschirm(griffe["t"] as Vector2))
 	for key: String in griffe.keys():
 		var hover: bool = key == _hover_griff
 		var halb: float = 6.0 if hover else 5.0
@@ -1388,7 +1469,29 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 		draw_rect(griff, GartenTheme.akzent() if hover else Color.WHITE, true)
 		draw_rect(griff, GartenTheme.akzent_dunkel(), false, 1.8)
 
-	_zeichne_info_pille("%d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))], welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
+	var info: String = "%d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))]
+	var grad: float = float(obj.get("rotation_deg", 0.0))
+	if _ziehen == Ziehen.OBJEKT_DREHEN or not is_zero_approx(grad):
+		info += "  ·  %d°" % int(roundf(grad))
+	_zeichne_info_pille(info, welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
+
+
+## Runder Griff über der oberen Kante mit Pfeil im Kreis (Drehen), verbunden mit der Kante.
+func _zeichne_dreh_griff(obj: Dictionary, kante: Vector2) -> void:
+	var punkt: Vector2 = _dreh_griff_bildschirm(obj)
+	var aktiv: bool = _hover_griff == GRIFF_DREHEN or _ziehen == Ziehen.OBJEKT_DREHEN
+	var radius: float = (13.0 if TouchAnpassung.aktiv else 8.0) + (1.5 if aktiv else 0.0)
+	draw_line(kante, punkt, GartenTheme.akzent(), 1.6)
+	draw_circle(punkt, radius, GartenTheme.akzent() if aktiv else Color.WHITE)
+	draw_arc(punkt, radius, 0.0, TAU, 32, GartenTheme.akzent_dunkel(), 1.8)
+	# Pfeil im Kreis
+	var farbe: Color = GartenTheme.akzent_text() if aktiv else GartenTheme.akzent_dunkel()
+	var r: float = radius * 0.55
+	draw_arc(punkt, r, -PI * 0.9, PI * 0.45, 16, farbe, 1.6)
+	var spitze: Vector2 = punkt + Vector2.from_angle(PI * 0.45) * r
+	var tangente: Vector2 = Vector2.from_angle(PI * 0.45 + PI * 0.5)
+	var normale: Vector2 = Vector2.from_angle(PI * 0.45)
+	draw_colored_polygon(PackedVector2Array([spitze + tangente * r * 0.7, spitze + normale * r * 0.5, spitze - normale * r * 0.5]), farbe)
 
 
 func _zeichne_beet_klick_hinweis() -> void:

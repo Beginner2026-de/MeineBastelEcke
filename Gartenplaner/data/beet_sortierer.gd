@@ -136,13 +136,13 @@ static func finde_konflikte(beet: Dictionary, datenbank: PflanzenDatenbank, hind
 
 
 ## Rechtecke (lokal in der Fläche) aller Objekte, die über der Fläche liegen und sie berühren.
-## Gedrehte Objekte zählen mit ihrem umschließenden Rechteck. Andere Rasenflächen sind kein Hindernis.
+## Gedrehte Objekte (oder eine gedrehte Fläche) zählen mit ihrem umschließenden Rechteck in der Ausrichtung
+## der Fläche. Andere Rasenflächen sind kein Hindernis.
 static func hindernisse_fuer(plan: GartenPlan, flaeche: Dictionary) -> Array[Rect2]:
 	var ergebnis: Array[Rect2] = []
 	if plan == null or flaeche.is_empty():
 		return ergebnis
-	var flaeche_pos: Vector2 = flaeche.get("pos", Vector2.ZERO) as Vector2
-	var flaeche_rect: Rect2 = Rect2(flaeche_pos, flaeche.get("groesse", Vector2.ZERO) as Vector2)
+	var flaeche_rect: Rect2 = Rect2(Vector2.ZERO, GartenGeometrie.groesse(flaeche))
 	var darueber: bool = false
 	for obj: Dictionary in plan.objekte:
 		if String(obj.get("id", "")) == String(flaeche.get("id", "")):
@@ -150,22 +150,10 @@ static func hindernisse_fuer(plan: GartenPlan, flaeche: Dictionary) -> Array[Rec
 			continue
 		if not darueber or String(obj.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE:
 			continue
-		var r: Rect2 = _umschliessendes_rect(obj)
+		var r: Rect2 = GartenGeometrie.umschliessendes_rect_in(flaeche, obj)
 		if r.intersects(flaeche_rect):
-			ergebnis.append(Rect2(r.position - flaeche_pos, r.size))
+			ergebnis.append(r)
 	return ergebnis
-
-
-static func _umschliessendes_rect(obj: Dictionary) -> Rect2:
-	var r: Rect2 = Rect2(obj.get("pos", Vector2.ZERO) as Vector2, obj.get("groesse", Vector2.ZERO) as Vector2)
-	var winkel: float = deg_to_rad(float(obj.get("rotation_deg", 0.0)))
-	if is_zero_approx(winkel):
-		return r
-	var halb: Vector2 = r.size * 0.5
-	var aussen: Vector2 = Vector2(
-		absf(halb.x * cos(winkel)) + absf(halb.y * sin(winkel)),
-		absf(halb.x * sin(winkel)) + absf(halb.y * cos(winkel)))
-	return Rect2(r.get_center() - aussen, aussen * 2.0)
 
 
 static func _abstand_zu_rect(p: Vector2, r: Rect2) -> float:

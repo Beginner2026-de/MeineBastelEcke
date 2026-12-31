@@ -40,7 +40,11 @@ Regel: UI-Teile **melden nur per Signal**, der Controller entscheidet und ruft `
 Gesperrte (fixierte) Objekte: Ziehen darauf verschiebt die Ansicht, keine Griffe, keine Pfeiltasten;
 Checkbox „Position fixieren“ im Objekt-Inspector.
 Typen in `GartenObjektFactory`: `pflanzbeet`, `gruenflaeche`, `huette`, `terrasse`, `mauer`, `steinplatte`,
-`stein`, `deko`. `ist_bepflanzbar(typ)` = Beet oder Rasen; diese werden **nie gedreht**.
+`stein`, `deko`. `ist_bepflanzbar(typ)` = Beet oder Rasen.
+**Drehen**: alle Objekte (auch Beet/Rasen) über `rotation_deg` um die Mitte – Dreh-Griff über der oberen Kante
+(`GRIFF_DREHEN`, rastet nahe 15° ein, Umschalt = frei) oder Feld „Drehung“. Umrechnen immer über
+`GartenGeometrie` (`zu_lokal`/`zu_welt`, `enthaelt`, `umschliessendes_rect[_in]`): Pflanzen-`pos` ist lokal
+ab der linken oberen Ecke des **ungedrehten** Objekts und dreht so automatisch mit. Nie `beet.pos + pflanze.pos`.
 Deko-Objekte speichern eine Kopie von Größe/Farbe/Stil, damit alte Pläne gleich aussehen.
 Der Controller merkt sich `_speicher_datei`: ist ein Speicherstand offen, speichert „Speichern“ direkt dorthin,
 sonst (neuer Garten, Beispiel) fragt er nach dem Namen.
