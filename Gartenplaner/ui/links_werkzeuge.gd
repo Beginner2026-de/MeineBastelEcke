@@ -8,8 +8,12 @@ signal objekt_gewaehlt(objekt_id: String)
 signal beet_oeffnen(beet_id: String)
 signal deko_katalog_gedrueckt()
 
-## Gewählte Deko-Kategorie bleibt beim Neuaufbau der Leiste erhalten.
-static var _deko_kategorie: int = 0
+## Deko-Filter (Suche, Kategorie, Merkmale) bleibt beim Neuaufbau der Leiste erhalten.
+## Start mit der ersten Kategorie, damit die Liste in der Leiste kurz bleibt.
+static var _deko_filter: DekoFilter = _start_filter()
+
+## Nur die Deko-Liste – wird beim Filtern neu gefüllt, ohne das Suchfeld neu zu bauen.
+var _deko_liste: VBoxContainer
 
 var _plan: GartenPlan
 var _canvas: GartenCanvas
@@ -28,7 +32,7 @@ func zeige(plan: GartenPlan, canvas: GartenCanvas, datenbank: PflanzenDatenbank)
 	else:
 		_baue_werkzeuge_breit(canvas)
 
-	_baue_deko(canvas, datenbank)
+	_baue_deko(datenbank)
 
 	add_child(HSeparator.new())
 	add_child(GartenTheme.mache_sektion_titel("Elemente (%d)" % plan.objekte.size()))
@@ -89,20 +93,41 @@ func _werkzeug_knopf(werkzeug: String, text: String, canvas: GartenCanvas) -> Bu
 	return btn
 
 
-## Deko-Katalog: Kategorie wählen, dann ein Objekt anklicken und auf der Fläche aufziehen oder klicken.
-func _baue_deko(canvas: GartenCanvas, datenbank: PflanzenDatenbank) -> void:
-	add_child(GartenTheme.mache_sektion_titel("Deko & Möbel"))
-	var kategorie: OptionButton = GartenTheme.mache_auswahl(DekoEintrag.KATEGORIE_TEXT, _deko_kategorie, 12)
-	kategorie.item_selected.connect(_on_deko_kategorie)
-	add_child(kategorie)
+static func _start_filter() -> DekoFilter:
+	var f: DekoFilter = DekoFilter.new()
+	f.kategorie = 0
+	return f
 
-	var liste: VBoxContainer = VBoxContainer.new()
-	liste.add_theme_constant_override("separation", 6)
-	add_child(liste)
+
+## Deko-Katalog: suchen/filtern wie bei den Pflanzen, dann ein Objekt anklicken und auf der Fläche
+## aufziehen oder klicken.
+func _baue_deko(datenbank: PflanzenDatenbank) -> void:
+	add_child(GartenTheme.mache_sektion_titel("Deko & Möbel"))
+	var filter_leiste: DekoFilterLeiste = DekoFilterLeiste.new()
+	add_child(filter_leiste)
+	filter_leiste.zeige(_deko_filter, DekoFilter.vorhandene_merkmale(datenbank.sortierte_deko()), "Suchen...")
+	filter_leiste.geaendert.connect(_fuelle_deko_liste)
+
+	_deko_liste = VBoxContainer.new()
+	_deko_liste.add_theme_constant_override("separation", 6)
+	add_child(_deko_liste)
+	_fuelle_deko_liste()
+	var verwalten: Button = GartenTheme.mache_button("Deko-Katalog verwalten", "ghost", 12)
+	verwalten.pressed.connect(deko_katalog_gedrueckt.emit)
+	add_child(verwalten)
+
+
+func _fuelle_deko_liste() -> void:
+	GartenTheme.leere(_deko_liste)
+	var liste: VBoxContainer = _deko_liste
+	var canvas: GartenCanvas = _canvas
 	var anzahl: int = 0
-	for d: DekoEintrag in datenbank.sortierte_deko():
-		if d.kategorie != _deko_kategorie:
-			continue
+	var letzte_kategorie: int = -1
+	var mit_titeln: bool = _deko_filter.kategorie == DekoFilter.ALLE_KATEGORIEN
+	for d: DekoEintrag in _deko_filter.filtere(_datenbank.sortierte_deko()):
+		if mit_titeln and d.kategorie != letzte_kategorie:
+			letzte_kategorie = d.kategorie
+			liste.add_child(GartenTheme.mache_label(DekoEintrag.kategorie_text(d.kategorie), 11, true))
 		var aktiv: bool = canvas.werkzeug == GartenObjektFactory.TYP_DEKO and canvas.aktive_deko_id == d.id
 		var btn: Button = GartenTheme.mache_listen_button(DekoVorschau.erstelle(d, 34.0), d.deko_name, "%d × %d cm" % [int(roundf(d.breite_cm)), int(roundf(d.tiefe_cm))], aktiv)
 		btn.clip_text = true
@@ -111,15 +136,7 @@ func _baue_deko(canvas: GartenCanvas, datenbank: PflanzenDatenbank) -> void:
 		liste.add_child(btn)
 		anzahl += 1
 	if anzahl == 0:
-		liste.add_child(GartenTheme.mache_hinweis("In dieser Kategorie gibt es noch nichts."))
-	var verwalten: Button = GartenTheme.mache_button("Deko-Katalog verwalten", "ghost", 12)
-	verwalten.pressed.connect(deko_katalog_gedrueckt.emit)
-	add_child(verwalten)
-
-
-func _on_deko_kategorie(index: int) -> void:
-	_deko_kategorie = index
-	zeige.call_deferred(_plan, _canvas, _datenbank)
+		liste.add_child(GartenTheme.mache_hinweis("Nichts gefunden."))
 
 
 func _element_zeile(obj: Dictionary, ausgewaehlt_id: String) -> Control:

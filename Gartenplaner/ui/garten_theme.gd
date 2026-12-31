@@ -403,6 +403,19 @@ static func mache_sektion_titel(text: String) -> Label:
 	return lbl
 
 
+## Filter-Chip (Pille) mit farbigem Punkt, wie in PflanzenFilterLeiste und DekoFilterLeiste.
+static func mache_filter_chip(text: String, aktiv: bool, punkt: Color = Color.TRANSPARENT) -> Button:
+	var btn: Button = Button.new()
+	btn.text = ("● " if punkt.a > 0.0 else "") + text
+	# Mit der Maus mind. 28 px hoch (auf Handy/Tablet sorgt TouchAnpassung für die Höhe)
+	style_button(btn, "werkzeug_aktiv" if aktiv else "neutral", 99, 9, 5, 12)
+	btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 28.0)
+	if punkt.a > 0.0 and not aktiv:
+		var farbe: Color = punkt.lightened(0.2) if not ist_hell() else punkt.darkened(0.25)
+		btn.add_theme_color_override("font_color", lesbar(farbe, [karte_farbe()]))
+	return btn
+
+
 static func mache_badge(text: String, badge_farbe: Color) -> PanelContainer:
 	var pc: PanelContainer = PanelContainer.new()
 	var flaeche: Color = Color(badge_farbe.r, badge_farbe.g, badge_farbe.b, 0.18)

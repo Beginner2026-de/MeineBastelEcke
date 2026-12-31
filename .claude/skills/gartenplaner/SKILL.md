@@ -15,7 +15,7 @@ gartenplaner.gd            Controller: baut die Oberfläche, verbindet Signale, 
 ui/kopfleiste.gd           GartenKopfleiste (oben; auf Touch kompakt mit Menüs "Ansicht"/"Datei")
 ui/garten_canvas.gd        GartenCanvas: Kamera, Zeichnen, Maus/Touch, Auswahl, Beet-Modus
 ui/objekt_zeichner.gd      zeichnet Plan-Objekte nach typ/stil; Deko über ui/deko_zeichner.gd
-ui/links_werkzeuge.gd      Übersicht: Werkzeuge, Deko-Katalog nach Kategorie
+ui/links_werkzeuge.gd      Übersicht: Werkzeuge, Deko-Katalog mit DekoFilterLeiste
 ui/links_beet_palette.gd   Beet/Rasen offen: Pflanzenliste mit PflanzenFilterLeiste, Sortieren
 ui/rechts_*.gd             Garten-Einstellungen | Objekt-Inspector | Pflanzen-Steckbrief
 ui/seitenleiste.gd         GartenSeitenleiste (Szene ui/szenen/seitenleiste.tscn): Rahmen links/rechts, ≤ 1/3 breit, Griff zum Einklappen/Ziehen
@@ -109,6 +109,11 @@ Monate 1–12; Gehölze und gekaufte Pflanzen `keimrate` 1.0 (dann „Pflanzen�
   `THEMEN` = Vorschläge (Naturgarten, Wildbienengarten, …).
 - `PflanzenFilter`: Suchtext + Art + Merkmale, **alle Merkmale müssen passen** (UND).
   UI: `PflanzenFilterLeiste`; Filterzustand als `static var`, damit er beim Neuaufbau erhalten bleibt.
+- Deko genauso: `DekoFilter` (Suchtext in Name/Stil/Kategorie + Kategorie + Merkmale, UND) und
+  `DekoFilterLeiste` (gleiche Chips über `GartenTheme.mache_filter_chip`, Kategorie-Punkt aus
+  `DekoEintrag.kategorie_farbe`). Merkmal-Chips nur für Merkmale, die mindestens eine Deko hat
+  (`DekoFilter.vorhandene_merkmale`). In der linken Leiste wird bei `geaendert` nur die Liste neu gefüllt,
+  nicht die ganze Leiste – sonst verliert das Suchfeld den Fokus.
 - Unbekannte Merkmal-IDs warnt `PflanzenMerkmale.aus_text()` über Loggie.
 
 ### Standort (Klimaregion)

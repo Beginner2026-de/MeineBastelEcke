@@ -54,6 +54,17 @@ const STIL_TEXT: Dictionary = {
 @export var merkmale: Array[String] = []
 
 
+## Punktfarbe der Kategorie in den Filter-Chips (wie die Art-Farben der Pflanzen).
+const KATEGORIE_FARBE: Array[Color] = [
+	Color("#c98a4b"), Color("#e0604a"), Color("#e8b43a"), Color("#4f9fd8"),
+	Color("#7fa35a"), Color("#a7825a"), Color("#8c8f99"), Color("#c070e0"),
+]
+
+
+static func kategorie_farbe(k: int) -> Color:
+	return KATEGORIE_FARBE[clampi(k, 0, KATEGORIE_FARBE.size() - 1)]
+
+
 static func kategorie_text(k: int) -> String:
 	return KATEGORIE_TEXT[clampi(k, 0, KATEGORIE_TEXT.size() - 1)]
 

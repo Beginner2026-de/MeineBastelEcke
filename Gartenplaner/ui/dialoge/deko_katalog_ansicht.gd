@@ -4,15 +4,14 @@ extends HBoxContainer
 
 signal datenbank_geaendert()
 
-## Kategorie-Filter der Liste (-1 = alle), bleibt beim nächsten Öffnen erhalten.
-static var _kategorie_filter: int = -1
+## Filter der Liste (Suche, Kategorie, Merkmale), bleibt beim nächsten Öffnen erhalten.
+static var _filter: DekoFilter = DekoFilter.new()
 
 var datenbank: PflanzenDatenbank = null
 
 var _ausgewaehlte_id: String = ""
 var _ist_neu: bool = false
 
-var _suche_input: LineEdit
 var _liste_vbox: VBoxContainer
 var _name_input: LineEdit
 var _kategorie_auswahl: OptionButton
@@ -56,16 +55,12 @@ func _baue_liste() -> VBoxContainer:
 	neu.pressed.connect(_neu_starten)
 	spalte.add_child(neu)
 
-	_suche_input = GartenTheme.mache_eingabe("", "Deko suchen...")
-	_suche_input.clear_button_enabled = true
-	_suche_input.text_changed.connect(_aktualisiere_liste.unbind(1))
-	spalte.add_child(_suche_input)
-
-	var kategorien: Array[String] = ["Alle Kategorien"]
-	kategorien.append_array(DekoEintrag.KATEGORIE_TEXT)
-	var filter: OptionButton = GartenTheme.mache_auswahl(kategorien, _kategorie_filter + 1)
-	filter.item_selected.connect(_on_kategorie_filter)
-	spalte.add_child(filter)
+	# Suche und Filter wie bei den Pflanzen (gleiche Chips, auf dem Handy hinter "Filter")
+	var filter_leiste: DekoFilterLeiste = DekoFilterLeiste.new()
+	spalte.add_child(filter_leiste)
+	var alle: Array[DekoEintrag] = datenbank.sortierte_deko() if datenbank != null else ([] as Array[DekoEintrag])
+	filter_leiste.zeige(_filter, DekoFilter.vorhandene_merkmale(alle))
+	filter_leiste.geaendert.connect(_aktualisiere_liste)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -198,22 +193,12 @@ func _feld(zeile: Container, titel: String, feld: Control) -> void:
 #  LISTE
 # =====================================================================
 
-func _on_kategorie_filter(index: int) -> void:
-	_kategorie_filter = index - 1
-	_aktualisiere_liste()
-
-
 func _aktualisiere_liste() -> void:
 	GartenTheme.leere(_liste_vbox)
 	if datenbank == null:
 		return
-	var suche: String = _suche_input.text.to_lower().strip_edges()
 	var letzte_kategorie: int = -1
-	for d: DekoEintrag in datenbank.sortierte_deko():
-		if _kategorie_filter >= 0 and d.kategorie != _kategorie_filter:
-			continue
-		if not suche.is_empty() and not d.deko_name.to_lower().contains(suche) and not d.stil_text(d.stil).to_lower().contains(suche):
-			continue
+	for d: DekoEintrag in _filter.filtere(datenbank.sortierte_deko()):
 		if d.kategorie != letzte_kategorie:
 			letzte_kategorie = d.kategorie
 			_liste_vbox.add_child(GartenTheme.mache_sektion_titel(d.kategorie_text(d.kategorie)))
@@ -245,8 +230,8 @@ func _neu_starten() -> void:
 	_ist_neu = true
 	_ausgewaehlte_id = GartenDatenbankService.generiere_id("deko")
 	var leer: DekoEintrag = DekoEintrag.new()
-	if _kategorie_filter >= 0:
-		leer.kategorie = _kategorie_filter as DekoEintrag.Kategorie
+	if _filter.kategorie != DekoFilter.ALLE_KATEGORIEN:
+		leer.kategorie = _filter.kategorie as DekoEintrag.Kategorie
 	_fuelle(leer)
 	_zeige_status("Neues Deko-Objekt – Daten eingeben & speichern", false)
 	_name_input.grab_focus.call_deferred()

@@ -221,16 +221,9 @@ func _zeige_aktive_filter() -> void:
 	_aktiv_lbl.visible = not teile.is_empty()
 
 
-## Kleiner Umschaltknopf mit farbigem Punkt.
+## Kleiner Umschaltknopf mit farbigem Punkt (gleicher Baustein wie bei der Deko).
 func _chip(text: String, aktiv: bool, punkt: Color, aktion: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = ("● " if punkt.a > 0.0 else "") + text
-	# Mit der Maus mind. 28 px hoch (auf Handy/Tablet sorgt TouchAnpassung für die Höhe)
-	GartenTheme.style_button(btn, "werkzeug_aktiv" if aktiv else "neutral", 99, 9, 5, 12)
-	btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 28.0)
-	if punkt.a > 0.0 and not aktiv:
-		var farbe: Color = punkt.lightened(0.2) if not GartenTheme.ist_hell() else punkt.darkened(0.25)
-		btn.add_theme_color_override("font_color", GartenTheme.lesbar(farbe, [GartenTheme.karte_farbe()]))
+	var btn: Button = GartenTheme.mache_filter_chip(text, aktiv, punkt)
 	btn.pressed.connect(aktion)
 	return btn
 
