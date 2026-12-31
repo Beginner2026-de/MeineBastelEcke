@@ -45,6 +45,27 @@ text = "Name"
 clip_text = true
 text_overrun_behavior = 3
 
+[node name="Form" type="Button" parent="Zeile" unique_id=1582934401]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Ecken ziehen und neue Ecken anlegen – z. B. für ein schräges Beet oder einen trichterförmigen Garten"
+text = "Form ändern"
+
+[node name="EckeLoeschen" type="Button" parent="Zeile" unique_id=1582934402]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Die zuletzt angetippte Ecke entfernen"
+text = "Ecke löschen"
+
+[node name="Rechteck" type="Button" parent="Zeile" unique_id=1582934403]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Wieder ein Rechteck daraus machen"
+text = "Rechteck"
+
 [node name="Abwaehlen" type="Button" parent="Zeile" unique_id=919421690]
 layout_mode = 2
 size_flags_vertical = 4

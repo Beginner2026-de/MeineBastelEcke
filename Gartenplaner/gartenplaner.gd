@@ -234,6 +234,9 @@ func _mache_canvas_bereich() -> Control:
 	# Unten mittig: was ist ausgewählt / welches Werkzeug ist aktiv – mit "Fertig"
 	_auswahl_anzeige = (load("res://Gartenplaner/ui/szenen/auswahl_anzeige.tscn") as PackedScene).instantiate() as AuswahlAnzeige
 	_auswahl_anzeige.abwaehlen_gedrueckt.connect(_beende_auswahl)
+	_auswahl_anzeige.form_gedrueckt.connect(_canvas.setze_form_modus.bind(true))
+	_auswahl_anzeige.ecke_loeschen_gedrueckt.connect(_canvas.loesche_form_ecke)
+	_auswahl_anzeige.rechteck_gedrueckt.connect(_canvas.setze_rechteck)
 	bereich.add_child(_auswahl_anzeige)
 	return bereich
 
@@ -370,14 +373,24 @@ func _aktualisiere_auswahl_anzeige() -> void:
 			return
 	var obj: Dictionary = _canvas.finde_objekt(_canvas.ausgewaehltes_objekt_id)
 	if not _canvas.ist_beet_modus() and not obj.is_empty():
-		var farbe: Color = obj.get("farbe", GartenObjektFactory.standard_farbe(String(obj.get("typ", "")))) as Color
+		var typ: String = String(obj.get("typ", ""))
+		var farbe: Color = obj.get("farbe", GartenObjektFactory.standard_farbe(typ)) as Color
+		if _canvas.form_modus:
+			_auswahl_anzeige.zeige("Form ändern", String(obj.get("name", "Objekt")), farbe, "Fertig")
+			_auswahl_anzeige.zeige_form_knoepfe(false, _canvas.kann_ecke_loeschen(), GartenGeometrie.hat_form(obj))
+			return
 		_auswahl_anzeige.zeige("Ausgewählt", String(obj.get("name", "Objekt")), farbe, "Abwählen")
+		_auswahl_anzeige.zeige_form_knoepfe(GartenObjektFactory.kann_form(typ), false, false)
 		return
 	_auswahl_anzeige.zeige("", "", Color.TRANSPARENT, "")
 
 
 ## "Fertig"/"Abwählen": Werkzeug beenden und Auswahl aufheben – danach verschiebt Ziehen wieder die Ansicht.
 func _beende_auswahl() -> void:
+	# Im Form-Modus heißt der Knopf "Fertig" und beendet nur das Form-Ändern
+	if _canvas.form_modus:
+		_canvas.setze_form_modus(false)
+		return
 	_canvas.setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
 	if _canvas.ist_beet_modus():
 		_canvas.waehle_pflanze("")

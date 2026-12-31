@@ -79,6 +79,12 @@ static func _objekt_zu_json(obj: Dictionary) -> Dictionary:
 			aus[schluessel] = "#" + (wert as Color).to_html(true)
 		elif wert is bool or wert is int or wert is float or wert is String:
 			aus[schluessel] = wert
+	# Freie Form: Liste von [x, y]
+	if GartenGeometrie.hat_form(obj):
+		var form: Array = []
+		for p: Vector2 in GartenGeometrie.umriss_lokal(obj):
+			form.append([p.x, p.y])
+		aus["form"] = form
 	var pflanzen: Array = []
 	for p: Variant in obj.get("pflanzen", []):
 		if p is Dictionary:
@@ -140,6 +146,9 @@ static func _objekt_aus(eintrag: Variant) -> Dictionary:
 	var farbe: String = _text(roh.get("farbe"), "")
 	obj["farbe"] = Color.html(farbe) if Color.html_is_valid(farbe) else GartenObjektFactory.standard_farbe(typ)
 	obj["stil"] = _text(roh.get("stil"), GartenObjektFactory.standard_stil(typ))
+	var form: Array = _form_aus(roh.get("form"))
+	if not form.is_empty() and GartenObjektFactory.kann_form(typ):
+		obj["form"] = form
 	var pflanzen: Array = []
 	var roh_pflanzen: Array = roh.get("pflanzen", []) as Array if roh.get("pflanzen", []) is Array else []
 	for p: Variant in roh_pflanzen:
@@ -157,6 +166,24 @@ static func _objekt_aus(eintrag: Variant) -> Dictionary:
 		})
 	obj["pflanzen"] = pflanzen
 	return obj
+
+
+## Freie Form: 3 bis GartenGeometrie.MAX_ECKEN Punkte [x, y], gültiges Vieleck; sonst leer (= Rechteck).
+static func _form_aus(wert: Variant) -> Array:
+	if not wert is Array:
+		return []
+	var punkte: PackedVector2Array = PackedVector2Array()
+	for p: Variant in wert as Array:
+		var v: Variant = _vektor(p)
+		if v == null:
+			return []
+		punkte.append(v as Vector2)
+	if not GartenGeometrie.ist_gueltige_form(punkte):
+		return []
+	var form: Array = []
+	for p: Vector2 in punkte:
+		form.append(p)
+	return form
 
 
 ## [x, y] mit zwei Zahlen -> Vector2, sonst null.

@@ -7,6 +7,11 @@ extends RefCounted
 
 
 static func zeichne(ci: CanvasItem, obj: Dictionary, r: Rect2, farbe: Color, alpha: float) -> void:
+	if GartenGeometrie.hat_form(obj):
+		var form: PackedVector2Array = GartenGeometrie.umriss_um_mitte(obj)
+		if Geometry2D.triangulate_polygon(form).size() >= 3:
+			_zeichne_form(ci, obj, form, r, farbe, alpha)
+			return
 	match String(obj.get("typ", "")):
 		GartenObjektFactory.TYP_GRUENFLAECHE:
 			_zeichne_gruenflaeche(ci, r, farbe, alpha)
@@ -26,6 +31,130 @@ static func zeichne(ci: CanvasItem, obj: Dictionary, r: Rect2, farbe: Color, alp
 			DekoZeichner.zeichne(ci, String(obj.get("stil", "")), r, farbe, alpha)
 		_:
 			ci.draw_rect(r, farbe, true)
+
+
+# =====================================================================
+#  Freie Formen (Vieleck statt Rechteck): Beet, Rasen, Hütte
+#  Muster (Streifen, Furchen, Dachlatten) werden auf das Vieleck zugeschnitten.
+# =====================================================================
+
+static func _zeichne_form(ci: CanvasItem, obj: Dictionary, form: PackedVector2Array, r: Rect2, farbe: Color, alpha: float) -> void:
+	match String(obj.get("typ", "")):
+		GartenObjektFactory.TYP_GRUENFLAECHE:
+			_zeichne_gruenflaeche_form(ci, form, r, farbe, alpha)
+		GartenObjektFactory.TYP_HUETTE:
+			_zeichne_huette_form(ci, form, r, farbe, alpha)
+		GartenObjektFactory.TYP_PFLANZBEET:
+			_zeichne_pflanzbeet_form(ci, obj, form, r, farbe, alpha)
+		_:
+			ci.draw_colored_polygon(form, farbe)
+
+
+static func _verschoben(form: PackedVector2Array, um: Vector2) -> PackedVector2Array:
+	var ergebnis: PackedVector2Array = PackedVector2Array()
+	for p: Vector2 in form:
+		ergebnis.append(p + um)
+	return ergebnis
+
+
+static func _umrandung(ci: CanvasItem, form: PackedVector2Array, farbe: Color, breite: float) -> void:
+	var linie: PackedVector2Array = form.duplicate()
+	linie.append(form[0])
+	ci.draw_polyline(linie, farbe, breite, true)
+
+
+## Vieleck füllen (auch nicht-konvexe Formen).
+static func _fuelle(ci: CanvasItem, form: PackedVector2Array, farbe: Color) -> void:
+	if form.size() >= 3:
+		ci.draw_colored_polygon(form, farbe)
+
+
+## Gerade Linie, auf das Vieleck zugeschnitten.
+static func _linie_in(ci: CanvasItem, form: PackedVector2Array, a: Vector2, b: Vector2, farbe: Color, breite: float) -> void:
+	for stueck: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), form):
+		if stueck.size() >= 2:
+			ci.draw_line(stueck[0], stueck[stueck.size() - 1], farbe, breite)
+
+
+## Rechteck, auf das Vieleck zugeschnitten.
+static func _rechteck_in(ci: CanvasItem, form: PackedVector2Array, rect: Rect2, farbe: Color) -> void:
+	var ecken: PackedVector2Array = PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	for teil: PackedVector2Array in Geometry2D.intersect_polygons(ecken, form):
+		_fuelle(ci, teil, farbe)
+
+
+static func _zeichne_gruenflaeche_form(ci: CanvasItem, form: PackedVector2Array, r: Rect2, farbe: Color, alpha: float) -> void:
+	_fuelle(ci, form, farbe)
+	var hell: Color = farbe.lightened(0.08)
+	hell.a = 0.35 * alpha
+	var x: float = r.position.x
+	var idx: int = 0
+	while x < r.end.x:
+		if idx % 2 == 0:
+			_rechteck_in(ci, form, Rect2(x, r.position.y, 28.0, r.size.y), hell)
+		x += 28.0
+		idx += 1
+	var halm_col: Color = farbe.lightened(0.25)
+	halm_col.a = 0.28 * alpha
+	var gx: float = r.position.x + 24.0
+	while gx < r.end.x - 16.0:
+		var gy: float = r.position.y + 24.0
+		while gy < r.end.y - 16.0:
+			var p: Vector2 = Vector2(gx + fmod(gx * 0.7 + gy * 0.3, 18.0) - 9.0, gy + fmod(gx * 0.4 + gy * 0.9, 18.0) - 9.0)
+			if Geometry2D.is_point_in_polygon(p, form):
+				ci.draw_line(p, p + Vector2(-2.5, -6.0), halm_col, 1.2)
+				ci.draw_line(p, p + Vector2(2.5, -5.0), halm_col, 1.2)
+			gy += 55.0
+		gx += 55.0
+	_umrandung(ci, form, farbe.darkened(0.22), 2.0)
+
+
+static func _zeichne_huette_form(ci: CanvasItem, form: PackedVector2Array, r: Rect2, farbe: Color, alpha: float) -> void:
+	_fuelle(ci, _verschoben(form, Vector2(7.0, 8.0)), Color(0.0, 0.0, 0.0, 0.30 * alpha))
+	# Satteldach: hintere Hälfte heller, First in der Mitte des umschließenden Rechtecks
+	var halb_y: float = r.size.y * 0.5
+	_fuelle(ci, form, farbe.darkened(0.18))
+	_rechteck_in(ci, form, Rect2(r.position, Vector2(r.size.x, halb_y)), farbe.lightened(0.10))
+	var lin_col: Color = farbe.darkened(0.34)
+	lin_col.a = 0.42 * alpha
+	var y: float = r.position.y + 14.0
+	while y < r.end.y - 4.0:
+		if absf(y - (r.position.y + halb_y)) > 4.0:
+			_linie_in(ci, form, Vector2(r.position.x, y), Vector2(r.end.x, y), lin_col, 1.0)
+		y += 14.0
+	var first_y: float = r.position.y + halb_y
+	_linie_in(ci, form, Vector2(r.position.x, first_y), Vector2(r.end.x, first_y), farbe.lightened(0.28), 3.6)
+	_umrandung(ci, form, farbe.darkened(0.42), 2.8)
+
+
+static func _zeichne_pflanzbeet_form(ci: CanvasItem, obj: Dictionary, form: PackedVector2Array, r: Rect2, erde_farbe: Color, alpha: float) -> void:
+	var stil: String = String(obj.get("stil", "hochbeet"))
+	var rahmen: float = GartenObjektFactory.beet_rahmen_cm(obj)
+	_fuelle(ci, _verschoben(form, Vector2(5.0, 6.0)), Color(0.0, 0.0, 0.0, 0.32 * alpha))
+	if stil == "hochbeet":
+		var holz: Color = Color("#9b6f47")
+		holz.a = alpha
+		_fuelle(ci, form, holz)
+		_umrandung(ci, form, holz.darkened(0.42), 2.0)
+		# Eckpfosten an jeder Ecke
+		var ecke_col: Color = holz.darkened(0.25)
+		for p: Vector2 in GartenGeometrie.nach_innen(form, rahmen * 0.55):
+			ci.draw_circle(p, rahmen * 0.6, ecke_col)
+	else:
+		_fuelle(ci, form, erde_farbe.darkened(0.28))
+	var boden: PackedVector2Array = GartenGeometrie.nach_innen(form, rahmen)
+	if boden.size() < 3:
+		return
+	_fuelle(ci, boden, erde_farbe)
+	var furche_col: Color = erde_farbe.darkened(0.24)
+	furche_col.a = 0.45 * alpha
+	var furchen: PackedVector2Array = GartenGeometrie.nach_innen(boden, 6.0)
+	if furchen.size() < 3:
+		return
+	var fy: float = r.position.y + rahmen + 18.0
+	while fy < r.end.y - rahmen - 10.0:
+		_linie_in(ci, furchen, Vector2(r.position.x, fy), Vector2(r.end.x, fy), furche_col, 2.2)
+		fy += 24.0
 
 
 static func _zeichne_gruenflaeche(ci: CanvasItem, r: Rect2, farbe: Color, alpha: float) -> void:

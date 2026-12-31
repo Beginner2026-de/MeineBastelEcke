@@ -45,6 +45,14 @@ Typen in `GartenObjektFactory`: `pflanzbeet`, `gruenflaeche`, `huette`, `terrass
 (`GRIFF_DREHEN`, rastet nahe 15° ein, Umschalt = frei) oder Feld „Drehung“. Umrechnen immer über
 `GartenGeometrie` (`zu_lokal`/`zu_welt`, `enthaelt`, `umschliessendes_rect[_in]`): Pflanzen-`pos` ist lokal
 ab der linken oberen Ecke des **ungedrehten** Objekts und dreht so automatisch mit. Nie `beet.pos + pflanze.pos`.
+**Freie Form** (`GartenObjektFactory.kann_form`: Beet, Rasen, Hütte): `obj["form"]` = Ecken lokal (3–48),
+fehlt = Rechteck. `groesse` umschließt immer die Form, kleinste Ecke bei (0,0) – nur über
+`GartenGeometrie.setze_form(obj, punkte, merke_stand(obj))` ändern (hält Ecken und Pflanzen in der Welt fest),
+beim Skalieren `strecke_form`. Umriss/Erde: `umriss_lokal`, `boden_lokal(obj, rahmen)`, `liegt_innen`, `klemme_in`.
+UI: Knopf „Form ändern“ in `AuswahlAnzeige` → `canvas.form_modus` (Ecken ziehen, „+“ auf Kantenmitte = neue Ecke,
+„Ecke löschen“, „Rechteck“, „Fertig“/Esc). Kreuzende Kanten werden abgelehnt (`ist_gueltige_form`); Pflanzen
+neben der Erde rücken nach dem Loslassen auf die Erde. Sortierer/Bepflanzer beschränken auf die Form
+(`zonen` = Erde nach innen versetzt). `.garten`-Datei speichert `form` als `[[x,y], …]` (geprüft).
 Deko-Objekte speichern eine Kopie von Größe/Farbe/Stil, damit alte Pläne gleich aussehen.
 Der Controller merkt sich `_speicher_datei`: ist ein Speicherstand offen, speichert „Speichern“ direkt dorthin,
 sonst (neuer Garten, Beispiel) fragt er nach dem Namen.

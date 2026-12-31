@@ -40,6 +40,9 @@ static func plane(beet: Dictionary, wahl: Array[Dictionary], anordnung: Anordnun
 		return ergebnis
 
 	var boden: Rect2 = _boden_rect(beet)
+	# Freie Form: nur Stellen, an denen die Pflanze ganz auf der Erde steht
+	var form: PackedVector2Array = GartenGeometrie.boden_lokal(beet, GartenObjektFactory.beet_rahmen_cm(beet)) if GartenGeometrie.hat_form(beet) else PackedVector2Array()
+	var rasen: bool = String(beet.get("typ", "")) == GartenObjektFactory.TYP_GRUENFLAECHE
 	var laenge_u: float = boden.size.y if senkrecht else boden.size.x
 	var laenge_v: float = boden.size.x if senkrecht else boden.size.y
 	var punkte: Array[Dictionary] = []   # {"i": Artindex, "u": float, "v": float}
@@ -57,6 +60,8 @@ static func plane(beet: Dictionary, wahl: Array[Dictionary], anordnung: Anordnun
 		var uv: Vector2 = Vector2(float(p["v"]), float(p["u"])) if senkrecht else Vector2(float(p["u"]), float(p["v"]))
 		var pos: Vector2 = boden.position + uv
 		if not _ist_frei(e, pos, hindernisse, vorhandene):
+			continue
+		if not form.is_empty() and not GartenGeometrie.liegt_innen(form, pos, e.platz_radius_cm() * (0.5 if rasen and not e.ist_gehoelz() else 1.0)):
 			continue
 		liste.append({"pflanze_id": e.id, "pos": pos})
 		gesetzt[e.id] = int(gesetzt[e.id]) + 1

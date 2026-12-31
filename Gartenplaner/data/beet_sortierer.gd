@@ -193,6 +193,9 @@ static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], da
 	var bereiche: Array[Rect2] = []
 	var hoehen: PackedFloat32Array = PackedFloat32Array()
 	var wurzel_radien: PackedFloat32Array = PackedFloat32Array()
+	var hat_form: bool = GartenGeometrie.hat_form(beet)
+	var boden_form: PackedVector2Array = GartenGeometrie.boden_lokal(beet, GartenObjektFactory.beet_rahmen_cm(beet)) if hat_form else PackedVector2Array()
+	var zonen: Array[PackedVector2Array] = []
 	for e: PflanzeEintrag in eintraege:
 		wurzel_radien.append(maxf(e.platz_radius_cm(), MIN_RAND_CM))
 		# Bei Gehölzen ist das schon nur die Baumscheibe: die muss ganz auf der Fläche liegen
@@ -208,6 +211,8 @@ static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], da
 			hi.y = lo.y
 		bereiche.append(Rect2(lo, hi - lo))
 		hoehen.append(e.wuchs_hoehe_cm)
+		# Freie Form: erlaubte Fläche für die Pflanzenmitte = Erde um den Randabstand nach innen versetzt
+		zonen.append(GartenGeometrie.nach_innen(boden_form, rand) if hat_form else PackedVector2Array())
 
 	return {
 		"anzahl": anzahl,
@@ -219,6 +224,8 @@ static func _baue_kontext(beet: Dictionary, eintraege: Array[PflanzeEintrag], da
 		"reichweite": MischkulturService.STANDARD_NACHBAR_RADIUS_CM,
 		"hindernisse": hindernisse,
 		"wurzel_radien": wurzel_radien,
+		"hat_form": hat_form,
+		"zonen": zonen,
 	}
 
 
@@ -361,8 +368,24 @@ static func _kandidaten(i: int, gesetzt: Array[int], pos: Array[Vector2], ctx: D
 			var winkel: float = TAU * float(w) / float(WINKEL_SCHRITTE)
 			punkte.append(mitte + Vector2(cos(winkel), sin(winkel)) * r)
 
-	# Ecken und Kanten der Hindernisse (mit Wurzelabstand)
 	var wurzel_r: float = (ctx["wurzel_radien"] as PackedFloat32Array)[i]
+	# Freie Form: Ecken und Kanten der Zone, und wo Pflanze j eine (schräge) Kante berührt
+	if bool(ctx["hat_form"]):
+		var zone: PackedVector2Array = (ctx["zonen"] as Array[PackedVector2Array])[i]
+		var schritt_z: float = maxf(wurzel_r, 10.0)
+		for k: int in zone.size():
+			var a: Vector2 = zone[k]
+			var b: Vector2 = zone[(k + 1) % zone.size()]
+			punkte.append(a)
+			var laenge: float = a.distance_to(b)
+			var s: float = schritt_z
+			while s < laenge:
+				punkte.append(a.lerp(b, s / laenge))
+				s += schritt_z
+			for j: int in gesetzt:
+				_kreis_strecke(pos[j], abstand[j], a, b, punkte)
+
+	# Ecken und Kanten der Hindernisse (mit Wurzelabstand)
 	for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
 		var aussen: Rect2 = h.grow(wurzel_r)
 		var schritt: float = maxf(wurzel_r, 15.0)
@@ -386,6 +409,34 @@ static func _kandidaten(i: int, gesetzt: Array[int], pos: Array[Vector2], ctx: D
 	return punkte
 
 
+## Schnittpunkte eines Kreises mit der Strecke a–b anhängen.
+static func _kreis_strecke(m: Vector2, radius: float, a: Vector2, b: Vector2, punkte: PackedVector2Array) -> void:
+	var d: Vector2 = b - a
+	var laenge2: float = d.length_squared()
+	if laenge2 < 0.0001:
+		return
+	var f: Vector2 = a - m
+	var bb: float = 2.0 * f.dot(d)
+	var cc: float = f.length_squared() - radius * radius
+	var diskriminante: float = bb * bb - 4.0 * laenge2 * cc
+	if diskriminante < 0.0:
+		return
+	var wurzel: float = sqrt(diskriminante)
+	for t_wert: float in [(-bb - wurzel) / (2.0 * laenge2), (-bb + wurzel) / (2.0 * laenge2)]:
+		if t_wert >= 0.0 and t_wert <= 1.0:
+			punkte.append(a + d * t_wert)
+
+
+## Liegt p in der erlaubten Fläche von Pflanze i? (Nur bei freier Form eingeschränkt.)
+static func _in_zone(i: int, p: Vector2, ctx: Dictionary) -> bool:
+	if not bool(ctx["hat_form"]):
+		return true
+	var zone: PackedVector2Array = (ctx["zonen"] as Array[PackedVector2Array])[i]
+	if zone.size() < 3:
+		return false
+	return Geometry2D.is_point_in_polygon(p, zone) or GartenGeometrie.abstand_zum_rand(zone, p) <= EPSILON * 2.0
+
+
 ## Schnittpunkte zweier Kreise anhängen (keine, wenn sie sich nicht schneiden).
 static func _kreis_schnitte(m1: Vector2, r1: float, m2: Vector2, r2: float, punkte: PackedVector2Array) -> void:
 	var d: float = m1.distance_to(m2)
@@ -405,6 +456,8 @@ static func _ist_frei(i: int, p: Vector2, gesetzt: Array[int], pos: Array[Vector
 	if p.x < bereich.position.x - EPSILON or p.y < bereich.position.y - EPSILON:
 		return false
 	if p.x > bereich.end.x + EPSILON or p.y > bereich.end.y + EPSILON:
+		return false
+	if not _in_zone(i, p, ctx):
 		return false
 	var wurzel_r: float = (ctx["wurzel_radien"] as PackedFloat32Array)[i]
 	for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
@@ -466,12 +519,20 @@ static func _geringste_ueberlappung(i: int, gesetzt: Array[int], pos: Array[Vect
 	var abstand: PackedFloat32Array = (ctx["abstand"] as Array[PackedFloat32Array])[i]
 	var schritt: float = maxf(2.0, minf(bereich.size.x, bereich.size.y) / 20.0)
 	var beste: Vector2 = bereich.get_center()
+	# Freie Form: Startwert in der Zone (bzw. auf der Erde), nicht in einer leeren Ecke des Rechtecks
+	if bool(ctx["hat_form"]):
+		var zone: PackedVector2Array = (ctx["zonen"] as Array[PackedVector2Array])[i]
+		if zone.size() >= 3:
+			beste = GartenGeometrie.klemme_in(zone, beste)
 	var beste_ueberlappung: float = INF
 	var y: float = bereich.position.y
 	while y <= bereich.end.y + EPSILON:
 		var x: float = bereich.position.x
 		while x <= bereich.end.x + EPSILON:
 			var p: Vector2 = Vector2(x, y)
+			if not _in_zone(i, p, ctx):
+				x += schritt
+				continue
 			var summe: float = 0.0
 			for h: Rect2 in ctx["hindernisse"] as Array[Rect2]:
 				summe += maxf(0.0, (ctx["wurzel_radien"] as PackedFloat32Array)[i] - _abstand_zu_rect(p, h)) * 2.0

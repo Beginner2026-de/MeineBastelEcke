@@ -145,7 +145,11 @@ func _baue_sperre(typ: String) -> void:
 
 
 func _on_geometrie() -> void:
-	_obj["groesse"] = Vector2(_breite.value, _laenge.value)
+	var neu_gr: Vector2 = Vector2(_breite.value, _laenge.value)
+	# Freie Form mitstrecken, damit sie zum neuen Rechteck passt
+	if GartenGeometrie.hat_form(_obj):
+		GartenGeometrie.strecke_form(_obj, (_obj["form"] as Array).duplicate(), GartenGeometrie.groesse(_obj), neu_gr)
+	_obj["groesse"] = neu_gr
 	_obj["pos"] = Vector2(_pos_x.value, _pos_y.value)
 	objekt_geaendert.emit()
 

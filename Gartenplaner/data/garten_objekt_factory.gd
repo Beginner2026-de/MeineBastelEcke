@@ -33,6 +33,11 @@ static func ist_gesperrt(obj: Dictionary) -> bool:
 	return bool(obj.get("gesperrt", String(obj.get("typ", "")) == TYP_GRUENFLAECHE))
 
 
+## Objekte, deren Form man frei ändern kann (Ecken ziehen, siehe GartenGeometrie "form").
+static func kann_form(typ: String) -> bool:
+	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE or typ == TYP_HUETTE
+
+
 ## Flächen, die man öffnen und bepflanzen kann (Beete und Rasen).
 static func ist_bepflanzbar(typ: String) -> bool:
 	return typ == TYP_PFLANZBEET or typ == TYP_GRUENFLAECHE

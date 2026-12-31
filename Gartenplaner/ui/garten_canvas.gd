@@ -30,7 +30,8 @@ signal per_taste_verschoben()
 signal bepflanzung_angefordert(beet_id: String)
 
 ## GESTE = zwei Finger auf dem Touchscreen (zoomen und verschieben)
-enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_DREHEN, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
+## FORM_ECKE = eine Ecke einer freien Form ziehen (Form-Modus)
+enum Ziehen { NICHTS, ANSICHT, OBJEKT_BEWEGEN, OBJEKT_GROESSE, OBJEKT_DREHEN, FORM_ECKE, OBJEKT_ZEICHNEN, PFLANZE_BEWEGEN, GESTE }
 
 const MIN_ZOOM: float = 0.25
 const MAX_ZOOM: float = 8.0
@@ -49,6 +50,9 @@ const DREH_ABSTAND_TOUCH_PX: float = 52.0
 ## Beim Drehen rastet der Winkel in der Nähe von 15°-Schritten ein (Umschalt = frei drehen)
 const DREH_RASTER_GRAD: float = 15.0
 const DREH_MAGNET_GRAD: float = 4.0
+## Form-Modus: Hover-Kennungen für Ecken- und Kanten-Griffe
+const GRIFF_ECKE: String = "ecke"
+const GRIFF_KANTE: String = "kante"
 
 # Daten (vom Controller gesetzt)
 var plan: GartenPlan = null
@@ -62,6 +66,8 @@ var aktive_deko_id: String = ""
 var ausgewaehltes_objekt_id: String = ""
 var aktives_beet_id: String = ""
 var ausgewaehlte_pflanze_instanz_id: String = ""
+## Form ändern: Ecken des ausgewählten Beets/Rasens/der Hütte ziehen, auf Kanten neue Ecken anlegen.
+var form_modus: bool = false
 
 # Ansichts-Optionen
 var raster_snap_cm: float = 10.0
@@ -93,6 +99,10 @@ var _zieh_start_welt: Vector2 = Vector2.ZERO
 var _zieh_start_pos: Vector2 = Vector2.ZERO
 var _zieh_start_groesse: Vector2 = Vector2.ZERO
 var _zieh_start_drehung: float = 0.0
+var _zieh_start_form: Array = []
+## Form-Modus: zuletzt angetippte Ecke (für "Ecke löschen") und Stand beim Beginn des Ziehens
+var _form_ecke: int = -1
+var _form_stand: Dictionary = {}
 ## Umschalt beim Drehen: ohne Einrasten
 var _drehen_frei: bool = false
 var _zieh_start_kamera: Vector2 = Vector2.ZERO
@@ -162,7 +172,51 @@ func setze_werkzeug(neues_werkzeug: String, auswahl_id: String = "") -> void:
 
 
 func waehle_objekt(objekt_id: String) -> void:
+	if objekt_id != ausgewaehltes_objekt_id:
+		form_modus = false
+		_form_ecke = -1
 	ausgewaehltes_objekt_id = objekt_id
+	_melde_zustand()
+
+
+## Form-Modus an/aus (nur für Objekte, deren Form man ändern kann).
+func setze_form_modus(an: bool) -> void:
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	form_modus = an and not obj.is_empty() and GartenObjektFactory.kann_form(String(obj.get("typ", "")))
+	_form_ecke = -1
+	_melde_zustand()
+
+
+## Ist im Form-Modus eine Ecke gewählt, die man löschen darf (mehr als drei Ecken)?
+func kann_ecke_loeschen() -> bool:
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	return form_modus and _form_ecke >= 0 and GartenGeometrie.umriss_lokal(obj).size() > GartenGeometrie.MIN_ECKEN
+
+
+func loesche_form_ecke() -> void:
+	if not kann_ecke_loeschen():
+		return
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	var stand: Dictionary = GartenGeometrie.merke_stand(obj)
+	var punkte: PackedVector2Array = (stand["form"] as PackedVector2Array).duplicate()
+	punkte.remove_at(_form_ecke)
+	if not GartenGeometrie.ist_gueltige_form(punkte):
+		return
+	GartenGeometrie.setze_form(obj, punkte, stand)
+	_form_ecke = -1
+	_klemme_pflanzen_auf_erde(obj)
+	geometrie_geaendert.emit(true)
+	_melde_zustand()
+
+
+## Zurück zum Rechteck (das Rechteck um die bisherige Form).
+func setze_rechteck() -> void:
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	if obj.is_empty() or not obj.has("form"):
+		return
+	obj.erase("form")
+	_form_ecke = -1
+	geometrie_geaendert.emit(true)
 	_melde_zustand()
 
 
@@ -301,13 +355,13 @@ func _objekt_rect(obj: Dictionary) -> Rect2:
 	return Rect2(obj.get("pos", Vector2.ZERO) as Vector2, obj.get("groesse", Vector2(50.0, 50.0)) as Vector2)
 
 
-## Erdfläche des Beets in lokalen Koordinaten (ohne Rahmen).
-func _beet_boden_lokal(beet: Dictionary) -> Rect2:
-	return Rect2(Vector2.ZERO, GartenGeometrie.groesse(beet)).grow(-GartenObjektFactory.beet_rahmen_cm(beet))
+## Erdfläche des Beets in lokalen Koordinaten (ohne Rahmen), Rechteck oder freie Form.
+func _beet_boden_lokal(beet: Dictionary) -> PackedVector2Array:
+	return GartenGeometrie.boden_lokal(beet, GartenObjektFactory.beet_rahmen_cm(beet))
 
 
 func _auf_beet_boden(beet: Dictionary, welt: Vector2) -> bool:
-	return _beet_boden_lokal(beet).has_point(GartenGeometrie.zu_lokal(beet, welt))
+	return GartenGeometrie.liegt_innen(_beet_boden_lokal(beet), GartenGeometrie.zu_lokal(beet, welt))
 
 
 func _pflanze_welt(beet: Dictionary, pflanze: Dictionary) -> Vector2:
@@ -316,9 +370,11 @@ func _pflanze_welt(beet: Dictionary, pflanze: Dictionary) -> Vector2:
 
 ## Klemmt eine Pflanzenposition (lokal im Beet) auf die Erdfläche.
 func _klemme_ins_beet(beet: Dictionary, lokal: Vector2) -> Vector2:
-	var gr: Vector2 = beet.get("groesse", Vector2(200.0, 100.0)) as Vector2
-	var rand: float = GartenObjektFactory.beet_rahmen_cm(beet) + 4.0
-	return Vector2(clampf(lokal.x, rand, gr.x - rand), clampf(lokal.y, rand, gr.y - rand))
+	var innen: PackedVector2Array = GartenGeometrie.boden_lokal(beet, GartenObjektFactory.beet_rahmen_cm(beet) + 4.0)
+	if innen.size() < GartenGeometrie.MIN_ECKEN:
+		# Sehr schmale Fläche: dann eben auf die Erde selbst
+		innen = _beet_boden_lokal(beet)
+	return GartenGeometrie.klemme_in(innen, lokal)
 
 
 func _pflanze_eintrag(pflanze: Dictionary) -> PflanzeEintrag:
@@ -371,6 +427,40 @@ func _dreh_griff_bildschirm(obj: Dictionary) -> Vector2:
 	var oben: Vector2 = welt_zu_bildschirm(GartenGeometrie.zu_welt(obj, Vector2(GartenGeometrie.groesse(obj).x * 0.5, 0.0)))
 	var abstand: float = DREH_ABSTAND_TOUCH_PX if _touch_modus or TouchAnpassung.aktiv else DREH_ABSTAND_PX
 	return oben + Vector2(0.0, -abstand).rotated(_rotation_rad(obj))
+
+
+## Form-Modus: Ecken und Kantenmitten in Bildschirmkoordinaten.
+func _form_ecken_bildschirm(obj: Dictionary) -> PackedVector2Array:
+	var ergebnis: PackedVector2Array = PackedVector2Array()
+	for p: Vector2 in GartenGeometrie.umriss_welt(obj):
+		ergebnis.append(welt_zu_bildschirm(p))
+	return ergebnis
+
+
+## Index der getroffenen Ecke (-1 = keine).
+func _treffer_form_ecke(obj: Dictionary, pos_bildschirm: Vector2) -> int:
+	var radius: float = GRIFF_RADIUS_TOUCH_PX if _touch_modus or TouchAnpassung.aktiv else GRIFF_RADIUS_PX + 2.0
+	var ecken: PackedVector2Array = _form_ecken_bildschirm(obj)
+	for i: int in ecken.size():
+		if pos_bildschirm.distance_to(ecken[i]) <= radius:
+			return i
+	return -1
+
+
+## Index der Kante, deren "+" (Mitte) getroffen wurde (-1 = keine). Kante k geht von Ecke k zu k+1.
+func _treffer_form_kante(obj: Dictionary, pos_bildschirm: Vector2) -> int:
+	var radius: float = GRIFF_RADIUS_TOUCH_PX if _touch_modus or TouchAnpassung.aktiv else GRIFF_RADIUS_PX
+	var ecken: PackedVector2Array = _form_ecken_bildschirm(obj)
+	if ecken.size() >= GartenGeometrie.MAX_ECKEN:
+		return -1
+	for k: int in ecken.size():
+		var mitte: Vector2 = (ecken[k] + ecken[(k + 1) % ecken.size()]) * 0.5
+		# Zu kurze Kanten bekommen kein "+", sonst liegt es auf den Ecken
+		if ecken[k].distance_to(ecken[(k + 1) % ecken.size()]) < radius * 3.0:
+			continue
+		if pos_bildschirm.distance_to(mitte) <= radius:
+			return k
+	return -1
 
 
 ## Getroffener Griff: GRIFF_DREHEN, eine Ecke/Kante ("tl", "t", …) oder "".
@@ -487,7 +577,15 @@ func _brich_ziehen_ab() -> void:
 				obj["pos"] = _zieh_start_pos
 				obj["groesse"] = _zieh_start_groesse
 				obj["rotation_deg"] = _zieh_start_drehung
+				if not _zieh_start_form.is_empty():
+					obj["form"] = _zieh_start_form.duplicate()
 				geometrie_geaendert.emit(false)
+		Ziehen.FORM_ECKE:
+			var form_obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+			if not form_obj.is_empty() and not _form_stand.is_empty():
+				GartenGeometrie.setze_form(form_obj, _form_stand["form"] as PackedVector2Array, _form_stand)
+				geometrie_geaendert.emit(false)
+			_form_stand = {}
 		Ziehen.PFLANZE_BEWEGEN:
 			var pflanze: Dictionary = finde_pflanze_im_beet(finde_objekt(aktives_beet_id), _zieh_pflanze_id)
 			if not pflanze.is_empty():
@@ -559,7 +657,9 @@ func _verschiebe_per_taste(richtung: Vector2, fein: bool) -> bool:
 
 ## Esc geht immer einen Schritt zurück: Pflanz-Werkzeug -> Beet schließen -> Zeichenwerkzeug aus.
 func _escape() -> void:
-	if ist_beet_modus() and not aktive_pflanze_id.is_empty():
+	if form_modus:
+		setze_form_modus(false)
+	elif ist_beet_modus() and not aktive_pflanze_id.is_empty():
 		setze_werkzeug(GartenObjektFactory.WERKZEUG_AUSWAHL)
 	elif ist_beet_modus():
 		verlasse_beet_modus(true)
@@ -740,9 +840,21 @@ func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> vo
 		queue_redraw()
 		return
 
-	# 2. Griff des ausgewählten Objekts: drehen oder Größe ändern
+	# 2. Griff des ausgewählten Objekts: im Form-Modus Ecken ziehen / neue Ecke, sonst drehen oder Größe ändern
 	var auswahl: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
-	if not auswahl.is_empty():
+	if form_modus and not auswahl.is_empty():
+		var ecke: int = _treffer_form_ecke(auswahl, pos_bildschirm)
+		if ecke < 0:
+			var kante: int = _treffer_form_kante(auswahl, pos_bildschirm)
+			if kante >= 0:
+				ecke = _fuege_form_ecke_ein(auswahl, kante)
+		if ecke >= 0:
+			_ziehen = Ziehen.FORM_ECKE
+			_form_ecke = ecke
+			_form_stand = GartenGeometrie.merke_stand(auswahl)
+			_melde_zustand()
+			return
+	elif not auswahl.is_empty():
 		_zieh_griff = _treffer_griff(auswahl, pos_bildschirm)
 		if _zieh_griff == GRIFF_DREHEN:
 			_ziehen = Ziehen.OBJEKT_DREHEN
@@ -773,10 +885,50 @@ func _linksklick_in_uebersicht(pos_bildschirm: Vector2, pos_welt: Vector2) -> vo
 		waehle_objekt("")
 
 
+## Nach dem Ändern der Form: Pflanzen, die jetzt neben der Erde stehen, an den nächsten Platz auf der Erde.
+func _klemme_pflanzen_auf_erde(obj: Dictionary) -> void:
+	if obj.is_empty() or not GartenObjektFactory.ist_bepflanzbar(String(obj.get("typ", ""))):
+		return
+	var boden: PackedVector2Array = _beet_boden_lokal(obj)
+	for p: Variant in obj.get("pflanzen", []):
+		var pflanze: Dictionary = p as Dictionary
+		var pos: Vector2 = pflanze.get("pos", Vector2.ZERO) as Vector2
+		if not GartenGeometrie.liegt_innen(boden, pos):
+			pflanze["pos"] = _klemme_ins_beet(obj, pos)
+
+
+## Neue Ecke in der Mitte von Kante k; gibt ihren Index zurück.
+func _fuege_form_ecke_ein(obj: Dictionary, k: int) -> int:
+	var stand: Dictionary = GartenGeometrie.merke_stand(obj)
+	var punkte: PackedVector2Array = (stand["form"] as PackedVector2Array).duplicate()
+	var neu: Vector2 = (punkte[k] + punkte[(k + 1) % punkte.size()]) * 0.5
+	punkte.insert(k + 1, neu)
+	GartenGeometrie.setze_form(obj, punkte, stand)
+	geometrie_geaendert.emit(false)
+	return k + 1
+
+
+## Ecke ziehen: Mausposition im Rahmen vom Beginn des Ziehens (mit Fang), Form danach neu einpassen.
+## Würden sich Kanten kreuzen, bleibt die Ecke stehen.
+func _ziehe_form_ecke() -> void:
+	var obj: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
+	if obj.is_empty() or _form_stand.is_empty() or not _hat_bewegt:
+		return
+	var punkte: PackedVector2Array = (_form_stand["form"] as PackedVector2Array).duplicate()
+	if _form_ecke < 0 or _form_ecke >= punkte.size():
+		return
+	punkte[_form_ecke] = _fang_vec(GartenGeometrie.zu_lokal(_form_stand, _maus_welt))
+	if not GartenGeometrie.ist_gueltige_form(punkte):
+		return
+	GartenGeometrie.setze_form(obj, punkte, _form_stand)
+	geometrie_geaendert.emit(false)
+
+
 func _merke_startgeometrie(obj: Dictionary) -> void:
 	_zieh_start_pos = obj.get("pos", Vector2.ZERO) as Vector2
 	_zieh_start_groesse = obj.get("groesse", Vector2(50.0, 50.0)) as Vector2
 	_zieh_start_drehung = float(obj.get("rotation_deg", 0.0))
+	_zieh_start_form = (obj.get("form", []) as Array).duplicate() if GartenGeometrie.hat_form(obj) else []
 
 
 func _mausbewegung(pos_bildschirm: Vector2) -> void:
@@ -796,6 +948,8 @@ func _mausbewegung(pos_bildschirm: Vector2) -> void:
 			_ziehe_griff()
 		Ziehen.OBJEKT_DREHEN:
 			_ziehe_drehung()
+		Ziehen.FORM_ECKE:
+			_ziehe_form_ecke()
 		Ziehen.OBJEKT_ZEICHNEN:
 			var a: Vector2 = _fang_vec(_zieh_start_welt)
 			var b: Vector2 = _fang_vec(_maus_welt)
@@ -845,6 +999,8 @@ func _ziehe_griff() -> void:
 	var mitte_welt: Vector2 = _zieh_start_pos + _zieh_start_groesse * 0.5 + mitte_lokal.rotated(_rotation_rad(obj))
 	obj["pos"] = mitte_welt - gr_neu * 0.5
 	obj["groesse"] = gr_neu
+	# Freie Form mitstrecken
+	GartenGeometrie.strecke_form(obj, _zieh_start_form, _zieh_start_groesse, gr_neu)
 	geometrie_geaendert.emit(false)
 
 
@@ -897,6 +1053,11 @@ func _loslassen(pos_bildschirm: Vector2, shift: bool) -> void:
 		Ziehen.OBJEKT_GROESSE, Ziehen.OBJEKT_DREHEN:
 			if _hat_bewegt:
 				geometrie_geaendert.emit(true)
+		Ziehen.FORM_ECKE:
+			# Auch eine neu angelegte Ecke (ohne Ziehen) ist eine Änderung
+			_klemme_pflanzen_auf_erde(finde_objekt(ausgewaehltes_objekt_id))
+			geometrie_geaendert.emit(true)
+			_form_stand = {}
 		Ziehen.PFLANZE_BEWEGEN:
 			if _hat_bewegt:
 				geometrie_geaendert.emit(true)
@@ -958,7 +1119,12 @@ func _aktualisiere_hover(pos_bildschirm: Vector2) -> void:
 		_hover_pflanze_id = _treffer_pflanze(finde_objekt(aktives_beet_id), _maus_welt)
 	else:
 		var auswahl: Dictionary = finde_objekt(ausgewaehltes_objekt_id)
-		if not auswahl.is_empty():
+		if form_modus and not auswahl.is_empty():
+			if _treffer_form_ecke(auswahl, pos_bildschirm) >= 0:
+				_hover_griff = GRIFF_ECKE
+			elif _treffer_form_kante(auswahl, pos_bildschirm) >= 0:
+				_hover_griff = GRIFF_KANTE
+		elif not auswahl.is_empty():
 			_hover_griff = _treffer_griff(auswahl, pos_bildschirm)
 		if _hover_griff.is_empty():
 			_hover_objekt_id = _treffer_objekt(_maus_welt)
@@ -981,6 +1147,10 @@ func _passender_cursor() -> CursorShape:
 	match _hover_griff:
 		GRIFF_DREHEN:
 			return Control.CURSOR_DRAG
+		GRIFF_ECKE:
+			return Control.CURSOR_MOVE
+		GRIFF_KANTE:
+			return Control.CURSOR_CROSS
 		"tl", "br":
 			return Control.CURSOR_FDIAGSIZE
 		"tr", "bl":
@@ -1122,7 +1292,9 @@ func _zeichne_objekt(obj: Dictionary, alpha: float, hover: bool) -> void:
 	if GartenObjektFactory.ist_bepflanzbar(typ) and String(obj.get("id", "")) != aktives_beet_id:
 		_zeichne_beet_pflanzen_mini(obj, alpha)
 	if hover:
-		draw_rect(lokal, Color(1.0, 1.0, 1.0, 0.7), false, _px(2.0))
+		var umriss: PackedVector2Array = GartenGeometrie.umriss_um_mitte(obj)
+		umriss.append(umriss[0])
+		draw_polyline(umriss, Color(1.0, 1.0, 1.0, 0.7), _px(2.0))
 	_setze_welt_transform()
 
 
@@ -1178,22 +1350,31 @@ func _zeichne_beet_fokus(beet: Dictionary) -> void:
 	_zeichne_objekt(beet, 1.0, false)
 
 	# Feines 10-cm-Raster auf der Erde, alle 50 cm etwas kräftiger – in der Ausrichtung des Beets
+	# (auf die Erde zugeschnitten, damit es auch bei freier Form passt)
 	_setze_objekt_transform(beet)
-	var boden: Rect2 = _beet_boden_lokal(beet)
-	var x: float = 10.0
-	while x < boden.end.x:
-		if x > boden.position.x:
+	var gr: Vector2 = GartenGeometrie.groesse(beet)
+	var boden: PackedVector2Array = _beet_boden_lokal(beet)
+	if boden.size() >= GartenGeometrie.MIN_ECKEN:
+		var x: float = 10.0
+		while x < gr.x:
 			var major: bool = int(roundf(x)) % 50 == 0
-			draw_line(Vector2(x, boden.position.y), Vector2(x, boden.end.y), Color(1.0, 1.0, 1.0, 0.22 if major else 0.11), _px(1.2 if major else 0.8))
-		x += 10.0
-	var y: float = 10.0
-	while y < boden.end.y:
-		if y > boden.position.y:
+			_raster_linie(boden, Vector2(x, 0.0), Vector2(x, gr.y), major)
+			x += 10.0
+		var y: float = 10.0
+		while y < gr.y:
 			var major: bool = int(roundf(y)) % 50 == 0
-			draw_line(Vector2(boden.position.x, y), Vector2(boden.end.x, y), Color(1.0, 1.0, 1.0, 0.22 if major else 0.11), _px(1.2 if major else 0.8))
-		y += 10.0
-	draw_rect(Rect2(Vector2.ZERO, GartenGeometrie.groesse(beet)), GartenTheme.akzent(), false, _px(2.8))
+			_raster_linie(boden, Vector2(0.0, y), Vector2(gr.x, y), major)
+			y += 10.0
+	var umriss: PackedVector2Array = GartenGeometrie.umriss_lokal(beet)
+	umriss.append(umriss[0])
+	draw_polyline(umriss, GartenTheme.akzent(), _px(2.8))
 	_setze_welt_transform()
+
+
+func _raster_linie(boden: PackedVector2Array, a: Vector2, b: Vector2, major: bool) -> void:
+	for stueck: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), boden):
+		if stueck.size() >= 2:
+			draw_line(stueck[0], stueck[stueck.size() - 1], Color(1.0, 1.0, 1.0, 0.22 if major else 0.11), _px(1.2 if major else 0.8))
 
 
 func _zeichne_beet_pflanzen(beet: Dictionary, analyse: Dictionary) -> void:
@@ -1457,6 +1638,13 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 	draw_polyline(ecken, GartenTheme.akzent(), 2.2)
 
 	var gr: Vector2 = obj.get("groesse", Vector2.ZERO) as Vector2
+	if form_modus:
+		_zeichne_form_griffe(obj)
+		return
+	if GartenGeometrie.hat_form(obj):
+		var form_linie: PackedVector2Array = _form_ecken_bildschirm(obj)
+		form_linie.append(form_linie[0])
+		draw_polyline(form_linie, Color(GartenTheme.akzent(), 0.8), 1.6, true)
 	if GartenObjektFactory.ist_gesperrt(obj):
 		# Keine Griffe: zeigt, dass Ziehen hier die Ansicht bewegt
 		_zeichne_info_pille("Fixiert  ·  %d × %d cm" % [int(roundf(gr.x)), int(roundf(gr.y))], welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
@@ -1474,6 +1662,41 @@ func _zeichne_auswahl(obj: Dictionary) -> void:
 	if _ziehen == Ziehen.OBJEKT_DREHEN or not is_zero_approx(grad):
 		info += "  ·  %d°" % int(roundf(grad))
 	_zeichne_info_pille(info, welt_zu_bildschirm(griffe["b"] as Vector2) + Vector2(0.0, 18.0))
+
+
+## Form-Modus: Umriss, runde Eck-Griffe (gewählte Ecke gefüllt) und kleine "+" auf den Kantenmitten.
+func _zeichne_form_griffe(obj: Dictionary) -> void:
+	var ecken: PackedVector2Array = _form_ecken_bildschirm(obj)
+	var linie: PackedVector2Array = ecken.duplicate()
+	linie.append(ecken[0])
+	var akzent: Color = GartenTheme.akzent()
+	draw_polyline(linie, akzent, 2.4, true)
+	var touch: bool = TouchAnpassung.aktiv
+	var r_ecke: float = 11.0 if touch else 7.0
+	var r_plus: float = 9.0 if touch else 6.0
+	var radius_treffer: float = GRIFF_RADIUS_TOUCH_PX if _touch_modus or touch else GRIFF_RADIUS_PX
+	if ecken.size() < GartenGeometrie.MAX_ECKEN:
+		for k: int in ecken.size():
+			var a: Vector2 = ecken[k]
+			var b: Vector2 = ecken[(k + 1) % ecken.size()]
+			if a.distance_to(b) < radius_treffer * 3.0:
+				continue
+			var m: Vector2 = (a + b) * 0.5
+			draw_circle(m, r_plus, Color(GartenTheme.panel_farbe(), 0.85))
+			draw_arc(m, r_plus, 0.0, TAU, 20, Color(akzent, 0.9), 1.4, true)
+			draw_line(m - Vector2(r_plus * 0.55, 0.0), m + Vector2(r_plus * 0.55, 0.0), akzent, 1.8)
+			draw_line(m - Vector2(0.0, r_plus * 0.55), m + Vector2(0.0, r_plus * 0.55), akzent, 1.8)
+	for i: int in ecken.size():
+		var gewaehlt: bool = i == _form_ecke
+		draw_circle(ecken[i], r_ecke + (1.5 if gewaehlt else 0.0), akzent if gewaehlt else Color.WHITE)
+		draw_arc(ecken[i], r_ecke + (1.5 if gewaehlt else 0.0), 0.0, TAU, 24, GartenTheme.akzent_dunkel(), 1.8, true)
+	var unten: float = -INF
+	var mitte_x: float = 0.0
+	for p: Vector2 in ecken:
+		unten = maxf(unten, p.y)
+		mitte_x += p.x / float(ecken.size())
+	var hinweis: String = "%d Ecken  ·  ziehen, + = neue Ecke" if touch else "Form ändern  ·  %d Ecken  ·  Ecken ziehen, + für neue Ecke"
+	_zeichne_info_pille(hinweis % ecken.size(), Vector2(mitte_x, unten + 26.0), 11)
 
 
 ## Runder Griff über der oberen Kante mit Pfeil im Kreis (Drehen), verbunden mit der Kante.

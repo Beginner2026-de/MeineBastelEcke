@@ -26,12 +26,21 @@ func _draw() -> void:
 		return
 	var massstab: float = minf(platz.x / gr.x, platz.y / gr.y)
 	var ursprung: Vector2 = (size - gr * massstab) * 0.5
-	var flaeche: Rect2 = Rect2(ursprung, gr * massstab)
 	var rahmen: float = GartenObjektFactory.beet_rahmen_cm(beet) * massstab
-	draw_rect(flaeche, Color(beet.get("farbe", Color("#6b4f35")) as Color), true)
+	# Umriss (Rechteck oder freie Form) im Maßstab der Vorschau
+	var umriss: PackedVector2Array = PackedVector2Array()
+	for p: Vector2 in GartenGeometrie.umriss_lokal(beet):
+		umriss.append(ursprung + p * massstab)
+	var linie: PackedVector2Array = umriss.duplicate()
+	linie.append(umriss[0])
 	if rahmen > 0.0:
-		draw_rect(flaeche, Color("#8a6a48"), false, rahmen)
-	draw_rect(flaeche, GartenTheme.rand_farbe(), false, 1.0)
+		draw_colored_polygon(umriss, Color("#8a6a48"))
+		var erde: PackedVector2Array = GartenGeometrie.nach_innen(umriss, rahmen)
+		if erde.size() >= 3:
+			draw_colored_polygon(erde, Color(beet.get("farbe", Color("#6b4f35")) as Color))
+	else:
+		draw_colored_polygon(umriss, Color(beet.get("farbe", Color("#6b4f35")) as Color))
+	draw_polyline(linie, GartenTheme.rand_farbe(), 1.0, true)
 	for r: Rect2 in hindernisse:
 		draw_rect(Rect2(ursprung + r.position * massstab, r.size * massstab), Color(0.45, 0.45, 0.45, 0.75), true)
 	_zeichne(bleibende, ursprung, massstab, 0.35)
