@@ -198,8 +198,10 @@ func _aktualisiere_liste() -> void:
 	if datenbank == null:
 		return
 	var letzte_kategorie: int = -1
+	# Bei einer Suche stehen die besten Treffer oben, dann ohne Kategorie-Überschriften
+	var mit_titeln: bool = not _filter.hat_suche()
 	for d: DekoEintrag in _filter.filtere(datenbank.sortierte_deko()):
-		if d.kategorie != letzte_kategorie:
+		if mit_titeln and d.kategorie != letzte_kategorie:
 			letzte_kategorie = d.kategorie
 			_liste_vbox.add_child(GartenTheme.mache_sektion_titel(d.kategorie_text(d.kategorie)))
 		var knopf: Button = GartenTheme.mache_listen_button(DekoVorschau.erstelle(d, 36.0), d.deko_name, d.masse_text(),

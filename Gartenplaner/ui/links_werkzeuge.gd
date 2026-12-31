@@ -123,7 +123,8 @@ func _fuelle_deko_liste() -> void:
 	var canvas: GartenCanvas = _canvas
 	var anzahl: int = 0
 	var letzte_kategorie: int = -1
-	var mit_titeln: bool = _deko_filter.kategorie == DekoFilter.ALLE_KATEGORIEN
+	# Überschriften nur bei "Alle" ohne Suche – bei einer Suche stehen die besten Treffer oben
+	var mit_titeln: bool = _deko_filter.kategorie == DekoFilter.ALLE_KATEGORIEN and not _deko_filter.hat_suche()
 	for d: DekoEintrag in _deko_filter.filtere(_datenbank.sortierte_deko()):
 		if mit_titeln and d.kategorie != letzte_kategorie:
 			letzte_kategorie = d.kategorie

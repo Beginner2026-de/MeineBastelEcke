@@ -27,18 +27,32 @@ func passt(e: PflanzeEintrag) -> bool:
 	for m: String in merkmale:
 		if not e.hat_merkmal(m):
 			return false
-	var text: String = suchtext.strip_edges().to_lower()
-	if text.is_empty():
-		return true
-	return e.pflanzen_name.to_lower().contains(text) or e.familie.to_lower().contains(text)
+	return not hat_suche() or treffer_punkte(e) > 0
 
 
+func hat_suche() -> bool:
+	return not suchtext.strip_edges().is_empty()
+
+
+## Wie gut der Suchtext passt: Name vor Familie (siehe SuchTreffer).
+func treffer_punkte(e: PflanzeEintrag) -> int:
+	var felder: Array[String] = [e.pflanzen_name, e.familie]
+	return SuchTreffer.punkte(felder, suchtext)
+
+
+## Passende Einträge; mit Suchtext die besten Treffer zuerst, sonst in der Reihenfolge der Liste.
 func filtere(liste: Array[PflanzeEintrag]) -> Array[PflanzeEintrag]:
 	var ergebnis: Array[PflanzeEintrag] = []
+	var punkte: Array[int] = []
 	for e: PflanzeEintrag in liste:
 		if passt(e):
 			ergebnis.append(e)
-	return ergebnis
+			punkte.append(treffer_punkte(e))
+	if not hat_suche():
+		return ergebnis
+	var sortiert: Array[PflanzeEintrag] = []
+	sortiert.assign(SuchTreffer.sortiere(ergebnis, punkte))
+	return sortiert
 
 
 ## Art, Merkmale oder Invasivität gesetzt (der Suchtext zählt nicht, den sieht man im Eingabefeld).

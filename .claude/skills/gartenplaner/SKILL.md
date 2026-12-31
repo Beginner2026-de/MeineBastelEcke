@@ -114,6 +114,9 @@ Monate 1–12; Gehölze und gekaufte Pflanzen `keimrate` 1.0 (dann „Pflanzen�
   `DekoEintrag.kategorie_farbe`). Merkmal-Chips nur für Merkmale, die mindestens eine Deko hat
   (`DekoFilter.vorhandene_merkmale`). In der linken Leiste wird bei `geaendert` nur die Liste neu gefüllt,
   nicht die ganze Leiste – sonst verliert das Suchfeld den Fokus.
+- Suche sortiert nach Trefferwert (`SuchTreffer.punkte`): Felder nach Wichtigkeit (Pflanze: Name, Familie;
+  Deko: Name, Aussehen, Kategorie), je Feld genau > Anfang > Wortanfang > enthalten. `filtere()` gibt mit
+  Suchtext die besten Treffer zuerst zurück; Kategorie-Überschriften dann weglassen.
 - Unbekannte Merkmal-IDs warnt `PflanzenMerkmale.aus_text()` über Loggie.
 
 ### Standort (Klimaregion)

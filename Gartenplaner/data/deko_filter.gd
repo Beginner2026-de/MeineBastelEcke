@@ -18,19 +18,32 @@ func passt(d: DekoEintrag) -> bool:
 	for m: String in merkmale:
 		if not d.merkmale.has(m):
 			return false
-	var text: String = suchtext.strip_edges().to_lower()
-	if text.is_empty():
-		return true
-	return d.deko_name.to_lower().contains(text) or DekoEintrag.stil_text(d.stil).to_lower().contains(text) \
-		or DekoEintrag.kategorie_text(d.kategorie).to_lower().contains(text)
+	return not hat_suche() or treffer_punkte(d) > 0
 
 
+func hat_suche() -> bool:
+	return not suchtext.strip_edges().is_empty()
+
+
+## Wie gut der Suchtext passt: Name vor Aussehen vor Kategorie (siehe SuchTreffer).
+func treffer_punkte(d: DekoEintrag) -> int:
+	var felder: Array[String] = [d.deko_name, DekoEintrag.stil_text(d.stil), DekoEintrag.kategorie_text(d.kategorie)]
+	return SuchTreffer.punkte(felder, suchtext)
+
+
+## Passende Einträge; mit Suchtext die besten Treffer zuerst, sonst in der Reihenfolge der Liste.
 func filtere(liste: Array[DekoEintrag]) -> Array[DekoEintrag]:
 	var ergebnis: Array[DekoEintrag] = []
+	var punkte: Array[int] = []
 	for d: DekoEintrag in liste:
 		if passt(d):
 			ergebnis.append(d)
-	return ergebnis
+			punkte.append(treffer_punkte(d))
+	if not hat_suche():
+		return ergebnis
+	var sortiert: Array[DekoEintrag] = []
+	sortiert.assign(SuchTreffer.sortiere(ergebnis, punkte))
+	return sortiert
 
 
 func ist_eingeschraenkt() -> bool:
